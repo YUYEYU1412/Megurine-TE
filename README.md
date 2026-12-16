@@ -18,7 +18,7 @@
 ## 声明
 - 本项目使用了 Miuix、AndroidX Media3 等基于 Apache-2.0 协议开源的组件，其余非基于 Apache-2.0 协议的源代码，依据上游项目 [MusicFree](https://github.com/maotoumao/MusicFree) 和 [Melox](https://github.com/Inefy-03/Melox) 的开源协议，以 AGPL-3.0 协议开源。
 - 本软件为免费软件，如您在闲鱼等平台发现有商家兜售本项目，请立即向平台举报。
-- 本项目唯一发布渠道为 GitHub，目前无任何社交账号、群组等联系方式，请谨防上当受骗！
+- 本项目唯一发布渠道为 GitHub，目前除酷安外无任何社交账号、群组等联系方式，请谨防上当受骗！
 - 本项目不内置任何接口，导入第三方接口时，请遵循 MusicFree 的相关协议。
 
 ## 软件界面预览
@@ -87,16 +87,16 @@
 </table>
 
 ## 特性
+**这是一个力争在基础体验、体积占用、功能、设计达到完美平衡的音乐软件**
 ### MusicFree 在线音源
-- **MusicFree + 网易云API混合引擎**：MusicFree 承担音源搜索、元数据抓取与下载功能，网易云API用于访问歌手/专辑/歌单信息，以及生成分享外链
+- **MusicFree + 官方元数据源混合引擎**：MusicFree 承担音源搜索、歌单数据、播放与下载功能，平台API用于访问歌手/专辑/歌单信息，以及生成分享外链
 - **MusicFree 自定义音源**：基于轻量化 WebView 方案接入在线音源，支持通过链接导入 MusicFree 音源，在设置拖拽音源卡片可为音源优先级进行排序，搜索时支持切换不同音源
-- **网易云歌单搜索与推荐**：首页显示网易云推荐歌单，可快捷搜索网易云歌单并添加到本地
-- **歌手与专辑信息匹配算法**：通过元数据匹配、（日语）汉字繁简转换等算法提升匹配网易云歌手与专辑信息的精确度
+- **歌单搜索与推荐**：首页显示来自 MusicFree 音源的推荐歌单，可快捷搜索歌单并添加到本地
+- **官方元数据源**：接入QQ/网易/酷狗/酷我/咪咕的官方数据源，通过与音源ID握手精确匹配歌手/专辑/高质量封面等信息
 - **基于 MusicFree API 的歌单导入**：支持通过 MusicFree 音源插件的相关API导入主流音乐软件的歌单，自动匹配对应音源的信息
-- **歌词、专辑封面匹配优化**：为歌曲匹配支持翻译、罗马音/粤语拼音、逐字扫描的歌词以及高质量封面
 - **智能换源**：支持切换音源，为歌曲在不同音源下尽量匹配和元数据相符的音源，切换音源时播放的音频基本保持一致
 - **猜你想听**：首页推荐算法，可根据历史播放推荐相关歌曲
-- 支持历史记录、歌曲收藏等功能
+- 支持历史记录、歌曲收藏、歌手收藏、歌单偏好设置等功能
 
 *本应用不支持导入 LX Music 音源，请仔细甄别音源类型。
 
@@ -122,7 +122,8 @@
 
 ### 特色功能
 - **小米超级岛拖拽分享**：接入澎湃OS开放能力，依托网易云歌曲匹配算法，生成分享外链，拖拽分享在线歌曲
-- 流光进度条效果
+- **Lyrico 歌词适配**：接入 [Lyrico 插件](https://github.com/Replica0110/Lyrico-Plugins)，手动匹配合适的歌词
+- 与澎湃OS视觉一致的辉光进度条效果
 - 设备连接切换
 - 自动去除歌词中的空行
 - 封面旋转
@@ -140,8 +141,8 @@
 
 ## TODO
 - **音乐锁屏适配**<br>待小米官方支持该功能后适配
-- **桌面歌词**
-- 适配 HyperLyrics 等模块实现超级岛歌词
+- **专辑收藏**
+- **听歌时长记录**
 
 ## NOT TODO
 - **账号登录功能**：开发者无此需求，并且开发者不保证AI生成代码在保护隐私上的可靠性。基于此功能可实现的一些进阶功能恐无法实现，在此致歉。
@@ -186,20 +187,21 @@ app/build/outputs/apk/release/app-release.apk
 ```
 
 ## 下载与安装
-[GitHub Releases](https://github.com/misaka10902/HyperMusic/releases)
+[GitHub Releases](https://github.com/misaka10902/Megurine/releases)
 
 ## 致谢
 ### 本项目
 - [MusicFree](https://github.com/maotoumao/MusicFree) - 音源服务提供
 - [LISTEN.moe](https://listen.moe/) - 电台模式服务提供
 - [Melox](https://github.com/Inefy-03/Melox) - 部分UI/UX细节方案提供
-- [LyricProvider](https://github.com/tomakino/LyricProvider) - 歌词优化方案参考
+- [Halycon](https://github.com/Kifranei/Halcyon/) - 部分UI/UX细节方案提供
+- [Lyrico](https://github.com/Replica0110/Lyrico-Plugins) - 歌词插件服务支持
 - [山水有清音](https://github.com/gxslcl/Sonance) - 高级音效方案提供
 
 ### 历史版本
-- [GD Studio](https://music.gdstudio.org/) - 音源服务提供（欢迎前往B站关注 [GD Studio](https://space.bilibili.com/13715770)）
-- [Halycon](https://github.com/Kifranei/Halcyon/) - 流光进度条适配方案提供
+- [GD Studio](https://music.gdstudio.org/) - 音源服务提供（本项目初期基于 GD Studio API 获取在线歌曲，欢迎前往B站关注 [GD Studio](https://space.bilibili.com/13715770)）
 - [Otter Music](https://github.com/DJChanahCJD/otter-music) - API接入思路提供
+- [LyricProvider](https://github.com/tomakino/LyricProvider) - 歌词优化方案参考
 - [Nexio Scheduler](https://github.com/HaoZai000/NexioSchedule) - 项目构建早期参考
 
 本项目由 WorkBuddy 协助开发，代码多有错漏之处，敬请见谅。
@@ -209,4 +211,4 @@ Hyperify Project 致力于为小米澎湃OS内不符合设计规范的部分第�
 
 有关 Hyperify Project 的更多信息，请静待后续更新。
 
-作为 Hyperify Project 的首个项目，本项目将投入更多精力维护，欢迎通过 [Issues](https://github.com/misaka10902/HyperMusic/issues) 反馈问题或提交 [Pull Request](https://github.com/misaka10902/HyperMusic/pulls)。
+作为 Hyperify Project 的首个项目，本项目将投入更多精力维护，欢迎通过 [Issues](https://github.com/misaka10902/Megurine/issues) 反馈问题或提交 [Pull Request](https://github.com/misaka10902/Megurine/pulls)。
