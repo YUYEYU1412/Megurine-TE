@@ -1,5 +1,14 @@
 package moe.megurine.music.ui.player
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +64,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 
 private const val CoverFadeSpecMs = 320
+
+private const val LyricContentDurationMs = 400
+private const val LyricContentOverlapMs = 100
+private const val LyricContentPhaseMs = (LyricContentDurationMs + LyricContentOverlapMs) / 2
+private const val LyricContentEnterDelayMs = LyricContentDurationMs - LyricContentPhaseMs
+private const val LyricContentMinScale = 0.92f
 
 internal class ArtworkOverride(val bounds: Rect, val corner: Float)
 private const val CoverPage = 0
@@ -425,21 +440,39 @@ internal fun PlayerLyricLayer(
             },
     ) {
         if (hasLyrics) {
-            HyperLyricsView(
-                lines = lines,
-                currentIndex = currentIndex,
-                showTranslation = showTranslation,
-                centered = lyricCentered,
-                onSeek = { state.seekTo(it) },
+            AnimatedContent(
+                targetState = lines,
                 modifier = Modifier.fillMaxSize(),
-                horizontalInset = lyricInset,
-                bottomReserve = bottomReserve,
-                viewportTopInset = viewportTopInset,
-                viewportBottomInset = viewportBottomInset,
-                viewportCenterOffset = viewportCenterOffset,
-                viewportImmersiveAlpha = viewportImmersiveAlpha,
-                onDismiss = onDismiss,
-            )
+                transitionSpec = {
+                    val enter = tween<Float>(
+                        LyricContentPhaseMs,
+                        LyricContentEnterDelayMs,
+                        easing = LinearOutSlowInEasing,
+                    )
+                    val exit = tween<Float>(LyricContentPhaseMs, easing = LinearEasing)
+                    (fadeIn(enter) + scaleIn(enter, LyricContentMinScale)).togetherWith(
+                        fadeOut(exit) + scaleOut(exit, LyricContentMinScale)
+                    ).using(null)
+                },
+                contentAlignment = Alignment.Center,
+                label = "playerLyricContent",
+            ) { targetLines ->
+                HyperLyricsView(
+                    lines = targetLines,
+                    currentIndex = currentIndex,
+                    showTranslation = showTranslation,
+                    centered = lyricCentered,
+                    onSeek = { state.seekTo(it) },
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalInset = lyricInset,
+                    bottomReserve = bottomReserve,
+                    viewportTopInset = viewportTopInset,
+                    viewportBottomInset = viewportBottomInset,
+                    viewportCenterOffset = viewportCenterOffset,
+                    viewportImmersiveAlpha = viewportImmersiveAlpha,
+                    onDismiss = onDismiss,
+                )
+            }
         } else {
             NoLyricsHint(onBack = onDismiss, loading = lyricsLoading)
         }
