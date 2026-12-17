@@ -73,6 +73,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -84,6 +85,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -233,6 +235,8 @@ private inline fun interpolateOverPages(
     val start = valueAt(lo)
     return if (t <= 0f) start else start + (valueAt(hi) - start) * t
 }
+
+private val LocalAlbumPullOffset = compositionLocalOf<() -> Float> { { 0f } }
 
 @Composable
 internal fun DetailPage(
@@ -518,7 +522,7 @@ internal fun DetailPage(
                     scrollBehavior = scrollBehavior,
 
                     titleAlpha = {
-                        titleSwap.value * if (isWideScreen && !autoHideTitleInWideScreen) {
+                        titleSwap.value * if (multiSelect || selectionTitleAlpha.value > 0f || (isWideScreen && !autoHideTitleInWideScreen)) {
                             1f
                         } else {
                             collapsedTitleAlpha.value
@@ -640,7 +644,9 @@ internal fun DetailPage(
                         ) {
                             item {
                                 Box(Modifier.fillMaxWidth().onSizeChanged { headerHeightPx = it.height }) {
-                                    header()
+                                    CompositionLocalProvider(LocalAlbumPullOffset provides { scrollBehavior.state.overscrollOffset }) {
+                                        header()
+                                    }
                                 }
                             }
                             list()
@@ -803,18 +809,6 @@ fun PlaylistDetailScreen(
     var confirmRemoveCover by remember { mutableStateOf(false) }
     val hasCustomCover = !playlist?.cover.isNullOrBlank()
 
-    val topSelectAllAction: @Composable () -> Unit = {
-        TopBarSlotGlassButton(
-            onClick = { toggleSelectAll() },
-        ) {
-            TopBarIcon(
-                symbol = MiuixIcons.Symbol.SelectAll,
-                contentDescription = if (allSelected) "取消全选" else "全选",
-                tint = (if (allSelected) scheme.primary else Color.Unspecified).takeOrElse { MiuixTheme.colorScheme.onSurface },
-            )
-        }
-    }
-
     val endActionWidth = 44.dp
 
     val searchAction: @Composable () -> Unit = {
@@ -838,7 +832,6 @@ fun PlaylistDetailScreen(
 
         listModifier = Modifier.contentFade(listFade),
         endAction = searchAction,
-        endActionSelecting = topSelectAllAction,
         endActionWidth = endActionWidth,
         multiSelect = multiSelect,
         selectionCount = selectedIds.size,
@@ -2040,11 +2033,20 @@ private fun AlbumHeroHeader(
 ) {
     val screenHeight = LocalConfiguration.current.screenHeightDp
     val heroHeight = (screenHeight * 0.56f).coerceIn(340f, 620f).dp
+    val pullOffset = LocalAlbumPullOffset.current
     Box(modifier = Modifier.fillMaxWidth().height(heroHeight)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                    val pull = pullOffset().coerceAtLeast(0f)
+                    val scale = 1f + pull / heroHeight.toPx()
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    translationY = -pull
+                }
                 .drawWithContent {
                     drawContent()
                     drawRect(color = Color.Black.copy(alpha = 0.15f))

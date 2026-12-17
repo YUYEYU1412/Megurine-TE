@@ -2209,9 +2209,9 @@ private fun PlayerTransport(
                                 },
                             )
                             PageIconButton(
-                                imageVector = MiuixIcons.Symbol.MoreCircle.toImageVector(SymbolWeights.Max),
+                                imageVector = MiuixIcons.Symbol.MoreCircle.toImageVector(SymbolWeights.Demibold),
                                 description = "更多",
-                                iconSize = 22.dp,
+                                iconSize = 24.dp,
                                 tint = ControlTintDim,
                                 boxSize = fnBox,
                                 enabled = chromeVisible,

@@ -988,9 +988,7 @@ fun HyperApp() {
     val navDisplayBackdrop = rememberLayerBackdrop(backgroundColor = backgroundColor)
 
     val wallpaperDisplayState = rememberUpdatedState(wallpaperDisplay)
-    val searchBackgroundColor = if (wallpaperDisplay.hasImage) Color.Transparent else backgroundColor
-    val searchBackdropKey = if (searchExpanded) backgroundColor else Color.Unspecified
-    val searchPageBackdrop = key(searchBackdropKey) {
+    val searchPageBackdrop = key(backgroundColor) {
         rememberLayerBackdrop(
             backgroundColor = backgroundColor,
             onDrawUnderlay = underlay@{
@@ -1889,7 +1887,7 @@ fun HyperApp() {
                 }
             }
             entry<MusicRoute.Album> { current ->
-                NavPage { pageBackdrop ->
+                NavPage(scrim = false) { pageBackdrop ->
                     AlbumScreen(
                         albumName = current.name,
                         artistName = current.artist,
@@ -2214,7 +2212,6 @@ fun HyperApp() {
             expanded = searchExpanded,
             onDismissRequest = { searchExpanded = false },
             backdrop = searchPageBackdrop,
-            backgroundColor = searchBackgroundColor,
             progressState = searchOverlayProgress,
             scrollStrength = { searchScrollStrength.value },
             label = when (searchMode) {
