@@ -299,7 +299,7 @@ private fun TrackNumberBadge(number: Int) {
         Box(
             modifier = Modifier
                 .size(TrackCoverSize)
-                .cardGlass(CircleShape),
+                .cardGlass(CircleShape, scheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Text(

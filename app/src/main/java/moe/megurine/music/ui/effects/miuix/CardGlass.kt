@@ -129,12 +129,11 @@ fun rememberSquircleShape(cornerRadius: Dp): Shape {
 }
 
 @Composable
-fun Modifier.cardGlass(shape: Shape): Modifier {
+fun Modifier.cardGlass(shape: Shape, baseColor: Color = MiuixTheme.colorScheme.surfaceContainer): Modifier {
     val style = LocalCardGlassStyle.current.value
-    val scheme = MiuixTheme.colorScheme
     val backdrop = LocalActiveBackdrop.current
     val advanced = LocalAdvancedMaterialEnabled.current
-    val tint = scheme.surfaceContainer.copy(alpha = style.alpha)
+    val tint = baseColor.copy(alpha = style.alpha)
     return if (advanced && backdrop != null && style.blurPx > 0.01f) {
         this.drawBackdrop(
             backdrop = backdrop,
