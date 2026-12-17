@@ -313,6 +313,11 @@ fun NetCover(
     val fadeFromCache = cachedInitial != null
     val coverAlpha = remember(url, maxSize, pinned) { Animatable(if (fadeFromCache) 1f else 0f) }
     val activeState = rememberUpdatedState(active)
+    LaunchedEffect(image) {
+        if (image != null && coverAlpha.value < 1f) {
+            coverAlpha.animateTo(1f, tween(350, easing = FastOutSlowInEasing))
+        }
+    }
     LaunchedEffect(url, maxSize, pinned, active) {
         if (!active) return@LaunchedEffect
         if (image != null || url == null) return@LaunchedEffect
@@ -326,7 +331,6 @@ fun NetCover(
                 ?: CoverLoader.load(url, maxSize, pinned, foreground = pinned)
             if (loaded != null) {
                 image = loaded
-                coverAlpha.animateTo(1f, tween(350, easing = FastOutSlowInEasing))
                 return@LaunchedEffect
             }
         }

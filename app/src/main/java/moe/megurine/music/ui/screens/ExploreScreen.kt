@@ -1183,6 +1183,7 @@ private fun RecommendCard(
                     maxSize = CoverSize.MEDIUM.decode,
                     pinned = true,
                     active = active,
+                    placeholder = false,
                 )
             }
         }
