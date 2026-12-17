@@ -1180,12 +1180,6 @@ internal fun LandscapePlayerUi(
     val safeEnd = safePadding.calculateEndPadding(layoutDirection)
     val statusTop = safePadding.calculateTopPadding().coerceAtLeast(26.dp)
     val navBottom = safePadding.calculateBottomPadding().coerceAtLeast(16.dp)
-    val edgeInset = maxOf(
-        LandscapeSideInset + safeStart,
-        LandscapeSideInset + safeEnd,
-        statusTop,
-        navBottom,
-    )
 
     LaunchedEffect(Unit) { state.sheet.pageProgress = 0f }
     var chromeRevealed by remember { mutableStateOf(false) }
@@ -1196,12 +1190,17 @@ internal fun LandscapePlayerUi(
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(edgeInset),
+            .padding(
+                start = LandscapeSideInset + safeStart,
+                end = LandscapeSideInset + safeEnd,
+                top = statusTop,
+                bottom = navBottom,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .weight(1f)
+                .weight(LandscapeArtworkWeight)
                 .fillMaxHeight(),
             contentAlignment = Alignment.Center,
         ) {
@@ -1220,9 +1219,11 @@ internal fun LandscapePlayerUi(
             )
         }
 
+        Spacer(Modifier.width(LandscapePaneSpacing))
+
         Box(
             modifier = Modifier
-                .weight(1f)
+                .weight(1f - LandscapeArtworkWeight)
                 .fillMaxHeight(),
         ) {
             Crossfade(

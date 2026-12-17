@@ -231,7 +231,9 @@ private val ParsedLyricCache = object : LruCache<String, List<LyricLine>>(8) {
 }
 
 internal val LandscapeSideInset = 24.dp
+internal val LandscapePaneSpacing = 16.dp
 internal val LandscapeLyricInset = 24.dp
+internal const val LandscapeArtworkWeight = 0.45f
 internal const val LandscapeCoverFraction = 0.92f
 
 internal const val ChromeFadeMs = 220

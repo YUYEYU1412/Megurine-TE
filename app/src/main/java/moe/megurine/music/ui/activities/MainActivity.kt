@@ -391,6 +391,9 @@ fun HyperApp() {
     LaunchedEffect(Unit) {
         val window = (screenView.context as? Activity)?.window
         AnimationBooster.initialize(context, window)
+        launch(Dispatchers.IO) {
+            val _ = runCatching { StreamApi.rankingBoards() }
+        }
     }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
