@@ -988,13 +988,17 @@ fun HyperApp() {
     val navDisplayBackdrop = rememberLayerBackdrop(backgroundColor = backgroundColor)
 
     val wallpaperDisplayState = rememberUpdatedState(wallpaperDisplay)
-    val searchPageBackdrop = rememberLayerBackdrop(
-        backgroundColor = backgroundColor,
-        onDrawUnderlay = underlay@{
-            if (!wallpaperDisplayState.value.hasImage) return@underlay
-            with(wallpaperBackdrop) { drawLayer(graphicsLayer) }
-        },
-    )
+    val searchBackgroundColor = if (wallpaperDisplay.hasImage) Color.Transparent else backgroundColor
+    val searchBackdropKey = if (searchExpanded) backgroundColor else Color.Unspecified
+    val searchPageBackdrop = key(searchBackdropKey) {
+        rememberLayerBackdrop(
+            backgroundColor = backgroundColor,
+            onDrawUnderlay = underlay@{
+                if (!wallpaperDisplayState.value.hasImage) return@underlay
+                with(wallpaperBackdrop) { drawLayer(graphicsLayer) }
+            },
+        )
+    }
 
     val searchPageBackdropState = rememberUpdatedState<Backdrop?>(wallpaperBackdrop)
 
@@ -2210,6 +2214,7 @@ fun HyperApp() {
             expanded = searchExpanded,
             onDismissRequest = { searchExpanded = false },
             backdrop = searchPageBackdrop,
+            backgroundColor = searchBackgroundColor,
             progressState = searchOverlayProgress,
             scrollStrength = { searchScrollStrength.value },
             label = when (searchMode) {

@@ -153,6 +153,7 @@ internal fun GlassSearchOverlay(
     onDismissRequest: () -> Unit,
 
     backdrop: LayerBackdrop,
+    backgroundColor: Color = Color.Unspecified,
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
     label: String = "搜索歌曲、歌手和专辑...",
@@ -239,6 +240,14 @@ internal fun GlassSearchOverlay(
     ) {
         val body: @Composable () -> Unit = {
         Box(modifier = modifier.fillMaxSize()) {
+        if (backgroundColor != Color.Unspecified) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(backgroundColor)
+                    .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) },
+            )
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()
