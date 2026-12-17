@@ -36,7 +36,7 @@ import moe.megurine.music.music.CoverSize
 import moe.megurine.music.music.NetCover
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.OverseasMusic
+import top.yukonga.miuix.kmp.icon.symbol.Music2
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -276,7 +276,7 @@ private fun CoverPlaceholderFace(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = MiuixIcons.Symbol.OverseasMusic.toImageVector(),
+            imageVector = MiuixIcons.Symbol.Music2.toImageVector(),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(iconFraction),
             tint = MiuixTheme.colorScheme.onSurfaceSecondary.copy(alpha = 0.6f),

@@ -91,13 +91,19 @@ internal fun PickerSheet(
         bodyScrollState = scrollState,
         startAction = {
             TopBarGlassAction(
-                symbol = MiuixIcons.Symbol.Close1,
+                imageVector = MiuixIcons.Symbol.Close1.toTopBarVector(),
                 description = "关闭",
                 onClick = onDismiss,
                 modifier = Modifier.padding(start = 12.dp),
             )
         },
-        endAction = endAction,
+        endAction = endAction?.let { action ->
+            {
+                Box(modifier = Modifier.padding(end = 12.dp)) {
+                    action()
+                }
+            }
+        },
     ) {
         Column(
             modifier = Modifier

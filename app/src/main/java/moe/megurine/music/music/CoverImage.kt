@@ -41,7 +41,7 @@ import moe.megurine.music.HyperApp
 import moe.megurine.music.ui.utils.rememberSetting
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.OverseasMusic
+import top.yukonga.miuix.kmp.icon.symbol.Music2
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -349,7 +349,7 @@ fun NetCover(
     ) {
         if (placeholder) {
             Icon(
-                imageVector = MiuixIcons.Symbol.OverseasMusic.toImageVector(),
+                imageVector = MiuixIcons.Symbol.Music2.toImageVector(),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize(0.46f)

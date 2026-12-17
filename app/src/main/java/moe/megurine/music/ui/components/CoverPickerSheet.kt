@@ -37,7 +37,7 @@ import moe.megurine.music.music.Song
 import moe.megurine.music.music.StreamApi
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.OverseasMusic
+import top.yukonga.miuix.kmp.icon.symbol.Music2
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -62,7 +62,7 @@ fun CoverPickerSheet(
             runCatching { StreamApi.findCoverCandidates(target) }.getOrDefault(emptyList())
         }
         candidates = found
-        state.submit(found, MiuixIcons.Symbol.OverseasMusic.toImageVector(), "没有可选封面")
+        state.submit(found, MiuixIcons.Symbol.Music2.toImageVector(), "没有可选封面")
     }
 
     PickerSheet(
