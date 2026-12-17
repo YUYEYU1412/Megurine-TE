@@ -133,6 +133,7 @@ import moe.megurine.music.ui.components.GlassMenuSectionsPopup
 import moe.megurine.music.ui.effects.miuix.LocalActiveBackdrop
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import moe.megurine.music.ui.effects.miuix.LocalCardGlassStyle
+import moe.megurine.music.ui.effects.miuix.rememberAdvancedMaterialEnabled
 import moe.megurine.music.ui.effects.miuix.rememberPopupBackdrop
 import moe.megurine.music.ui.effects.miuix.cardGlass
 import moe.megurine.music.ui.effects.miuix.cardGlassColors
@@ -372,28 +373,15 @@ internal fun DetailPage(
     LaunchedEffect(barTitle, multiSelect) {
         val selectionChanged = multiSelect != prevSelecting
         prevSelecting = multiSelect
-        if (shownTitle == barTitle && !selectionChanged) return@LaunchedEffect
-        if (selectionChanged && multiSelect) {
-            selectionTitleAlpha.snapTo(0f)
-            titleSwap.snapTo(1f)
+        if (!selectionChanged) {
             shownTitle = barTitle
-            selectionTitleAlpha.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
-        } else if (selectionChanged) {
-            val titleVisible = collapsedTitleAlpha.value > 0f || glassTabBar
-            if (titleVisible) {
-                titleSwap.animateTo(0f, tween(120, easing = FastOutSlowInEasing))
-            }
-            selectionTitleAlpha.snapTo(0f)
-
-            shownTitle = barTitle
-            if (titleVisible) {
-                titleSwap.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
-            } else {
-                titleSwap.snapTo(1f)
-            }
-        } else {
-            shownTitle = barTitle
+            return@LaunchedEffect
         }
+        if (multiSelect) selectionTitleAlpha.snapTo(1f)
+        titleSwap.animateTo(0f, tween(90, easing = FastOutSlowInEasing))
+        shownTitle = barTitle
+        titleSwap.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
+        if (!multiSelect) selectionTitleAlpha.snapTo(0f)
     }
 
     val navIcon: @Composable () -> Unit = {
@@ -1993,38 +1981,41 @@ private fun AlbumWikiSheet(
     text: String,
 ) {
     val scheme = MiuixTheme.colorScheme
-    HyperSheet(visible = visible, onDismiss = onDismiss, innerScroll = true) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val bottomInset = LocalSheetContentBottomInset.current
-            val sheetMaxHeight = (maxHeight - 58.dp - bottomInset).coerceAtLeast(180.dp)
-            Column(modifier = Modifier.fillMaxWidth().padding(bottom = bottomInset)) {
-                Box(modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp)) {
-                    Text(
-                        text = "专辑百科",
-                        modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
-                        color = scheme.onSurface,
-                        fontSize = MiuixTheme.textStyles.title4.fontSize,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(scheme.surfaceContainer.copy(alpha = SheetCardAlpha), RoundedCornerShape(20.dp))
-                        .heightIn(max = sheetMaxHeight)
-                        .overScrollVertical()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
-                ) {
-                    Text(
-                        text = text,
-                        color = scheme.onSurfaceSecondary,
-                        fontSize = 15.sp,
-                        lineHeight = 24.sp,
-                    )
+    val advancedMaterial = rememberAdvancedMaterialEnabled()
+    CompositionLocalProvider(LocalAdvancedMaterialEnabled provides advancedMaterial) {
+        HyperSheet(visible = visible, onDismiss = onDismiss, innerScroll = true) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val bottomInset = LocalSheetContentBottomInset.current
+                val sheetMaxHeight = (maxHeight - 58.dp - bottomInset).coerceAtLeast(180.dp)
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = bottomInset)) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp)) {
+                        Text(
+                            text = "专辑百科",
+                            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+                            color = scheme.onSurface,
+                            fontSize = MiuixTheme.textStyles.title4.fontSize,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(scheme.surfaceContainer.copy(alpha = SheetCardAlpha), RoundedCornerShape(20.dp))
+                            .heightIn(max = sheetMaxHeight)
+                            .overScrollVertical()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp, vertical = 20.dp),
+                    ) {
+                        Text(
+                            text = text,
+                            color = scheme.onSurfaceSecondary,
+                            fontSize = 15.sp,
+                            lineHeight = 24.sp,
+                        )
+                    }
                 }
             }
         }

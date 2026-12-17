@@ -116,6 +116,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Playlist
 import top.yukonga.miuix.kmp.icon.symbol.ReplyAll
 import top.yukonga.miuix.kmp.icon.symbol.StereoSpeaker
 import top.yukonga.miuix.kmp.icon.symbol.Share
+import top.yukonga.miuix.kmp.icon.symbol.Stopwatch
 import top.yukonga.miuix.kmp.icon.symbol.TimeLapse
 import top.yukonga.miuix.kmp.icon.symbol.UploadCloud
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -437,7 +438,7 @@ fun TrackMoreSheet(
                 }
                 if (showSleepTimerEntry) {
                     TrackActionTile(
-                        icon = MiuixIcons.Symbol.TimeLapse.toImageVector(SymbolWeights.Max),
+                        icon = MiuixIcons.Symbol.Stopwatch.toImageVector(SymbolWeights.Normal),
                         height = tileHeight,
                         modifier = Modifier.weight(1f),
                     ) {

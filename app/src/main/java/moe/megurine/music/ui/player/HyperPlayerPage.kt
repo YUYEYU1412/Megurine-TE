@@ -176,6 +176,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Audio
 import top.yukonga.miuix.kmp.icon.symbol.EditSubtitle
 import top.yukonga.miuix.kmp.icon.symbol.Forward
 import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.MoreCircle
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
 import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
@@ -2051,7 +2052,9 @@ private fun PlayerTransport(
         val ctrlBox = 56.dp * scale
         val ctrlGap = PlayerSpacing.MainControlGap * scale
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset(y = (-8).dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -2206,7 +2209,7 @@ private fun PlayerTransport(
                                 },
                             )
                             PageIconButton(
-                                imageVector = MiuixIcons.Symbol.More.toImageVector(SymbolWeights.Demibold),
+                                imageVector = MiuixIcons.Symbol.MoreCircle.toImageVector(SymbolWeights.Max),
                                 description = "更多",
                                 iconSize = 22.dp,
                                 tint = ControlTintDim,

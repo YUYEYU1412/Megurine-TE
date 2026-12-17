@@ -50,37 +50,31 @@ private data class BarCharTiming(
     val endTimeMs: Long,
 )
 
-private fun barCharTimings(line: LyricLine, endTimeMs: Long): List<BarCharTiming> {
+private fun barCharTimings(line: LyricLine): List<BarCharTiming> {
     val text = line.text
     if (text.isEmpty()) return emptyList()
-    val result = ArrayList<BarCharTiming>(text.length)
     val words = line.words
-    if (words.isNotEmpty()) {
-        for (word in words) {
-            val length = word.text.length
-            val duration = (word.endTimeMs - word.startTimeMs).coerceAtLeast(1L)
-            for (index in 0 until length) {
-                result += BarCharTiming(
-                    word.startTimeMs + duration * index / length,
-                    word.startTimeMs + duration * (index + 1) / length,
-                )
-            }
-            if (word.hasTrailingSpace) result += BarCharTiming(word.endTimeMs, word.endTimeMs)
-        }
-    }
-    if (result.size < text.length) {
-        val base = result.lastOrNull()?.endTimeMs ?: line.timeMs
-        val remain = text.length - result.size
-        val end = endTimeMs.coerceAtLeast(base + remain.toLong())
-        val duration = end - base
-        for (index in 0 until remain) {
+    if (words.isEmpty()) return emptyList()
+    val result = ArrayList<BarCharTiming>(text.length)
+    var cursor = 0
+    for (word in words) {
+        val count = word.text.length + if (word.hasTrailingSpace) 1 else 0
+        if (count <= 0) continue
+        val duration = (word.endTimeMs - word.startTimeMs).coerceAtLeast(0L)
+        for (offset in 0 until count) {
+            val index = cursor + offset
+            if (index >= text.length) break
             result += BarCharTiming(
-                base + duration * index / remain,
-                base + duration * (index + 1) / remain,
+                word.startTimeMs + duration * offset / count,
+                word.startTimeMs + duration * (offset + 1) / count,
             )
         }
+        cursor += count
     }
-    return if (result.size > text.length) result.subList(0, text.length) else result
+    while (result.size < text.length) {
+        result += BarCharTiming(0L, 0L)
+    }
+    return result
 }
 
 private fun barHorizontalPosition(layout: TextLayoutResult, offset: Int): Float {
@@ -175,7 +169,7 @@ internal fun MiniBarLyric(
 ) {
     val line = barLine.line
     val text = line.text
-    val timings = remember(line, barLine.endTimeMs) { barCharTimings(line, barLine.endTimeMs) }
+    val timings = remember(line) { barCharTimings(line) }
     val density = LocalDensity.current
     val fadeWidthPx = with(density) { BarLyricFontSizeSp.sp.toPx() } * BarFadeWidthFraction
     val endPaddingPx = with(density) { BarScrollEndPaddingDp.dp.toPx() }
@@ -190,6 +184,11 @@ internal fun MiniBarLyric(
         val measured = layout ?: return@LaunchedEffect
         val textWidth = measured.size.width.toFloat()
         fun publish(positionMs: Long) {
+            if (timings.isEmpty()) {
+                revealX.floatValue = measured.size.width.toFloat()
+                scrollX.floatValue = 0f
+                return
+            }
             val cursor = barCursorX(measured, timings, positionMs)
             revealX.floatValue = cursor
             val target = barScrollTarget(cursor, viewportWidth, textWidth, endPaddingPx)
