@@ -39,7 +39,7 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ContactsCircle
+import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
 import top.yukonga.miuix.kmp.icon.symbol.MultiSplitScreen
 import top.yukonga.miuix.kmp.icon.symbol.Recording
 import top.yukonga.miuix.kmp.icon.symbol.InsuranceFinance
@@ -214,7 +214,7 @@ internal fun HyperBottomBar(
             MiuixIcons.Symbol.Recording.toImageVector().scaledBottomBarIcon(),
             MiuixIcons.Symbol.InsuranceFinance.toImageVector().scaledBottomBarIcon(),
             MiuixIcons.Symbol.MultiSplitScreen.toImageVector().scaledBottomBarIcon(),
-            MiuixIcons.Symbol.ContactsCircle.toImageVector().scaledBottomBarIcon(),
+            MiuixIcons.Symbol.AccountsSync.toImageVector().scaledBottomBarIcon(),
         )
     }
     val allItems = remember(tabIcons) {

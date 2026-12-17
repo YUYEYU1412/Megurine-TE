@@ -2423,7 +2423,7 @@ fun HyperApp() {
                 (dockNavCollapsedWidth + dockGap - dockSearchSlot) / 2 * dockBarShrink
 
             AnimatedVisibility(
-                visible = !selectionActive && route !is MusicRoute.Wallpaper && route !is MusicRoute.CheckUpdate,
+                visible = !selectionActive && route !is MusicRoute.Wallpaper && route !is MusicRoute.CheckUpdate && route !is MusicRoute.AboutApp,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically(tween(260)) { it / 2 } + fadeIn(tween(220)),
                 exit = slideOutVertically(tween(240)) { it / 2 } + fadeOut(tween(160)),

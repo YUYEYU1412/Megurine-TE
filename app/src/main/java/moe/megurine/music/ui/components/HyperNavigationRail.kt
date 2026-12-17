@@ -16,7 +16,7 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationRail
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
-import top.yukonga.miuix.kmp.icon.symbol.ContactsCircle
+import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.Item
 import top.yukonga.miuix.kmp.icon.symbol.MultiSplitScreen
@@ -45,7 +45,7 @@ internal fun HyperNavigationRail(
             MiuixIcons.Symbol.Recording.toImageVector() to "首页",
             MiuixIcons.Symbol.InsuranceFinance.toImageVector() to "榜单",
             MiuixIcons.Symbol.MultiSplitScreen.toImageVector() to "曲库",
-            MiuixIcons.Symbol.ContactsCircle.toImageVector() to "我的",
+            MiuixIcons.Symbol.AccountsSync.toImageVector() to "我的",
             MiuixIcons.Symbol.AppSettings.toImageVector() to "设置",
             MiuixIcons.Symbol.Search.toImageVector(SymbolWeights.Demibold) to "搜索",
         )

@@ -91,6 +91,7 @@ internal class CoverFlipState(
     private var frontKey: String = initialKey
     private var backKey: String? = null
     private var direction = 1
+    private var initialResolved = initialKey != PlaceholderCoverKey
     var spinTrackKey: String? = null
 
     val progress = Animatable(1f)
@@ -104,7 +105,19 @@ internal class CoverFlipState(
     val frame: CoverFlipFrame
         get() = coverFlipFrame(if (isRunning) progress.value else 0f, direction)
 
+    fun setImmediate(value: CoverFace, key: String) {
+        front = value
+        frontKey = key
+        back = null
+        backKey = null
+    }
+
     suspend fun transitionTo(value: CoverFace, key: String, requestedDirection: Int) {
+        if (!initialResolved) {
+            setImmediate(value, key)
+            if (value is CoverFace.Bitmap) initialResolved = true
+            return
+        }
         if (isRunning) {
             if (key == backKey) {
                 back = value
