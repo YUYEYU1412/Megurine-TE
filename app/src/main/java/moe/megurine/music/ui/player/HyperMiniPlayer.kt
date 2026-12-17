@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
 import moe.megurine.music.music.BarLyricLine
 import moe.megurine.music.music.CoverSize
 import moe.megurine.music.music.PlaybackController
-import moe.megurine.music.ui.GlassCapsule
+import moe.megurine.music.ui.components.GlassCapsule
 import moe.megurine.music.ui.components.floatingBarGlass
 import moe.megurine.music.ui.components.floatingBarShadow
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled

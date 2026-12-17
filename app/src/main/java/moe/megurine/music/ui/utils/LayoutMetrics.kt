@@ -173,9 +173,10 @@ val BottomFloatingPadding: Dp = 3.dp
 fun rememberBottomDockInset(): Dp {
     val density = LocalDensity.current
     val inset = WindowInsets.navigationBarsIgnoringVisibility
+        .union(WindowInsets.captionBar)
         .union(WindowInsets.displayCutout)
         .getBottom(density)
-    return with(density) { inset.toDp() }
+    return with(density) { inset.toDp() }.coerceAtLeast(24.dp)
 }
 
 private const val LimitedTabRowWidthFraction = 2f / 3f

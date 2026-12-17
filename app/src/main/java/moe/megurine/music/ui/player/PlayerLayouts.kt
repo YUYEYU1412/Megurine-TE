@@ -223,6 +223,7 @@ internal fun TabletPlayerUi(
     }
     val layoutDirection = LocalLayoutDirection.current
     val safePadding = WindowInsets.systemBarsIgnoringVisibility
+        .union(WindowInsets.captionBar)
         .union(WindowInsets.displayCutout).asPaddingValues()
     val safeStart = safePadding.calculateStartPadding(layoutDirection)
     val safeEnd = safePadding.calculateEndPadding(layoutDirection)
@@ -1173,11 +1174,18 @@ internal fun LandscapePlayerUi(
     }
     val layoutDirection = LocalLayoutDirection.current
     val safePadding = WindowInsets.systemBarsIgnoringVisibility
+        .union(WindowInsets.captionBar)
         .union(WindowInsets.displayCutout).asPaddingValues()
     val safeStart = safePadding.calculateStartPadding(layoutDirection)
     val safeEnd = safePadding.calculateEndPadding(layoutDirection)
     val statusTop = safePadding.calculateTopPadding().coerceAtLeast(26.dp)
     val navBottom = safePadding.calculateBottomPadding().coerceAtLeast(16.dp)
+    val edgeInset = maxOf(
+        LandscapeSideInset + safeStart,
+        LandscapeSideInset + safeEnd,
+        statusTop,
+        navBottom,
+    )
 
     LaunchedEffect(Unit) { state.sheet.pageProgress = 0f }
     var chromeRevealed by remember { mutableStateOf(false) }
@@ -1188,17 +1196,12 @@ internal fun LandscapePlayerUi(
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(
-                start = LandscapeSideInset + safeStart,
-                end = LandscapeSideInset + safeEnd,
-                top = statusTop,
-                bottom = navBottom,
-            ),
+            .padding(edgeInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .weight(LandscapeArtworkWeight)
+                .weight(1f)
                 .fillMaxHeight(),
             contentAlignment = Alignment.Center,
         ) {
@@ -1217,11 +1220,9 @@ internal fun LandscapePlayerUi(
             )
         }
 
-        Spacer(Modifier.width(LandscapePaneSpacing))
-
         Box(
             modifier = Modifier
-                .weight(1f - LandscapeArtworkWeight)
+                .weight(1f)
                 .fillMaxHeight(),
         ) {
             Crossfade(
