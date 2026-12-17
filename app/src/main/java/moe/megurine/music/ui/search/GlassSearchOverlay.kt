@@ -154,20 +154,6 @@ private fun Modifier.searchTopSpacing(searchTopPadding: () -> Dp): Modifier {
 }
 
 @Composable
-private fun Modifier.searchSourceFabImeShift(bottomBar: Dp): Modifier {
-    val imeInsets = WindowInsets.ime
-    return layout { measurable, constraints ->
-        val imeBottomPx = imeInsets.getBottom(this)
-        val bottomBarPx = with(this) { bottomBar.toPx() }.toInt()
-        val shift = minOf(imeBottomPx, bottomBarPx)
-        val placeable = measurable.measure(constraints)
-        layout(placeable.width, placeable.height) {
-            placeable.placeRelative(0, shift)
-        }
-    }
-}
-
-@Composable
 internal fun GlassSearchOverlay(
     onDismissRequest: () -> Unit,
 
@@ -182,8 +168,6 @@ internal fun GlassSearchOverlay(
     scrollStrength: () -> Float = { 0f },
     searchTopPadding: () -> Dp = { 0.dp },
     contentStartInset: Dp = 0.dp,
-    searchSourceFab: Boolean = false,
-    searchSourceFabBottomBar: Dp = 0.dp,
     content: @Composable ColumnScope.(String) -> Unit = {},
 ) {
     val transition = updateTransition(expanded, label = "glassSearch")
@@ -246,8 +230,6 @@ internal fun GlassSearchOverlay(
     val pillShape = remember { GlassShape(22.dp) }
     val pillMaterial = glassSurfaceMaterial()
     val pillStroke = GlassSearchOverlayDefaults.stroke()
-    var sourceMenuOpen by remember { mutableStateOf(false) }
-    var sourceAnchorBounds by remember { mutableStateOf(Rect.Zero) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -409,41 +391,7 @@ internal fun GlassSearchOverlay(
         }
         }
         }
-        if (searchSourceFab) {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                floatingActionButton = {
-                    Box(
-                        modifier = Modifier
-                            .imePadding()
-                            .searchSourceFabImeShift(searchSourceFabBottomBar)
-                            .graphicsLayer { alpha = progress.value },
-                    ) {
-                        SearchSourceButton(
-                            backdrop = if (glassActive) backdrop else null,
-                            onClick = { sourceMenuOpen = true },
-                            onBounds = { sourceAnchorBounds = it },
-                        )
-                    }
-                },
-                floatingActionButtonPosition = FabPosition.End,
-                bottomBar = { Spacer(modifier = Modifier.height(searchSourceFabBottomBar)) },
-            ) { _ ->
-                body()
-            }
-        } else {
-            body()
-        }
-        if (searchSourceFab) {
-            SearchSourceMenu(
-                show = sourceMenuOpen,
-                anchorBounds = sourceAnchorBounds,
-                backdrop = if (glassActive) backdrop else null,
-                onDismiss = { sourceMenuOpen = false },
-            )
-        }
+        body()
     }
 }
 

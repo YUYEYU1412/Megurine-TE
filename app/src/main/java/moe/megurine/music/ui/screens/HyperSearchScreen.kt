@@ -12,6 +12,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
@@ -71,6 +74,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
+import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
@@ -95,6 +99,8 @@ fun ColumnScope.HyperSearchScreen(
     val keyboard = LocalSoftwareKeyboardController.current
 
     var searchedKeyword by remember { mutableStateOf("") }
+    var lastResetKeyword by remember { mutableStateOf("") }
+    var sourceSwitching by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var pendingKeyword by remember { mutableStateOf("") }
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
@@ -124,6 +130,9 @@ fun ColumnScope.HyperSearchScreen(
     val searchHistory by SearchHistoryStore.items.collectAsState()
     val searchPluginId = MusicLibrary.settings.collectAsState().value.searchPluginId
     val enabledPlugins by moe.megurine.music.music.MusicFreePluginStore.plugins.collectAsState()
+    val sourcePlugins = remember(enabledPlugins) {
+        moe.megurine.music.music.MusicFreePluginStore.enabledPlugins()
+    }
     val sourceMissing = remember(searchPluginId, enabledPlugins) {
         enabledPlugins.none { it.enabled && it.id == searchPluginId }
     }
@@ -266,6 +275,8 @@ fun ColumnScope.HyperSearchScreen(
             albums = emptyList()
             playlists = emptyList()
             searchedKeyword = ""
+            lastResetKeyword = ""
+            sourceSwitching = false
             pendingKeyword = ""
             loading = false
             page = 1
@@ -287,7 +298,14 @@ fun ColumnScope.HyperSearchScreen(
     LaunchedEffect(searchPluginId) {
         if (searchedKeyword.isNotBlank()) {
             searchJob?.cancel()
-            searchJob = scope.launch { runThreeWaySearch(searchedKeyword) }
+            sourceSwitching = true
+            searchJob = scope.launch {
+                try {
+                    runThreeWaySearch(searchedKeyword)
+                } finally {
+                    sourceSwitching = false
+                }
+            }
         }
     }
 
@@ -317,6 +335,8 @@ fun ColumnScope.HyperSearchScreen(
             searchJob?.cancel()
             delay(520)
             searchedKeyword = ""
+            lastResetKeyword = ""
+            sourceSwitching = false
             pendingKeyword = ""
             songs = emptyList()
             artists = emptyList()
@@ -355,7 +375,7 @@ fun ColumnScope.HyperSearchScreen(
     }
 
     val stage = when {
-        loading -> SearchStage.Loading
+        loading && !sourceSwitching -> SearchStage.Loading
         searched -> SearchStage.Results
         else -> SearchStage.History
     }
@@ -423,7 +443,12 @@ fun ColumnScope.HyperSearchScreen(
         }
         SearchStage.Results -> {
             val tabTop = searchBarBottom + SearchTabRowGap
-            val listTop = tabTop + GlassTabRowDefaults.Height + SearchTabRowGap
+            val sourceRowHeight = if (sourcePlugins.isNotEmpty()) {
+                GlassTabRowDefaults.Height + SearchTabRowGap
+            } else {
+                0.dp
+            }
+            val listTop = tabTop + GlassTabRowDefaults.Height + SearchTabRowGap + sourceRowHeight
 
             val rampPx = with(density) { 48.dp.toPx() }
             val scrolled by remember(pagerState, listStates) {
@@ -448,7 +473,8 @@ fun ColumnScope.HyperSearchScreen(
 
             Box(modifier = Modifier.fillMaxSize()) {
                 LaunchedEffect(searchedKeyword) {
-                    if (searchedKeyword.isNotBlank()) {
+                    if (searchedKeyword.isNotBlank() && searchedKeyword != lastResetKeyword) {
+                        lastResetKeyword = searchedKeyword
                         if (pagerState.currentPage != 0) pagerState.scrollToPage(0)
 
                         listStates.forEach { it.scrollToItem(0) }
@@ -502,14 +528,11 @@ fun ColumnScope.HyperSearchScreen(
                 }
 
                 val tabRowWidthLimited = isTabRowWidthLimited()
+                val horizontalPadding = GlassTopAppBarDefaults.HorizontalPadding
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = tabTop)
-                        .padding(
-                            start = contentStartPadding + GlassTopAppBarDefaults.HorizontalPadding,
-                            end = contentEndPadding + GlassTopAppBarDefaults.HorizontalPadding,
-                        )
                         .zIndex(2f),
                 ) {
                     GlassTabRow(
@@ -520,9 +543,58 @@ fun ColumnScope.HyperSearchScreen(
                             scope.launch { pagerState.animateScrollToPage(index) }
                         },
                         backdrop = null,
-                        modifier = Modifier.globalTabRowWidth(tabRowWidthLimited),
+                        modifier = Modifier
+                            .padding(
+                                start = contentStartPadding + horizontalPadding,
+                                end = contentEndPadding + horizontalPadding,
+                            )
+                            .globalTabRowWidth(tabRowWidthLimited),
                         colors = GlassTabRowDefaults.primaryColors(),
                     )
+                    if (sourcePlugins.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(SearchTabRowGap))
+                        val selectedSource = sourcePlugins.indexOfFirst { it.id == searchPluginId }
+                            .coerceAtLeast(0)
+                        val sourceRowContentPadding = if (tabRowWidthLimited) {
+                            PaddingValues(start = 0.dp, end = horizontalPadding)
+                        } else {
+                            val contentStart = if (wideScreen) 0.dp else contentStartPadding
+                            val contentEnd = if (wideScreen) 0.dp else contentEndPadding
+                            PaddingValues(
+                                start = contentStart + horizontalPadding,
+                                end = contentEnd + horizontalPadding,
+                            )
+                        }
+                        val sourceRowModifier = if (tabRowWidthLimited) {
+                            Modifier
+                                .padding(
+                                    start = contentStartPadding + horizontalPadding,
+                                    end = contentEndPadding + horizontalPadding,
+                                )
+                                .globalTabRowWidth(true)
+                        } else {
+                            Modifier
+                                .padding(
+                                    start = if (wideScreen) contentStartPadding else 0.dp,
+                                    end = if (wideScreen) contentEndPadding else 0.dp,
+                                )
+                                .globalTabRowWidth(false)
+                        }
+                        GlassScrollableTabRow(
+                            tabs = sourcePlugins.map { it.displayName },
+                            selectedIndex = selectedSource,
+                            onSelect = { index ->
+                                val plugin = sourcePlugins.getOrNull(index)
+                                if (plugin != null && plugin.id != searchPluginId) {
+                                    MusicLibrary.setSearchPluginId(plugin.id)
+                                }
+                            },
+                            backdrop = null,
+                            contentPadding = sourceRowContentPadding,
+                            modifier = sourceRowModifier,
+                            colors = GlassTabRowDefaults.primaryColors(),
+                        )
+                    }
                 }
             }
         }

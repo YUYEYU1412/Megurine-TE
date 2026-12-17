@@ -2224,12 +2224,6 @@ fun HyperApp() {
                 }
             },
             contentStartInset = if (wideScreen) railInset() else 0.dp,
-            searchSourceFab = searchMode == SearchMode.Online,
-            searchSourceFabBottomBar = if (wideScreen) {
-                MiniPlayerHeight + MiniPlayerToNavBarSpacing + 12.dp
-            } else {
-                BottomBarAreaHeight
-            },
             modifier = Modifier,
         ) { q ->
             if (searchMode == SearchMode.Artist) {

@@ -87,6 +87,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import moe.megurine.music.ui.components.EmptyHint
+import moe.megurine.music.ui.effects.contentCrossfade
+import moe.megurine.music.ui.search.SearchTabRowGap
 import moe.megurine.music.ui.components.RefreshIndicator
 import moe.megurine.music.ui.components.SongPairRow
 import moe.megurine.music.ui.components.TrackRow
@@ -94,7 +96,6 @@ import moe.megurine.music.ui.components.TrackRowTrailingAction
 import moe.megurine.music.ui.components.trackRowPressFeedback
 import moe.megurine.music.ui.basic.chipBounce
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
-import moe.megurine.music.ui.search.SearchSourceFabReserve
 import moe.megurine.music.ui.basic.rememberChipBounce
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -760,14 +761,32 @@ internal fun SearchResults(
 ) {
     val contentPadding = PaddingValues(
         top = topPadding,
-        bottom = secondaryBottomInset() + SearchSourceFabReserve,
+        bottom = secondaryBottomInset(),
     )
     val songState = listStates.getOrNull(0) ?: rememberLazyListState()
     val artistState = listStates.getOrNull(1) ?: rememberLazyListState()
     val albumState = listStates.getOrNull(2) ?: rememberLazyListState()
     val playlistState = listStates.getOrNull(3) ?: rememberLazyListState()
+    val emptyModifier = Modifier
+        .fillMaxSize()
+        .padding(top = (topPadding - SearchTabRowGap).coerceAtLeast(0.dp))
     Box(modifier = Modifier.fillMaxSize()) {
-        when (category) {
+        AnimatedContent(
+            targetState = loading,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = { contentCrossfade() },
+            label = "sourceSwitchContent",
+        ) { loadingNow ->
+            if (loadingNow) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = topPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    RefreshIndicator(text = "正在搜索", size = 22.dp, strokeWidth = 2.dp)
+                }
+            } else when (category) {
             0 -> SongResultList(
                 songs = songs,
                 loading = loading,
@@ -778,11 +797,13 @@ internal fun SearchResults(
                 onLoadMore = onLoadMoreSongs,
                 loadingMore = loadingMoreSongs,
                 emptyText = if (sourceMissing) "请先选择音源" else "没有找到相关歌曲",
+                emptyModifier = emptyModifier,
             )
 
             1 -> if (artists.isEmpty() && !loading) {
                 EmptyHint(
                     text = if (sourceMissing) "请先选择音源" else "没有找到相关歌手",
+                    modifier = emptyModifier,
                     centered = true,
                     icon = MiuixIcons.Symbol.ContactsCircle.toImageVector(),
                 )
@@ -805,6 +826,7 @@ internal fun SearchResults(
             2 -> if (albums.isEmpty() && !loading) {
                 EmptyHint(
                     text = if (sourceMissing) "请先选择音源" else "没有找到相关专辑",
+                    modifier = emptyModifier,
                     centered = true,
                     icon = MiuixIcons.Symbol.Album2.toImageVector(),
                 )
@@ -827,6 +849,7 @@ internal fun SearchResults(
             3 -> if (playlists.isEmpty() && !loading) {
                 EmptyHint(
                     text = if (sourceMissing) "请先选择音源" else "没有找到相关歌单",
+                    modifier = emptyModifier,
                     centered = true,
                     icon = MiuixIcons.Symbol.Item.toImageVector(),
                 )
@@ -857,6 +880,7 @@ internal fun SearchResults(
                 }
             }
         }
+        }
     }
 }
 
@@ -871,11 +895,13 @@ internal fun SongResultList(
     onLoadMore: () -> Unit,
     loadingMore: Boolean,
     emptyText: String = "没有找到相关歌曲",
+    emptyModifier: Modifier = Modifier,
 ) {
     val columns = songColumns()
     if (songs.isEmpty() && !loading) {
         EmptyHint(
             text = emptyText,
+            modifier = emptyModifier,
             centered = true,
             icon = MiuixIcons.Symbol.Music2.toImageVector(),
         )
