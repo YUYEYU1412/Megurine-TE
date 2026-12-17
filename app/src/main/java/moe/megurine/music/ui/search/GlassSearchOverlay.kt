@@ -66,6 +66,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SearchClearButton
 import moe.megurine.music.ui.basic.NativeTextField
+import moe.megurine.music.ui.components.BottomScrim
 import moe.megurine.music.ui.basic.SearchImeBridge
 import moe.megurine.music.ui.basic.rememberNativeTextFieldHandle
 import androidx.compose.runtime.DisposableEffect
@@ -251,7 +252,11 @@ internal fun GlassSearchOverlay(
                 .zIndex(1f)
                 .graphicsLayer { alpha = progress.value },
         ) {
-            content(query)
+            val columnScope = this
+            Box(modifier = Modifier.fillMaxSize()) {
+                columnScope.content(query)
+                BottomScrim(modifier = Modifier.align(Alignment.BottomCenter))
+            }
         }
 
         if (glassActive && bandStrength > 0.001f) {
