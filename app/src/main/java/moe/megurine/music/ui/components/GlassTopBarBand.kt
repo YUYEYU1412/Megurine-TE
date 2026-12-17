@@ -14,10 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -35,52 +33,27 @@ import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 object GlassTopBarBandDefaults {
-    const val BlurRadius: Float = 80f
+    const val BlurRadius: Float = 32f
 
-    const val Curve: Float = 0.25f
+    const val Curve: Float = 0.5f
 
     val RampDistance = 48.dp
 
-    val Overhang = 20.dp
+    val Overhang = 16.dp
 
-    const val Headroom: Float = 1.2f
-
-    const val BlurEndFraction: Float = 0.80f
-
-    private const val FadeMaskStart: Float = 0.66f
-
-    private const val FallbackMaxAlpha = 0.90f
+    const val Headroom: Float = 1f
 
     val TransparentBrush: Brush = Brush.verticalGradient(
         listOf(Color.Transparent, Color.Transparent),
     )
 
-    val FadeMaskBrush: Brush = Brush.verticalGradient(
-        0f to Color.Black,
-        FadeMaskStart to Color.Black,
-        1f to Color.Transparent,
-    )
-
-    @Composable
-    fun scrimBrush(surface: Color): Brush = remember(surface) {
-        Brush.verticalGradient(
-            0f to surface.copy(alpha = 0.50f),
-            0.25f to surface.copy(alpha = 0.44f),
-            0.5f to surface.copy(alpha = 0.32f),
-            0.75f to surface.copy(alpha = 0.16f),
-            0.9f to surface.copy(alpha = 0.05f),
-            1f to Color.Transparent,
-        )
-    }
-
     @Composable
     fun fallbackBrush(surface: Color): Brush = remember(surface) {
-        val stops = List(17) { it / 16f }
-        val colorStops = stops.map { t ->
-            val fade = t * t * t * (t * (t * 6f - 15f) + 10f)
-            t to surface.copy(alpha = FallbackMaxAlpha * (1f - fade))
-        }
-        Brush.verticalGradient(colorStops = colorStops.toTypedArray())
+        Brush.verticalGradient(
+            0f to surface.copy(alpha = 0.94f),
+            0.5f to surface.copy(alpha = 0.55f),
+            1f to Color.Transparent,
+        )
     }
 }
 
@@ -121,47 +94,25 @@ fun GlassTopBarBand(
     val surface = MiuixTheme.colorScheme.surface
     if (advanced) {
         val blendColors = remember(surface) {
-            listOf(BlendColorEntry(surface.copy(alpha = 0.2f)))
+            listOf(BlendColorEntry(surface.copy(alpha = 0.3f)))
         }
         val colors = BlurDefaults.blurColors(blendColors = blendColors)
         val gradient = remember {
-            ProgressiveBlur.Top.copy(
-                endFraction = GlassTopBarBandDefaults.BlurEndFraction,
-                curve = GlassTopBarBandDefaults.Curve,
-            )
+            ProgressiveBlur.Top.copy(curve = GlassTopBarBandDefaults.Curve)
         }
-        val scrim = GlassTopBarBandDefaults.scrimBrush(surface)
-        val fadeMask = GlassTopBarBandDefaults.FadeMaskBrush
-        val active by remember(strength) { derivedStateOf { strength() > 0.001f } }
+        val active by remember(strength) { derivedStateOf { strength() > 0.01f } }
         Box(
             modifier = modifier
-                .graphicsLayer {
-                    alpha = strength().coerceIn(0f, 1f)
-                    compositingStrategy = CompositingStrategy.Offscreen
-                }
-
-                .drawWithContent {
-                    drawContent()
-                    if (active) drawRect(brush = fadeMask, blendMode = BlendMode.DstIn)
-                },
-        ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .progressiveTextureBlur(
-                        backdrop = backdrop,
-                        shape = RectangleShape,
-                        gradient = gradient,
-                        blurRadius = GlassTopBarBandDefaults.BlurRadius,
-                        colors = colors,
-                        enabled = active,
-                    )
-                    .drawWithContent {
-                        drawContent()
-                        if (active) drawRect(brush = scrim)
-                    },
-            )
-        }
+                .graphicsLayer { alpha = strength().coerceIn(0f, 1f) }
+                .progressiveTextureBlur(
+                    backdrop = backdrop,
+                    shape = RectangleShape,
+                    gradient = gradient,
+                    blurRadius = GlassTopBarBandDefaults.BlurRadius,
+                    colors = colors,
+                    enabled = active,
+                ),
+        )
     } else {
         val brush = GlassTopBarBandDefaults.fallbackBrush(surface)
         Box(

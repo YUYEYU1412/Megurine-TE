@@ -50,7 +50,7 @@ internal fun rememberAlbumArtwork(cover: String?): AlbumArtwork? {
         artwork = null
         val bitmap = runCatching {
             withContext(Dispatchers.Default) {
-                CoverLoader.load(url, maxSize = CoverSize.LARGE.decode, foreground = true)
+                CoverLoader.load(url, maxSize = CoverSize.MEDIUM.decode, foreground = true)
             }
         }.getOrNull() ?: return@LaunchedEffect
         val palette = withContext(Dispatchers.Default) {
@@ -75,7 +75,7 @@ internal fun AlbumBlurBackdrop(
     val base = remember(dominant) { lerp(dominant, Color.Black, 0.72f) }
     val topWash = remember(dominant) { lerp(dominant, Color.Black, 0.35f).copy(alpha = 0.46f) }
     val bottomWash = Color.Black.copy(alpha = 0.72f)
-    val blurPx = with(LocalDensity.current) { 48.dp.toPx() }
+    val blurPx = with(LocalDensity.current) { 32.dp.toPx() }
 
     Box(modifier = modifier.fillMaxSize().background(base)) {
         val bitmap = artwork?.bitmap
@@ -87,8 +87,8 @@ internal fun AlbumBlurBackdrop(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = 1.2f
-                        scaleY = 1.2f
+                        scaleX = 1.12f
+                        scaleY = 1.12f
                         renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
                     },
             )

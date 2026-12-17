@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import moe.megurine.music.music.Song
 import moe.megurine.music.music.SongComment
 import moe.megurine.music.music.StreamApi
-import moe.megurine.music.ui.components.verticalEdgeFade
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -183,8 +182,7 @@ fun CommentsContent(song: Song) {
                         state = listState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = listMax)
-                            .verticalEdgeFade(22.dp),
+                            .heightIn(max = listMax),
                         contentPadding = PaddingValues(vertical = 10.dp),
                     ) {
                         items(comments, key = { commentKey(it) }) { comment ->
