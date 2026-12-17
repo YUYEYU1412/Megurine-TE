@@ -257,12 +257,14 @@ fun HyperPlayerLayer(
                 }
 
                 if (artwork != null) {
+                    val landscapeImmersive = settings.immersiveCover && windowWidthPx > windowHeightPx
                     FlyingArtwork(
                         sheet = sheet,
                         bitmap = artwork,
                         barCorner = barArtworkCornerPx,
 
-                        feather = settings.immersiveCover && immersiveCoverAllowed,
+                        feather = settings.immersiveCover && (immersiveCoverAllowed || landscapeImmersive),
+                        landscapeFeather = landscapeImmersive,
 
                         spin = spin,
                     )
@@ -312,6 +314,7 @@ private fun FlyingArtwork(
     bitmap: ImageBitmap,
     barCorner: Float,
     feather: Boolean,
+    landscapeFeather: Boolean,
     spin: Boolean,
 ) {
     val bar = sheet.barArtworkBounds
@@ -400,18 +403,28 @@ private fun FlyingArtwork(
 
                 if (feather) {
                     val p = sheet.progress.coerceIn(0f, 1f)
-                    val amount = ImmersiveCoverFeather * smoothstep(((p - 0.08f) / 0.24f).coerceIn(0f, 1f))
+                    val reveal = smoothstep(((p - 0.08f) / 0.24f).coerceIn(0f, 1f))
+                    val amount = ImmersiveCoverFeather * reveal
                     if (amount > 0.001f) {
-                        drawRect(
-                            brush = immersiveFeatherBrush(
-                                amount,
-                                startY = f.top,
-                                endY = f.top + f.height,
-                            ),
-                            topLeft = Offset(f.left, f.top),
-                            size = Size(f.width, f.height),
-                            blendMode = BlendMode.DstIn,
-                        )
+                        if (landscapeFeather) {
+                            drawRect(
+                                brush = immersiveRightFeatherBrush(ImmersiveLandscapeFeather * reveal),
+                                topLeft = Offset(f.left, f.top),
+                                size = Size(f.width, f.height),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        } else {
+                            drawRect(
+                                brush = immersiveFeatherBrush(
+                                    amount,
+                                    startY = f.top,
+                                    endY = f.top + f.height,
+                                ),
+                                topLeft = Offset(f.left, f.top),
+                                size = Size(f.width, f.height),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
                     }
                 }
             },

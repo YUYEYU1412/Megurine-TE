@@ -121,6 +121,22 @@ private val BleedSkirt = 180.dp
 
 private val BleedBlurRadius = 44.dp
 
+internal const val ImmersiveLandscapeFeather = 0.28f
+
+internal fun immersiveRightFeatherBrush(
+    edge: Float = ImmersiveLandscapeFeather,
+): Brush {
+    val fade = edge.coerceIn(0.001f, 0.999f)
+    val stops = ArrayList<Pair<Float, Color>>(TailStopCount + 1)
+    stops += 0f to Color.Black
+    stops += (1f - fade) to Color.Black
+    for (index in 1 until TailStopCount) {
+        val t = index / (TailStopCount - 1f)
+        stops += ((1f - fade) + fade * t) to Color.Black.copy(alpha = 1f - smoothstep(t))
+    }
+    return Brush.horizontalGradient(*stops.toTypedArray())
+}
+
 internal fun immersiveFeatherBrush(
     feather: Float,
     startY: Float = 0f,

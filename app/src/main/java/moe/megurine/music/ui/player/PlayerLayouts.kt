@@ -1108,46 +1108,84 @@ internal fun LandscapePlayerUi(
 
     val toggleChrome: () -> Unit = { if (!radioMode) chromeRevealed = !chromeRevealed }
     val chromeTarget = radioMode || (chromeRevealed && chromeVisible)
+    val immersiveCover = settings.immersiveCover
 
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(
-                start = LandscapeSideInset + safeStart,
-                end = LandscapeSideInset + safeEnd,
-                top = verticalInset,
-                bottom = verticalInset,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(LandscapeArtworkWeight)
-                .fillMaxHeight(),
-            contentAlignment = Alignment.Center,
-        ) {
-            PlayerCoverLayer(
-                state = state,
-                track = track,
-                circular = circular,
-                pageCorner = pageCorner,
-                coverFraction = LandscapeCoverFraction,
-                coverScale = coverScale,
-                contentInset = 0.dp,
-                alignment = Alignment.Center,
-                onTap = toggleChrome,
-                flipEnabled = coverFlipEnabled,
-                flipDirection = coverFlipDirection,
-            )
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        if (immersiveCover) {
+            val coverSide = maxHeight
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .size(coverSide)
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = immersiveRightFeatherBrush(),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+            ) {
+                PlayerCoverLayer(
+                    state = state,
+                    track = track,
+                    circular = false,
+                    pageCorner = 0.dp,
+                    coverFraction = 1f,
+                    coverScale = 1f,
+                    contentInset = 0.dp,
+                    alignment = Alignment.Center,
+                    onTap = toggleChrome,
+                    flipEnabled = false,
+                    flipDirection = coverFlipDirection,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
 
-        Spacer(Modifier.width(LandscapePaneSpacing))
-
-        Box(
+        Row(
             modifier = Modifier
-                .weight(1f - LandscapeArtworkWeight)
-                .fillMaxHeight(),
+                .fillMaxSize()
+                .padding(
+                    start = LandscapeSideInset + safeStart,
+                    end = LandscapeSideInset + safeEnd,
+                    top = verticalInset,
+                    bottom = verticalInset,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (immersiveCover) {
+                Spacer(Modifier.weight(LandscapeArtworkWeight))
+            } else {
+                Box(
+                    modifier = Modifier
+                        .weight(LandscapeArtworkWeight)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PlayerCoverLayer(
+                        state = state,
+                        track = track,
+                        circular = circular,
+                        pageCorner = pageCorner,
+                        coverFraction = LandscapeCoverFraction,
+                        coverScale = coverScale,
+                        contentInset = 0.dp,
+                        alignment = Alignment.Center,
+                        onTap = toggleChrome,
+                        flipEnabled = coverFlipEnabled,
+                        flipDirection = coverFlipDirection,
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(LandscapePaneSpacing))
+
+            Box(
+                modifier = Modifier
+                    .weight(1f - LandscapeArtworkWeight)
+                    .fillMaxHeight(),
+            ) {
             Crossfade(
                 targetState = chromeTarget,
                 animationSpec = tween(ChromeFadeMs, easing = FastOutSlowInEasing),
@@ -1221,6 +1259,7 @@ internal fun LandscapePlayerUi(
                 }
             }
         }
+    }
     }
 }
 
