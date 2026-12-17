@@ -125,6 +125,8 @@ internal const val ImmersiveLandscapeFeather = 0.28f
 
 internal fun immersiveRightFeatherBrush(
     edge: Float = ImmersiveLandscapeFeather,
+    startX: Float = 0f,
+    endX: Float = Float.POSITIVE_INFINITY,
 ): Brush {
     val fade = edge.coerceIn(0.001f, 0.999f)
     val stops = ArrayList<Pair<Float, Color>>(TailStopCount + 1)
@@ -134,7 +136,11 @@ internal fun immersiveRightFeatherBrush(
         val t = index / (TailStopCount - 1f)
         stops += ((1f - fade) + fade * t) to Color.Black.copy(alpha = 1f - smoothstep(t))
     }
-    return Brush.horizontalGradient(*stops.toTypedArray())
+    return Brush.horizontalGradient(
+        *stops.toTypedArray(),
+        startX = startX,
+        endX = endX,
+    )
 }
 
 internal fun immersiveFeatherBrush(

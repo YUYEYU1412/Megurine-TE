@@ -408,7 +408,11 @@ private fun FlyingArtwork(
                     if (amount > 0.001f) {
                         if (landscapeFeather) {
                             drawRect(
-                                brush = immersiveRightFeatherBrush(ImmersiveLandscapeFeather * reveal),
+                                brush = immersiveRightFeatherBrush(
+                                    edge = ImmersiveLandscapeFeather * reveal,
+                                    startX = f.left,
+                                    endX = f.left + f.width,
+                                ),
                                 topLeft = Offset(f.left, f.top),
                                 size = Size(f.width, f.height),
                                 blendMode = BlendMode.DstIn,
