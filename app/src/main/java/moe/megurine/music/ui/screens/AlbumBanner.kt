@@ -399,7 +399,7 @@ private fun AlbumFanCard(
             Text(
                 text = album.name,
                 color = Color.White,
-                fontSize = 12.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
