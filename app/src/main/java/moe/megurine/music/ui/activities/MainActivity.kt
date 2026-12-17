@@ -1035,7 +1035,7 @@ fun HyperApp() {
         showQualitySheet = false
         showSleepTimer = false
         showQueueSheet = false
-        playerState.collapseImmediately()
+        playerState.collapse()
         searchExpanded = false
         pushRoute(MusicRoute.Artist(name, fallbackId, pluginId))
     }
@@ -1057,7 +1057,7 @@ fun HyperApp() {
         showQualitySheet = false
         showSleepTimer = false
         showQueueSheet = false
-        playerState.collapseImmediately()
+        playerState.collapse()
         searchExpanded = false
         pushRoute(
             MusicRoute.Album(
@@ -1136,6 +1136,10 @@ fun HyperApp() {
     }
 
     val advancedMaterial = rememberAdvancedMaterialEnabled()
+
+    val navDimAmount by remember {
+        derivedStateOf { if (playerState.sheet.progress > 0.01f) 0f else 0.5f }
+    }
 
     val activePageLayer = remember { mutableStateOf<Backdrop?>(navDisplayBackdrop) }
 
@@ -1254,7 +1258,7 @@ fun HyperApp() {
                 enableCornerClip = true,
 
                 cornerClipRadius = if (wideScreen) 0.dp else navCornerRadius,
-                dimAmount = 0.5f,
+                dimAmount = navDimAmount,
                 backdropColor = animatedWallpaperBgColor,
             ),
         ) {

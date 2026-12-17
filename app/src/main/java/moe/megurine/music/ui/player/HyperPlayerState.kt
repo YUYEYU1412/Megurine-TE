@@ -93,8 +93,6 @@ class HyperPlayerState(
     fun expand() = sheet.open()
 
     fun collapse() = sheet.close()
-
-    fun collapseImmediately() = sheet.closeImmediately()
 }
 
 @Composable
