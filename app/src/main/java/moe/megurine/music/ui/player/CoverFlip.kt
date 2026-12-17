@@ -5,10 +5,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -34,11 +32,7 @@ import kotlin.math.sin
 import moe.megurine.music.music.CoverLoader
 import moe.megurine.music.music.CoverSize
 import moe.megurine.music.music.NetCover
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Music2
-import top.yukonga.miuix.kmp.symbol.toImageVector
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.components.MusicCoverPlaceholder
 
 private const val FlipDurationMs = 400
 private const val FlipOvershoot = 1.04f
@@ -269,19 +263,11 @@ private fun CoverPlaceholderFace(
     iconFraction: Float,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(corner))
-            .background(MiuixTheme.colorScheme.secondaryContainer),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = MiuixIcons.Symbol.Music2.toImageVector(),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(iconFraction),
-            tint = MiuixTheme.colorScheme.onSurfaceSecondary.copy(alpha = 0.6f),
-        )
-    }
+    MusicCoverPlaceholder(
+        modifier = modifier,
+        corner = corner,
+        iconFraction = iconFraction,
+    )
 }
 
 @Composable

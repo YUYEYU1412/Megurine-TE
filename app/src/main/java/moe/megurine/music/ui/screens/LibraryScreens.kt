@@ -4,7 +4,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -58,6 +56,7 @@ import moe.megurine.music.music.StreamApi
 import moe.megurine.music.ui.basic.chipBounce
 import moe.megurine.music.ui.basic.rememberChipBounce
 import moe.megurine.music.ui.components.EmptyState
+import moe.megurine.music.ui.components.MusicCoverPlaceholder
 import moe.megurine.music.ui.components.SelectionAction
 import moe.megurine.music.ui.components.SelectionBarState
 import moe.megurine.music.ui.components.rememberPlaylistCoverPick
@@ -66,7 +65,6 @@ import moe.megurine.music.ui.effects.contentFade
 import moe.megurine.music.ui.effects.miuix.cardGlass
 import moe.megurine.music.ui.effects.miuix.cardGlassColors
 import moe.megurine.music.ui.effects.rememberContentFade
-import moe.megurine.music.ui.utils.isAppDarkTheme
 import moe.megurine.music.ui.utils.playlistColumns
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
@@ -388,12 +386,11 @@ internal fun PlaylistCard(
 
 @Composable
 private fun PlaylistCoverPlaceholder(corner: Dp) {
-    val placeholderGray = if (!isAppDarkTheme()) Color(0xFFE3E3E6) else Color(0xFF33353A)
-    Box(
+    MusicCoverPlaceholder(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(3f / 2f)
-            .clip(RoundedCornerShape(corner))
-            .background(placeholderGray),
+            .aspectRatio(3f / 2f),
+        corner = corner,
+        iconFraction = 0.5f,
     )
 }

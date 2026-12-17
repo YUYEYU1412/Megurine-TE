@@ -38,11 +38,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import moe.megurine.music.HyperApp
+import moe.megurine.music.ui.components.MusicCoverPlaceholder
 import moe.megurine.music.ui.utils.rememberSetting
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Music2
-import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private class CoverDecodeLimiter {
@@ -348,13 +345,9 @@ fun NetCover(
         contentAlignment = Alignment.Center,
     ) {
         if (placeholder) {
-            Icon(
-                imageVector = MiuixIcons.Symbol.Music2.toImageVector(),
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize(0.46f)
-                    .graphicsLayer { alpha = 1f - coverAlpha.value },
-                tint = MiuixTheme.colorScheme.onSurfaceSecondary.copy(alpha = 0.6f),
+            MusicCoverPlaceholder(
+                modifier = Modifier.fillMaxSize(),
+                corner = radius,
             )
         }
         image?.let {
