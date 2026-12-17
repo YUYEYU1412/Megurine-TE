@@ -589,6 +589,7 @@ fun HyperApp() {
 
     val navBackStack = remember { navBackStackOf(RootRoute) }
     var routeSeq by remember { mutableStateOf(0L) }
+    var suppressDimNavId by remember { mutableStateOf(-1L) }
 
     val route = navBackStack.lastOrNull() as? MusicRoute
     fun pushRoute(target: MusicRoute) {
@@ -1038,6 +1039,7 @@ fun HyperApp() {
         playerState.collapse()
         searchExpanded = false
         pushRoute(MusicRoute.Artist(name, fallbackId, pluginId))
+        suppressDimNavId = (navBackStack.lastOrNull() as? MusicRoute)?.navId ?: -1L
     }
 
     fun openMatchedAlbum(
@@ -1068,6 +1070,7 @@ fun HyperApp() {
                 albumMid = albumMid,
             ),
         )
+        suppressDimNavId = (navBackStack.lastOrNull() as? MusicRoute)?.navId ?: -1L
     }
 
     fun playList(
@@ -1137,9 +1140,7 @@ fun HyperApp() {
 
     val advancedMaterial = rememberAdvancedMaterialEnabled()
 
-    val navDimAmount by remember {
-        derivedStateOf { 0.5f * (1f - playerState.sheet.progress) }
-    }
+    val navDimAmount = if (suppressDimNavId >= 0 && route?.navId == suppressDimNavId) 0f else 0.5f
 
     val activePageLayer = remember { mutableStateOf<Backdrop?>(navDisplayBackdrop) }
 
