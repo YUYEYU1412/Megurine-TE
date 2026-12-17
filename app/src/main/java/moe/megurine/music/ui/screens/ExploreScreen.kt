@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -146,7 +147,8 @@ internal val PlayBarTopReserve = 133.dp
 private const val BoardCardCount = 60
 
 private object RecommendStore {
-    val ids = MutableStateFlow<List<String>?>(null)
+    val songs = MutableStateFlow<List<Song>?>(null)
+    val expanded = MutableStateFlow<List<Song>>(emptyList())
 }
 
 @Composable
@@ -181,33 +183,42 @@ fun ExploreScreen(
 
             .filterNot { it.isRadio }
     }
-    var expandedPool by remember { mutableStateOf<List<Song>>(emptyList()) }
-    val recommendPool = remember(localPool, expandedPool) {
-        (localPool + expandedPool).distinctBy { it.id }
-    }
-    val poolById = remember(recommendPool) { recommendPool.associateBy { it.id } }
 
     val preferenceEnabled = settings.playlistPreferenceEnabled
     val preferences = settings.playlistPreferences
-    LaunchedEffect(localPool, followedArtists, preferenceEnabled, preferences) {
-        if (RecommendStore.ids.value != null) return@LaunchedEffect
+    val localSeedsReady = localPool.isNotEmpty()
+    val seedsState = rememberUpdatedState(localPool)
+    var recommendLoading by remember { mutableStateOf(RecommendStore.songs.value == null) }
+    LaunchedEffect(localSeedsReady, followedArtists, preferenceEnabled, preferences) {
+        if (RecommendStore.songs.value != null) {
+            recommendLoading = false
+            return@LaunchedEffect
+        }
+        if (!localSeedsReady && followedArtists.isEmpty()) {
+            recommendLoading = false
+            return@LaunchedEffect
+        }
+        recommendLoading = true
         val expanded = SongRecommender.recommend(
-            seeds = localPool,
+            seeds = seedsState.value,
             followed = followedArtists,
             preferences = preferences,
             preferenceEnabled = preferenceEnabled,
         )
-        expandedPool = expanded
-        if (expanded.isNotEmpty()) {
-            RecommendStore.ids.value = (localPool + expanded).distinctBy { it.id }
-                .shuffled().take(10).map { it.id }
+        if (RecommendStore.songs.value != null) {
+            recommendLoading = false
+            return@LaunchedEffect
         }
+        if (expanded.isNotEmpty()) RecommendStore.expanded.value = expanded
+        val pool = (seedsState.value + expanded).distinctBy { it.id }
+        if (pool.isNotEmpty()) {
+            RecommendStore.songs.value = pool.shuffled().take(10)
+        }
+        recommendLoading = false
     }
 
-    val recommendedIds by RecommendStore.ids.collectAsState()
-    val recommendSongs: List<Song> = remember(recommendedIds, poolById) {
-        recommendedIds?.mapNotNull { poolById[it] }.orEmpty()
-    }
+    val recommendedSongs by RecommendStore.songs.collectAsState()
+    val recommendSongs: List<Song> = recommendedSongs.orEmpty()
 
     val refreshScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
@@ -259,11 +270,12 @@ fun ExploreScreen(
                 preferences = prefs,
                 preferenceEnabled = preferenceOn,
             )
-            if (expanded.isNotEmpty()) expandedPool = expanded
+            if (expanded.isNotEmpty()) RecommendStore.expanded.value = expanded
             delay(420)
-            val pool = (seeds + expanded).distinctBy { it.id }
+            val extra = expanded.ifEmpty { RecommendStore.expanded.value }
+            val pool = (seeds + extra).distinctBy { it.id }
             if (pool.isNotEmpty()) {
-                RecommendStore.ids.value = pool.shuffled().take(10).map { it.id }
+                RecommendStore.songs.value = pool.shuffled().take(10)
             }
 
             if (boards.isNotEmpty()) {
@@ -271,12 +283,6 @@ fun ExploreScreen(
             }
             refreshing = false
         }
-    }
-
-    LaunchedEffect(recommendPool) {
-        if (RecommendStore.ids.value != null) return@LaunchedEffect
-        if (recommendPool.isEmpty() || recommendSongs.isNotEmpty()) return@LaunchedEffect
-        RecommendStore.ids.value = recommendPool.shuffled().take(10).map { it.id }
     }
 
     LaunchedEffect(recommendSongs, active) {
@@ -357,6 +363,7 @@ fun ExploreScreen(
                     endPadding = titlePad,
                 )
 
+                if (!recommendLoading) {
                 AnimatedContent(
                     targetState = recommendSongs.isEmpty(),
                     transitionSpec = {
@@ -439,6 +446,7 @@ fun ExploreScreen(
                             }
                         }
                     }
+                }
                 }
                 }
                 }

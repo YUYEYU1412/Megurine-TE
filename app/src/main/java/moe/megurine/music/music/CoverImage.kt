@@ -313,8 +313,8 @@ fun NetCover(
     val fadeFromCache = cachedInitial != null
     val coverAlpha = remember(url, maxSize, pinned) { Animatable(if (fadeFromCache) 1f else 0f) }
     val activeState = rememberUpdatedState(active)
-    LaunchedEffect(url, maxSize, pinned) {
-        if (!activeState.value) return@LaunchedEffect
+    LaunchedEffect(url, maxSize, pinned, active) {
+        if (!active) return@LaunchedEffect
         if (image != null || url == null) return@LaunchedEffect
 
         if (!pinned) kotlinx.coroutines.delay(LIST_SETTLE_MS)
