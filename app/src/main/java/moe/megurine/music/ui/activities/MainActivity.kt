@@ -604,7 +604,6 @@ fun HyperApp() {
     var showCreateDialog by remember { mutableStateOf(false) }
     var createForSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var renameTarget by remember { mutableStateOf<Playlist?>(null) }
-    var showQualitySheet by remember { mutableStateOf(false) }
     var appPickerSong by remember { mutableStateOf<Song?>(null) }
     var appPickerKind by remember { mutableStateOf(AppPickerKind.OpenWith) }
     var showQueueSheet by remember { mutableStateOf(false) }
@@ -741,7 +740,7 @@ fun HyperApp() {
     }
 
     val overlayVisible = route != null || moreSong != null || pickerSongs.isNotEmpty() ||
-        showCreateDialog || renameTarget != null || showQualitySheet || appPickerSong != null ||
+        showCreateDialog || renameTarget != null || appPickerSong != null ||
         showQueueSheet || showSleepTimer || confirmDeletePlaylists.isNotEmpty() ||
         downloadDeleteConfirm != null ||
         rematchRequest != null ||
@@ -983,7 +982,6 @@ fun HyperApp() {
         commentsSong = null
         sourceSwitchSong = null
         appPickerSong = null
-        showQualitySheet = false
         showSleepTimer = false
         showQueueSheet = false
         playerState.collapse()
@@ -1006,7 +1004,6 @@ fun HyperApp() {
         commentsSong = null
         sourceSwitchSong = null
         appPickerSong = null
-        showQualitySheet = false
         showSleepTimer = false
         showQueueSheet = false
         playerState.collapse()
@@ -2606,7 +2603,6 @@ fun HyperApp() {
                         sourceSwitchSong = song
                     }
                 },
-                onChangeQuality = { showQualitySheet = true },
                 onOpenWith = { song ->
                     appPickerKind = AppPickerKind.OpenWith
                     appPickerSong = song
@@ -2975,16 +2971,6 @@ fun HyperApp() {
                 kind = appPickerKind,
                 song = appPickerSong,
                 onDismiss = { appPickerSong = null },
-            )
-
-            QualitySheet(
-                visible = showQualitySheet,
-                onDismiss = { showQualitySheet = false },
-                onPick = { quality ->
-                    MusicLibrary.setQuality(quality)
-                    PlaybackController.reloadCurrent()
-                    showQualitySheet = false
-                },
             )
 
             SleepTimerSheet(

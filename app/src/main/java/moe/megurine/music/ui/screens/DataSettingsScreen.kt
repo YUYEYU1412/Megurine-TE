@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,12 +55,11 @@ import moe.megurine.music.music.WebDavApi
 import moe.megurine.music.ui.basic.AutoFocusImeEffect
 import moe.megurine.music.ui.basic.DialogTextField
 import moe.megurine.music.ui.basic.rememberNativeTextFieldHandle
+import moe.megurine.music.ui.components.PickerSheet
 import moe.megurine.music.ui.components.AppTooltip
 import moe.megurine.music.ui.components.ConfirmDialog
 import moe.megurine.music.ui.components.GlassDialog
 import moe.megurine.music.ui.components.HyperSheet
-import moe.megurine.music.ui.components.SheetCard
-import moe.megurine.music.ui.components.SheetHeader
 import moe.megurine.music.ui.components.TopBarIcon
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import moe.megurine.music.ui.effects.miuix.glassSurfaceMaterial
@@ -479,35 +479,30 @@ fun DataSettingsScreen(
         backdrop = backdrop,
     )
 
-    HyperSheet(visible = showBackupSheet, onDismiss = { showBackupSheet = false }) {
-        SheetHeader("选择备份", standardTitle = true)
-        SheetCard {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                backupFiles.forEach { backup ->
-                    BackupEntry(backup = backup) {
-                        showBackupSheet = false
-                        scope.launch {
-                            val result = WebDavApi.downloadBackup(backup.name)
-                            result.onFailure {
-                                Toast.makeText(
-                                    context,
-                                    it.message ?: "云端恢复失败",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                            val raw = result.getOrNull() ?: return@launch
-                            val payload = withContext(Dispatchers.IO) { BackupStore.parse(raw) }
-                            if (payload == null) {
-                                Toast.makeText(context, "云端备份文件无法读取", Toast.LENGTH_SHORT).show()
-                            } else {
-                                pendingRestore = payload
-                            }
-                        }
+    PickerSheet(
+        visible = showBackupSheet,
+        title = "选择备份",
+        onDismiss = { showBackupSheet = false },
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        backupFiles.forEach { backup ->
+            BackupEntry(backup = backup) {
+                showBackupSheet = false
+                scope.launch {
+                    val result = WebDavApi.downloadBackup(backup.name)
+                    result.onFailure {
+                        Toast.makeText(
+                            context,
+                            it.message ?: "云端恢复失败",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    val raw = result.getOrNull() ?: return@launch
+                    val payload = withContext(Dispatchers.IO) { BackupStore.parse(raw) }
+                    if (payload == null) {
+                        Toast.makeText(context, "云端备份文件无法读取", Toast.LENGTH_SHORT).show()
+                    } else {
+                        pendingRestore = payload
                     }
                 }
             }

@@ -126,7 +126,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import moe.megurine.music.music.AudioQuality
 import moe.megurine.music.music.CoverLoader
 import moe.megurine.music.music.Downloader
 import moe.megurine.music.music.HiddenLibrary
@@ -177,7 +176,6 @@ import moe.megurine.music.ui.components.PlaylistLinkImportDialog
 import moe.megurine.music.ui.components.PlaylistPickerSheet
 import moe.megurine.music.ui.components.SelectionActionBar
 import moe.megurine.music.ui.components.SelectionBarState
-import moe.megurine.music.ui.components.SheetCard
 import moe.megurine.music.ui.components.SleepTimerSheet
 import moe.megurine.music.ui.components.SourceSwitchSheet
 import moe.megurine.music.ui.components.StableTopAppBarInset
@@ -387,49 +385,6 @@ internal fun CreatePlaylistDialog(
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                     modifier = Modifier.weight(1f),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun QualitySheet(
-    visible: Boolean,
-    onDismiss: () -> Unit,
-    onPick: (AudioQuality) -> Unit,
-) {
-    val scheme = MiuixTheme.colorScheme
-    val current = MusicLibrary.settings.value.quality
-
-    HyperSheet(visible = visible, onDismiss = onDismiss, title = "音质", bodyScroll = true) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            SheetCard {
-                AudioQuality.entries.forEach { quality ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) { onPick(quality) }
-                            .padding(horizontal = 14.dp, vertical = 15.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = quality.label,
-                            color = if (quality == current) scheme.primary else scheme.onSurface,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = quality.bitrateText,
-                            color = if (quality == current) scheme.primary else scheme.onSurfaceSecondary,
-                            fontSize = 13.sp,
-                        )
-                    }
-                }
             }
         }
     }

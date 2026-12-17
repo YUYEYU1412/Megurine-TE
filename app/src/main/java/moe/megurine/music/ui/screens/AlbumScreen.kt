@@ -119,7 +119,7 @@ import moe.megurine.music.ui.components.GlassMenuSection
 import moe.megurine.music.ui.components.GlassMenuSectionsPopup
 import moe.megurine.music.ui.components.GlassTopBarBandDefaults
 import moe.megurine.music.ui.components.GlassTopBarBandHost
-import moe.megurine.music.ui.components.HyperSheet
+import moe.megurine.music.ui.components.PickerSheet
 import moe.megurine.music.ui.components.LocalSheetContentBottomInset
 import moe.megurine.music.ui.components.LocalTrackNumberBadgeColors
 import moe.megurine.music.ui.components.LocalTrackNumberBadgeStyle
@@ -480,44 +480,18 @@ internal fun AlbumWikiSheet(
     text: String,
 ) {
     val scheme = MiuixTheme.colorScheme
-    val advancedMaterial = rememberAdvancedMaterialEnabled()
-    CompositionLocalProvider(LocalAdvancedMaterialEnabled provides advancedMaterial) {
-        HyperSheet(visible = visible, onDismiss = onDismiss, innerScroll = true) {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val bottomInset = LocalSheetContentBottomInset.current
-                val sheetMaxHeight = (maxHeight - 58.dp - bottomInset).coerceAtLeast(180.dp)
-                Column(modifier = Modifier.fillMaxWidth().padding(bottom = bottomInset)) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp)) {
-                        Text(
-                            text = "专辑百科",
-                            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
-                            color = scheme.onSurface,
-                            fontSize = MiuixTheme.textStyles.title4.fontSize,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(scheme.surfaceContainer.copy(alpha = SheetCardAlpha), RoundedCornerShape(20.dp))
-                            .heightIn(max = sheetMaxHeight)
-                            .overScrollVertical()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 24.dp, vertical = 20.dp),
-                    ) {
-                        Text(
-                            text = text,
-                            color = scheme.onSurfaceSecondary,
-                            fontSize = 15.sp,
-                            lineHeight = 24.sp,
-                        )
-                    }
-                }
-            }
-        }
+    PickerSheet(
+        visible = visible,
+        title = "专辑百科",
+        onDismiss = onDismiss,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+            color = scheme.onSurfaceSecondary,
+            fontSize = 15.sp,
+            lineHeight = 24.sp,
+        )
     }
 }
 

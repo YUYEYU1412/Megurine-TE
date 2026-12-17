@@ -17,6 +17,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -162,6 +163,8 @@ fun HyperSheet(
 
     bodyScroll: Boolean = false,
 
+    bodyScrollState: ScrollState? = null,
+
     innerScroll: Boolean = false,
 
     backdrop: Backdrop? = null,
@@ -235,7 +238,8 @@ fun HyperSheet(
                 }
 
                 bodyScroll -> {
-                    val scrollState = rememberScrollState()
+                    val fallbackScrollState = rememberScrollState()
+                    val scrollState = bodyScrollState ?: fallbackScrollState
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -319,7 +323,6 @@ fun TrackMoreSheet(
     onAddToFavorite: (Song) -> Unit,
     onOpenAlbum: (Song) -> Unit,
     onOpenArtist: (Song) -> Unit,
-    onChangeQuality: (Song) -> Unit,
     onOpenWith: (Song) -> Unit,
     onEditMetadata: (Song) -> Unit,
     onDownload: (Song) -> Unit,
@@ -639,47 +642,49 @@ fun AppPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    HyperSheet(visible = visible && song != null, onDismiss = onDismiss, bodyScroll = true) {
+    PickerSheet(
+        visible = visible && song != null,
+        title = "选择应用",
+        onDismiss = onDismiss,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
         val target = song
-        SheetHeader("选择应用", standardTitle = true)
-        SheetCard {
-            when (kind) {
-                AppPickerKind.OpenWith -> {
-                    AppEntry(
-                        icon = MiuixIcons.Symbol.OverseasMusic.toImageVector(),
-                        text = "Melox",
-                        iconSize = AppIconSize * 1.18f,
-                    ) {
-                        onDismiss()
-                        if (target != null) launchInApp(context, target, MeloxBridge.PACKAGE, "Melox")
-                    }
-                    AppEntry(painterResource(R.drawable.ic_app_halcyon), "Halcyon") {
-                        onDismiss()
-                        if (target != null) launchInApp(context, target, MeloxBridge.HALCYON_PACKAGE, "Halcyon")
-                    }
-                    AppEntry(painterResource(R.drawable.ic_app_megurine_music), "椒盐音乐", iconSize = 20.dp) {
-                        onDismiss()
-                        if (target != null) launchInApp(context, target, MeloxBridge.SALT_PACKAGE, "椒盐音乐")
-                    }
+        when (kind) {
+            AppPickerKind.OpenWith -> {
+                AppEntry(
+                    icon = MiuixIcons.Symbol.OverseasMusic.toImageVector(),
+                    text = "Melox",
+                    iconSize = AppIconSize * 1.18f,
+                ) {
+                    onDismiss()
+                    if (target != null) launchInApp(context, target, MeloxBridge.PACKAGE, "Melox")
                 }
+                AppEntry(painterResource(R.drawable.ic_app_halcyon), "Halcyon") {
+                    onDismiss()
+                    if (target != null) launchInApp(context, target, MeloxBridge.HALCYON_PACKAGE, "Halcyon")
+                }
+                AppEntry(painterResource(R.drawable.ic_app_megurine_music), "椒盐音乐", iconSize = 20.dp) {
+                    onDismiss()
+                    if (target != null) launchInApp(context, target, MeloxBridge.SALT_PACKAGE, "椒盐音乐")
+                }
+            }
 
-                AppPickerKind.Metadata -> {
-                    AppEntry(painterResource(R.drawable.ic_app_lyrico), "Lyrico") {
-                        onDismiss()
-                        target?.let { launchEditor(context, it, MetadataEditBridge.Target.LYRICO, "Lyrico") }
-                    }
-                    AppEntry(painterResource(R.drawable.ic_app_music_tags), "音乐标签") {
-                        onDismiss()
-                        target?.let { launchEditor(context, it, MetadataEditBridge.Target.MUSIC_TAGS, "音乐标签") }
-                    }
-                    AppEntry(painterResource(R.drawable.ic_app_salt_analysis), "椒盐音频分析") {
-                        onDismiss()
-                        target?.let { launchEditor(context, it, MetadataEditBridge.Target.SALT_ANALYSIS, "椒盐音频分析") }
-                    }
-                    AppEntry(painterResource(R.drawable.ic_app_musictagger), "音签 MusicTagger") {
-                        onDismiss()
-                        target?.let { launchEditor(context, it, MetadataEditBridge.Target.MUSIC_TAGGER, "音签 MusicTagger") }
-                    }
+            AppPickerKind.Metadata -> {
+                AppEntry(painterResource(R.drawable.ic_app_lyrico), "Lyrico") {
+                    onDismiss()
+                    target?.let { launchEditor(context, it, MetadataEditBridge.Target.LYRICO, "Lyrico") }
+                }
+                AppEntry(painterResource(R.drawable.ic_app_music_tags), "音乐标签") {
+                    onDismiss()
+                    target?.let { launchEditor(context, it, MetadataEditBridge.Target.MUSIC_TAGS, "音乐标签") }
+                }
+                AppEntry(painterResource(R.drawable.ic_app_salt_analysis), "椒盐音频分析") {
+                    onDismiss()
+                    target?.let { launchEditor(context, it, MetadataEditBridge.Target.SALT_ANALYSIS, "椒盐音频分析") }
+                }
+                AppEntry(painterResource(R.drawable.ic_app_musictagger), "音签 MusicTagger") {
+                    onDismiss()
+                    target?.let { launchEditor(context, it, MetadataEditBridge.Target.MUSIC_TAGGER, "音签 MusicTagger") }
                 }
             }
         }
@@ -954,93 +959,62 @@ fun SourceSwitchSheet(
     val scope = rememberCoroutineScope()
     val plugins = MusicFreePluginStore.enabledPlugins()
     val currentPluginId = target?.let { StreamApi.streamPluginId(it) }
-    val scheme = MiuixTheme.colorScheme
-
-    HyperSheet(
-        visible = visible && target != null,
-        onDismiss = onDismiss,
-    ) {
-        val listState = rememberLazyListState()
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val listMax = if (maxHeight.value.isFinite()) {
-                (maxHeight - 58.dp).coerceAtLeast(150.dp)
+    val state = remember(plugins) {
+        PickerSheetState(
+            if (plugins.isEmpty()) {
+                PickerSheetPhase.Empty(MiuixIcons.Symbol.SoundWave.toImageVector(), "没有可用音源")
             } else {
-                420.dp
-            }
-            Column(modifier = Modifier.fillMaxWidth()) {
-                SheetHeader("选择音源", standardTitle = true)
-                if (plugins.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        LibraryEmptyState(
-                            icon = MiuixIcons.Symbol.SoundWave.toImageVector(),
-                            text = "没有可用音源",
+                PickerSheetPhase.Content
+            },
+        )
+    }
+
+    PickerSheet(
+        visible = visible && target != null,
+        title = "选择音源",
+        onDismiss = onDismiss,
+        state = state,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        plugins.forEach { plugin ->
+            val selected = plugin.id == currentPluginId
+            AppEntry(
+                icon = MiuixIcons.Symbol.SoundWave.toImageVector(),
+                text = plugin.displayName,
+                iconSize = AppIconSize,
+                selected = selected,
+                trailing = if (selected) {
+                    {
+                        Image(
+                            painter = rememberVectorPainter(
+                                MiuixIcons.Symbol.Ok.toImageVector(SymbolWeights.Max),
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(end = GlassPopupDefaults.ItemIconGap)
+                                .size(GlassPopupDefaults.ItemTickSize),
+                            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.primary),
                         )
                     }
                 } else {
-                    val cardHeight = (ArtistPickerRowHeight * plugins.size + 12.dp)
-                        .coerceAtMost(listMax)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(cardHeight)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(scheme.surfaceContainer.copy(alpha = SheetCardAlpha)),
-                    ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            itemsIndexed(plugins) { _, plugin ->
-                                val selected = plugin.id == currentPluginId
-                                AppEntry(
-                                    icon = MiuixIcons.Symbol.SoundWave.toImageVector(),
-                                    text = plugin.displayName,
-                                    iconSize = AppIconSize,
-                                    selected = selected,
-                                    trailing = if (selected) {
-                                        {
-                                            Image(
-                                                painter = rememberVectorPainter(
-                                                    MiuixIcons.Symbol.Ok.toImageVector(SymbolWeights.Max),
-                                                ),
-                                                contentDescription = null,
-                                                modifier = Modifier
-                                                    .padding(end = GlassPopupDefaults.ItemIconGap)
-                                                    .size(GlassPopupDefaults.ItemTickSize),
-                                                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.primary),
-                                            )
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                ) {
-                                    onDismiss()
-                                    val current = lastSong ?: return@AppEntry
-                                    scope.launch {
-                                        val matched = withContext(Dispatchers.IO) {
-                                            runCatching { StreamApi.matchInPlugin(plugin.id, current) }.getOrNull()
-                                        }
-                                        if (matched != null) {
-                                            StreamApi.setPreferredSource(current, plugin.id, matched)
-
-                                            PlaybackController.applySourceSwitch(
-                                                current.id,
-                                                StreamApi.adoptSourceMetadata(current, matched),
-                                                plugin.id,
-                                            )
-                                        } else {
-                                            Toast.makeText(context, "未找到同名歌曲", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    null
+                },
+            ) {
+                onDismiss()
+                val current = lastSong ?: return@AppEntry
+                scope.launch {
+                    val matched = withContext(Dispatchers.IO) {
+                        runCatching { StreamApi.matchInPlugin(plugin.id, current) }.getOrNull()
+                    }
+                    if (matched != null) {
+                        StreamApi.setPreferredSource(current, plugin.id, matched)
+                        PlaybackController.applySourceSwitch(
+                            current.id,
+                            StreamApi.adoptSourceMetadata(current, matched),
+                            plugin.id,
+                        )
+                    } else {
+                        Toast.makeText(context, "未找到同名歌曲", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -1181,16 +1155,16 @@ fun ArtistPickerSheet(
     if (song != null) lastSong = song
     val scheme = MiuixTheme.colorScheme
 
-    HyperSheet(
+    PickerSheet(
         visible = song != null,
+        title = "选择歌手",
         onDismiss = onDismiss,
         backdrop = backdrop,
     ) {
-        val target = lastSong ?: return@HyperSheet
+        val target = lastSong ?: return@PickerSheet
         val entry = StreamApi.entrySong(target)
         val pluginId = StreamApi.entryPluginId(target)
         val visible = song != null
-        val listState = rememberLazyListState()
 
         fun artistIdAt(index: Int): String =
             entry.artistIds.getOrNull(index).orEmpty()
@@ -1211,58 +1185,29 @@ fun ArtistPickerSheet(
                 }
             }
         }
-        LaunchedEffect(target.id) {
-            if (entry.artists.isNotEmpty()) listState.scrollToItem(0)
-        }
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val listMax = if (maxHeight.value.isFinite()) {
-                (maxHeight - 58.dp).coerceAtLeast(150.dp)
-            } else {
-                420.dp
-            }
-            val cardHeight = (ArtistPickerRowHeight * entry.artists.size + 12.dp)
-                .coerceAtMost(listMax)
-            Column(modifier = Modifier.fillMaxWidth()) {
-                SheetHeader("选择歌手", standardTitle = true)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(cardHeight)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(scheme.surfaceContainer.copy(alpha = SheetCardAlpha)),
-                ) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 6.dp),
+        entry.artists.forEachIndexed { index, artist ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
                     ) {
-                        itemsIndexed(entry.artists) { index, artist ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                    ) {
-                                        onPick(artist, artistIdAt(index))
-                                        onDismiss()
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                ArtistPickerAvatar(url = avatars[index].orEmpty())
-                                Spacer(Modifier.width(16.dp))
-                                Text(
-                                    text = artist,
-                                    color = scheme.onSurface,
-                                    fontSize = 17.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        onPick(artist, artistIdAt(index))
+                        onDismiss()
                     }
-                }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ArtistPickerAvatar(url = avatars[index].orEmpty())
+                Spacer(Modifier.width(16.dp))
+                Text(
+                    text = artist,
+                    color = scheme.onSurface,
+                    fontSize = 17.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

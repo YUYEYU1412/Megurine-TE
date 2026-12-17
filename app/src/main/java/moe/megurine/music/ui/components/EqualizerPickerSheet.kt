@@ -10,7 +10,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import moe.megurine.music.R
@@ -51,33 +53,35 @@ internal fun EqualizerPickerSheet(
         ActivityResultContracts.StartActivityForResult(),
     ) { }
 
-    HyperSheet(visible = visible, onDismiss = onDismiss, bodyScroll = true) {
-        SheetHeader("选择均衡器", standardTitle = true)
-        SheetCard {
-            AppEntry(MiuixIcons.Symbol.AccessControl.toImageVector(), "系统均衡器") {
-                onDismiss()
-                openSystemEqualizer(
-                    context = context,
-                    launcher = effectLauncher,
-                    audioSessionId = PlaybackController.audioSessionId(),
-                )
-            }
-            if (showMiSound) {
-                AppEntry(
-                    icon = MiuixIcons.Symbol.Xiaomi.toImageVector(),
-                    text = "小米音质音效设置",
-                ) {
-                    onDismiss()
-                    openActivity(context, miSoundIntent, "当前设备不支持小米音质音效")
-                }
-            }
+    PickerSheet(
+        visible = visible,
+        title = "选择均衡器",
+        onDismiss = onDismiss,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        AppEntry(MiuixIcons.Symbol.AccessControl.toImageVector(), "系统均衡器") {
+            onDismiss()
+            openSystemEqualizer(
+                context = context,
+                launcher = effectLauncher,
+                audioSessionId = PlaybackController.audioSessionId(),
+            )
+        }
+        if (showMiSound) {
             AppEntry(
-                icon = painterResource(R.drawable.ic_app_flowmix),
-                text = "Flowmix",
+                icon = MiuixIcons.Symbol.Xiaomi.toImageVector(),
+                text = "小米音质音效设置",
             ) {
                 onDismiss()
-                openFlowmix(context)
+                openActivity(context, miSoundIntent, "当前设备不支持小米音质音效")
             }
+        }
+        AppEntry(
+            icon = painterResource(R.drawable.ic_app_flowmix),
+            text = "Flowmix",
+        ) {
+            onDismiss()
+            openFlowmix(context)
         }
     }
 }
