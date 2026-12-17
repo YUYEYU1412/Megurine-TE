@@ -483,11 +483,20 @@ internal fun DetailPage(
             val tabCollapsed = if (glassTabBar) tabRowCollapse.value else 0f
             val tabTopPadding = 12.dp * (1f - tabCollapsed) + 6.dp * tabCollapsed
             val tabBottomPadding = 24.dp * (1f - tabCollapsed) + 12.dp * tabCollapsed
-            val bandStrength = rememberGlassTopBarBandStrength(
+            val rawBandStrength = rememberGlassTopBarBandStrength(
                 scrollBehavior = scrollBehavior,
                 expandable = !compactTitle && !isWideScreen,
                 isContentScrolled = pageScrolled,
             )
+            val overscrollRampPx = with(density) { 24.dp.toPx() }
+            val bandStrength: () -> Float = if (bleedHeader) {
+                {
+                    val overscroll = kotlin.math.abs(scrollBehavior.state.overscrollOffset)
+                    rawBandStrength() * (1f - (overscroll / overscrollRampPx).coerceIn(0f, 1f))
+                }
+            } else {
+                rawBandStrength
+            }
             GlassTopBarBandHost(
                 backdrop = backdrop,
                 advanced = advancedMaterial,
