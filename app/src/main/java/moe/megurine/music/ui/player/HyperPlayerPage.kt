@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -87,16 +88,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
@@ -158,6 +164,7 @@ import moe.megurine.music.ui.utils.isAppDarkTheme
 import moe.megurine.music.ui.utils.isCompactWindow
 import moe.megurine.music.ui.utils.rememberImmersiveCoverAllowed
 import moe.megurine.music.ui.utils.rememberWindowSizeDp
+import moe.megurine.music.ui.utils.saveCoverOnLongPress
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -828,7 +835,7 @@ private fun TabletPlayerUi(
 }
 
 private val ImmersiveCoverTitleGap = 4.dp
-private val ImmersiveCoverAnchorLift = 50.dp
+private val ImmersiveCoverAnchorLift = 42.dp
 private const val ImmersivePagerSnapThreshold = 0.15f
 
 @Composable
@@ -874,8 +881,6 @@ private fun ImmersivePortraitPlayerUi(
         label = "immersiveCoverGlowAlpha",
     )
 
-    val inlineLyricActions = !radioMode
-
     var lyricProgress by remember {
         mutableFloatStateOf(if (showLyrics) 1f else 0f)
     }
@@ -899,6 +904,17 @@ private fun ImmersivePortraitPlayerUi(
         val thumbSize = 48.dp
         val thumbTop = statusTop + 28.dp
         val thumbCorner = CoverRoundedCorner
+        val titleGap = 14.dp
+        val itemInsetPx = with(density) { itemInset.toPx() }
+        val thumbSizePx = with(density) { thumbSize.toPx() }
+        val thumbTopPx = with(density) { thumbTop.toPx() }
+        val thumbCornerPx = with(density) { thumbCorner.toPx() }
+        val thumbRect = Rect(
+            itemInsetPx,
+            thumbTopPx,
+            itemInsetPx + thumbSizePx,
+            thumbTopPx + thumbSizePx,
+        )
 
         val pagerState = rememberPagerState(
             initialPage = if (showLyrics) 1 else 0,
@@ -909,6 +925,9 @@ private fun ImmersivePortraitPlayerUi(
             snapAnimationSpec = PagerNavigationSpringSpec,
             snapPositionalThreshold = ImmersivePagerSnapThreshold,
         )
+        val onLyricsPage by remember {
+            derivedStateOf { lyricProgress >= 0.5f }
+        }
         LaunchedEffect(pagerState.settledPage) {
             val lyricsPage = pagerState.settledPage == 1
             if (lyricsPage != showLyrics) onShowLyricsChange(lyricsPage)
@@ -938,8 +957,7 @@ private fun ImmersivePortraitPlayerUi(
         val titleTopPx = if (transportHeightPx > 0f) {
             screenHeightPx -
                 with(density) { (navBarPadding + 8.dp).toPx() } -
-                transportHeightPx -
-                with(density) { 6.dp.toPx() }
+                transportHeightPx
         } else {
             0f
         }
@@ -949,13 +967,24 @@ private fun ImmersivePortraitPlayerUi(
             0f
         }
         val coverTopDp = with(density) { coverTopPx.toDp() }
-        val transportHeightDp = with(density) { transportHeightPx.toDp() }
-        val lyricsBottomReserve = navBarPadding + 8.dp + transportHeightDp
+        val coverLeftPx = (screenWidthPx - coverSidePx) / 2f
+        val headerReserve = thumbTop + thumbSize + 8.dp
+        val lyricsBottomReserve = navBarPadding + 8.dp + 44.dp * scale + 8.dp
 
         fun coverRect(driftY: Float): Rect {
-            val left = (screenWidthPx - coverSidePx) / 2f
             val top = coverTopPx + driftY
-            return Rect(left, top, left + coverSidePx, top + coverSidePx)
+            return Rect(coverLeftPx, top, coverLeftPx + coverSidePx, top + coverSidePx)
+        }
+
+        fun artworkRectAt(progress: Float): Rect {
+            val p = progress.coerceIn(0f, 1f)
+            val start = coverRect(0f)
+            return Rect(
+                lerpF(start.left, thumbRect.left, p),
+                lerpF(start.top, thumbRect.top, p),
+                lerpF(start.right, thumbRect.right, p),
+                lerpF(start.bottom, thumbRect.bottom, p),
+            )
         }
 
         fun flyingArtworkRect(p: Float, pageRect: Rect): Rect? {
@@ -983,14 +1012,19 @@ private fun ImmersivePortraitPlayerUi(
             if (radioMode) {
                 sheet.pageArtworkAnchored = false
                 sheet.pageProgress = 0f
+                sheet.pageArtworkBounds = artworkRectAt(0f)
+                sheet.pageArtworkCorner = 0f
             }
         }
 
         LaunchedEffect(radioMode, screenWidthPx, coverSidePx, coverTopPx) {
             if (radioMode) return@LaunchedEffect
             snapshotFlow { lyricProgress to sheet.progress }.collect { (page, _) ->
-                sheet.pageProgress = page
-                sheet.pageArtworkAnchored = page >= 0.5f
+                val p = page.coerceIn(0f, 1f)
+                sheet.pageProgress = p
+                sheet.pageArtworkAnchored = p >= 0.5f
+                sheet.pageArtworkBounds = artworkRectAt(p)
+                sheet.pageArtworkCorner = thumbCornerPx * p
             }
         }
 
@@ -1031,9 +1065,71 @@ private fun ImmersivePortraitPlayerUi(
             },
             alpha = {
                 val p = sheet.progress.coerceIn(0f, 1f)
-                if (p < 0.02f) 0f else 1f
+                val base = if (p < 0.02f) 0f else 1f
+                base * (1f - lyricProgress.coerceIn(0f, 1f))
             },
         )
+
+        Box(
+            modifier = Modifier
+                .offset(x = (maxWidth - coverSide) / 2, y = coverTopDp)
+                .requiredSize(coverSide)
+                .graphicsLayer {
+                    val p = lyricProgress.coerceIn(0f, 1f)
+                    val rect = artworkRectAt(p)
+                    val s = (rect.width / coverSidePx).coerceAtLeast(0.001f)
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = s
+                    scaleY = s
+                    translationX = rect.left - coverLeftPx
+                    translationY = rect.top - coverTopPx
+                    alpha = 1f - p * (1f - titleAlpha)
+                }
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    val p = lyricProgress.coerceIn(0f, 1f)
+                    val s = lerpF(1f, thumbSizePx / coverSidePx, p).coerceAtLeast(0.001f)
+                    val radius = thumbCornerPx * p / s
+                    if (radius > 0.05f) {
+                        val path = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    Rect(Offset.Zero, size),
+                                    CornerRadius(radius),
+                                ),
+                            )
+                        }
+                        clipPath(path) { this@drawWithContent.drawContent() }
+                    } else {
+                        drawContent()
+                    }
+                    val feather = ImmersiveCoverFeather * (1f - p)
+                    if (feather > 0.001f) {
+                        drawRect(
+                            brush = immersiveFeatherBrush(feather),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                },
+        ) {
+            PlayerCoverLayer(
+                state = state,
+                track = track,
+                circular = false,
+                pageCorner = 0.dp,
+                coverFraction = 1f,
+                coverScale = 1f,
+                contentInset = 0.dp,
+                alignment = Alignment.Center,
+                fixedSize = coverSide,
+                modifier = Modifier.fillMaxSize(),
+                onTap = null,
+                boundsOverride = {
+                    val p = lyricProgress.coerceIn(0f, 1f)
+                    ArtworkOverride(artworkRectAt(p), thumbCornerPx * p)
+                },
+            )
+        }
 
         HorizontalPager(
             state = pagerState,
@@ -1046,50 +1142,19 @@ private fun ImmersivePortraitPlayerUi(
             key = { it },
         ) { page ->
             if (page == 0) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .offset(y = coverTopDp)
-                            .requiredSize(coverSide)
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                val feather = ImmersiveCoverFeather
-                                if (feather > 0.001f) {
-                                    drawRect(
-                                        brush = immersiveFeatherBrush(feather),
-                                        blendMode = BlendMode.DstIn,
-                                    )
-                                }
-                            },
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        PlayerCoverLayer(
-                            state = state,
-                            track = track,
-                            circular = false,
-                            pageCorner = 0.dp,
-                            coverFraction = 1f,
-                            coverScale = 1f,
-                            contentInset = 0.dp,
-                            alignment = Alignment.Center,
-                            fixedSize = coverSide,
-                            modifier = Modifier.fillMaxSize(),
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .saveCoverOnLongPress(
+                            url = track.coverUrl,
+                            name = track.title,
                             onTap = coverTap,
-                        )
-                    }
-                }
+                            onLongPress = state.onPickCover?.takeIf { state.canPickCover },
+                        ),
+                )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    ImmersiveLyricsHeader(
-                        track = track,
-                        topInset = thumbTop,
-                        inset = itemInset,
-                        thumbSize = thumbSize,
-                        thumbCorner = thumbCorner,
-                        coverBitmap = coverBitmap,
-                    )
+                    Spacer(Modifier.height(headerReserve))
                     PlayerLyricLayer(
                         state = state,
                         lines = lyrics,
@@ -1108,11 +1173,25 @@ private fun ImmersivePortraitPlayerUi(
             }
         }
 
+        ImmersiveLyricsHeader(
+            track = track,
+            topInset = thumbTop,
+            inset = itemInset,
+            thumbSize = thumbSize,
+            titleGap = titleGap,
+            alpha = titleAlpha,
+            progress = { lyricProgress },
+        )
+
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(bottom = navBarPadding + 8.dp),
+                .zIndex(if (onLyricsPage) -1f else 2f)
+                .padding(bottom = navBarPadding + 8.dp)
+                .graphicsLayer {
+                    alpha = 1f - lyricProgress.coerceIn(0f, 1f)
+                },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PlayerTransport(
@@ -1134,16 +1213,16 @@ private fun ImmersivePortraitPlayerUi(
                 onFetchOnline = onFetchOnline,
                 fetchingOnline = fetchingOnline,
                 onToggleImmersive = onToggleImmersive,
-                lyricsActionsPersistent = !inlineLyricActions,
+                lyricsActionsPersistent = false,
                 lyricsActionsInFlow = false,
-                lyricsPageActive = lyricProgress >= 0.5f,
                 onOpenLyricsSettings = onOpenLyricsSettings,
                 sheet = state.sheet,
                 title = {
                     Column(
                         modifier = Modifier
-                            .graphicsLayer { alpha = titleAlpha }
-                            .offset(y = (-6).dp),
+                            .graphicsLayer {
+                                alpha = titleAlpha * (1f - lyricProgress.coerceIn(0f, 1f))
+                            },
                     ) {
                         PlayerTitle(
                             track = track,
@@ -1153,10 +1232,72 @@ private fun ImmersivePortraitPlayerUi(
                             direction = state.playback.trackChangeDirection,
                             onLongPress = rememberTrackCopyAction(track, radioMode),
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(14.dp))
                     }
                 },
             )
+        }
+
+        if (!radioMode) {
+            val fnBox = 44.dp * scale
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .zIndex(if (onLyricsPage) 2f else -1f)
+                    .padding(bottom = navBarPadding + 8.dp)
+                    .graphicsLayer {
+                        alpha = titleAlpha * reveal.controls.coerceIn(0f, 1f) *
+                            lyricProgress.coerceIn(0f, 1f)
+                    },
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PlayerSideMargin),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PageIconButton(
+                        imageVector = MiuixIcons.Symbol.EditSubtitle.toImageVector(SymbolWeights.Demibold),
+                        description = "歌词设置",
+                        iconSize = 26.dp,
+                        tint = ControlTintDim,
+                        boxSize = fnBox,
+                        enabled = chromeVisible && onLyricsPage,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onOpenLyricsSettings()
+                        },
+                    )
+                    PageIconButton(
+                        description = "歌词翻译",
+                        content = {
+                            AnimatedContent(
+                                targetState = settings.showLyricsTranslation,
+                                transitionSpec = { playerControlIconTransition() },
+                                label = "lyricsTranslationFeedback",
+                            ) { translationOn ->
+                                Image(
+                                    imageVector = MiuixIcons.Symbol.Translate.toImageVector(SymbolWeights.Demibold),
+                                    contentDescription = "歌词翻译",
+                                    modifier = Modifier.size(26.dp),
+                                    colorFilter = ColorFilter.tint(
+                                        if (translationOn) ControlTint else ControlTint.copy(alpha = 0.45f),
+                                    ),
+                                )
+                            }
+                        },
+                        iconSize = 26.dp,
+                        boxSize = fnBox,
+                        enabled = chromeVisible && onLyricsPage,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            MusicLibrary.setShowLyricsTranslation(!settings.showLyricsTranslation)
+                        },
+                    )
+                }
+            }
         }
     }
 }
@@ -1167,36 +1308,33 @@ private fun ImmersiveLyricsHeader(
     topInset: Dp,
     inset: Dp,
     thumbSize: Dp,
-    thumbCorner: Dp,
-    coverBitmap: ImageBitmap?,
+    titleGap: Dp,
+    alpha: Float,
+    progress: () -> Float,
 ) {
-    val titleFontSize = with(LocalDensity.current) { (18.sp.toPx() + 4f).toSp() }
+    val density = LocalDensity.current
+    val titleFontSize = with(density) { (18.sp.toPx() + 4f).toSp() }
+    val titleOffsetPx = with(density) { (thumbSize + titleGap).toPx() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .zIndex(1f)
+            .zIndex(2f)
+            .graphicsLayer {
+                this.alpha = alpha * progress().coerceIn(0f, 1f)
+            }
             .padding(start = inset, end = inset, top = topInset, bottom = 8.dp)
-            .height(thumbSize),
+            .heightIn(min = thumbSize),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
+        Spacer(Modifier.size(thumbSize))
+        Spacer(Modifier.width(titleGap))
+        Column(
             modifier = Modifier
-                .size(thumbSize)
-                .clip(RoundedCornerShape(thumbCorner))
-                .background(MiuixTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
+                .weight(1f)
+                .graphicsLayer {
+                    translationX = -titleOffsetPx * (1f - progress().coerceIn(0f, 1f))
+                },
         ) {
-            if (coverBitmap != null) {
-                Image(
-                    bitmap = coverBitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title,
                 color = PageTextPrimary,
@@ -1760,7 +1898,6 @@ private fun PlayerTransport(
     lyricSlide: Float = 1f,
     lyricsActionsPersistent: Boolean = false,
     lyricsActionsInFlow: Boolean = true,
-    lyricsPageActive: Boolean = false,
     onOpenLyricsSettings: () -> Unit = {},
     title: (@Composable () -> Unit)? = null,
     sheet: PlayerSheetState? = null,
@@ -1960,37 +2097,16 @@ private fun PlayerTransport(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Crossfade(
-                                targetState = lyricsPageActive,
-                                animationSpec = tween(180),
-                                label = "transportLeadingAction",
-                            ) { onLyricsPage ->
-                                if (onLyricsPage) {
-                                    PageIconButton(
-                                        imageVector = MiuixIcons.Symbol.EditSubtitle.toImageVector(SymbolWeights.Demibold),
-                                        description = "歌词设置",
-                                        iconSize = 26.dp,
-                                        tint = ControlTintDim,
-                                        boxSize = fnBox,
-                                        enabled = chromeVisible,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                            onOpenLyricsSettings()
-                                        },
-                                    )
-                                } else {
-                                    PlayModeButton(
-                                        mode = state.playMode,
-                                        boxSize = fnBox,
-                                        iconScale = 1f,
-                                        enabled = chromeVisible,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                            state.cyclePlayMode()
-                                        },
-                                    )
-                                }
-                            }
+                            PlayModeButton(
+                                mode = state.playMode,
+                                boxSize = fnBox,
+                                iconScale = 1f,
+                                enabled = chromeVisible,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    state.cyclePlayMode()
+                                },
+                            )
                             val playingSong = state.playback.song
                             val isFavorite = playingSong != null && favorites.any { it.id == playingSong.id }
                             PageIconButton(
@@ -2052,54 +2168,20 @@ private fun PlayerTransport(
                                     onOpenQueue()
                                 },
                             )
-                            Crossfade(
-                                targetState = lyricsPageActive,
-                                animationSpec = tween(180),
-                                label = "transportTrailingAction",
-                            ) { onLyricsPage ->
-                                if (onLyricsPage) {
-                                    PageIconButton(
-                                        description = "歌词翻译",
-                                        content = {
-                                            AnimatedContent(
-                                                targetState = lyricsSettings.showLyricsTranslation,
-                                                transitionSpec = { playerControlIconTransition() },
-                                                label = "lyricsTranslationFeedback",
-                                            ) { translationOn ->
-                                                Image(
-                                                    imageVector = MiuixIcons.Symbol.Translate.toImageVector(SymbolWeights.Demibold),
-                                                    contentDescription = "歌词翻译",
-                                                    modifier = Modifier.size(26.dp),
-                                                    colorFilter = ColorFilter.tint(
-                                                        if (translationOn) ControlTint else ControlTint.copy(alpha = 0.45f),
-                                                    ),
-                                                )
-                                            }
-                                        },
-                                        iconSize = 26.dp,
-                                        boxSize = fnBox,
-                                        enabled = chromeVisible,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                            MusicLibrary.setShowLyricsTranslation(!lyricsSettings.showLyricsTranslation)
-                                        },
-                                    )
-                                } else {
-                                    PageIconButton(
-                                        imageVector = MiuixIcons.Symbol.More.toImageVector(SymbolWeights.Demibold),
-                                        description = "更多",
-                                        iconSize = 22.dp,
-                                        tint = ControlTintDim,
-                                        boxSize = fnBox,
-                                        enabled = chromeVisible,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                            onMore()
-                                        },
-                                    )
-                                }
-                            }
+                            PageIconButton(
+                                imageVector = MiuixIcons.Symbol.More.toImageVector(SymbolWeights.Demibold),
+                                description = "更多",
+                                iconSize = 22.dp,
+                                tint = ControlTintDim,
+                                boxSize = fnBox,
+                                enabled = chromeVisible,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    onMore()
+                                },
+                            )
                         }
+
                     }
                 }
         }
