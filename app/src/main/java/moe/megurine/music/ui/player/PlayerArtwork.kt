@@ -8,6 +8,8 @@ import moe.megurine.music.music.CoverLoader
 import moe.megurine.music.music.CoverSize
 import moe.megurine.music.ui.theme.extractArtworkColor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal object PlayerArtwork {
@@ -17,6 +19,7 @@ internal object PlayerArtwork {
     private val seedCache = object : LruCache<String, Color>(8) {
         override fun sizeOf(key: String, value: Color): Int = 1
     }
+    private val loadMutex = Mutex()
 
     fun clear() {
         cache.evictAll()
@@ -29,15 +32,18 @@ internal object PlayerArtwork {
     suspend fun load(url: String?): Pair<ImageBitmap, AlbumPalette?>? {
         if (url.isNullOrBlank()) return null
         cache.get(url)?.let { return it }
-        val bitmap = runCatching {
-            withContext(Dispatchers.Default) {
-                CoverLoader.load(url, maxSize = CoverSize.LARGE.decode, foreground = true)
+        return loadMutex.withLock {
+            cache.get(url)?.let { return@withLock it }
+            val bitmap = runCatching {
+                withContext(Dispatchers.Default) {
+                    CoverLoader.load(url, maxSize = CoverSize.LARGE.decode, foreground = true)
+                }
+            }.getOrNull() ?: return@withLock null
+            val palette = withContext(Dispatchers.Default) {
+                runCatching { AlbumPaletteExtractor.paletteOf(bitmap.asAndroidBitmap()) }.getOrNull()
             }
-        }.getOrNull() ?: return null
-        val palette = withContext(Dispatchers.Default) {
-            runCatching { AlbumPaletteExtractor.paletteOf(bitmap.asAndroidBitmap()) }.getOrNull()
+            (bitmap to palette).also { cache.put(url, it) }
         }
-        return (bitmap to palette).also { cache.put(url, it) }
     }
 
     suspend fun seed(url: String?): Color? {

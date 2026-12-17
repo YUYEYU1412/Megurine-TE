@@ -1,18 +1,15 @@
 package moe.megurine.music.ui.player
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -36,22 +33,6 @@ internal fun PlayerBackground(
     playing: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val fade = tween<Color>(durationMillis = 300, easing = FastOutSlowInEasing)
-    val topColor by animateColorAsState(
-        targetValue = palette?.top ?: PlayerBackgroundFallback.copy(alpha = 0.92f),
-        animationSpec = fade,
-        label = "bgTop",
-    )
-    val middleColor by animateColorAsState(
-        targetValue = palette?.middle ?: PlayerBackgroundFallback.copy(alpha = 0.55f),
-        animationSpec = fade,
-        label = "bgMiddle",
-    )
-    val bottomColor by animateColorAsState(
-        targetValue = palette?.bottom ?: Color.Black,
-        animationSpec = fade,
-        label = "bgBottom",
-    )
     val flowState = rememberDynamicFlowBackgroundState()
 
     Box(
@@ -75,9 +56,7 @@ internal fun PlayerBackground(
                 CoverBlurLayer(
                     coverBitmap = coverBitmap,
                     advancedMaterial = advancedMaterial,
-                    topColor = topColor,
-                    middleColor = middleColor,
-                    bottomColor = bottomColor,
+                    palette = palette,
                 )
             }
         }
@@ -88,11 +67,28 @@ internal fun PlayerBackground(
 private fun CoverBlurLayer(
     coverBitmap: ImageBitmap?,
     advancedMaterial: Boolean,
-    topColor: Color,
-    middleColor: Color,
-    bottomColor: Color,
+    palette: AlbumPalette?,
 ) {
     val soft = advancedMaterial && coverBitmap != null
+    val fade = tween<Color>(durationMillis = 300, easing = FastOutSlowInEasing)
+    // Keep the animated colors as States and only read them in the draw phase.
+    // Reading them during composition would recompose this whole background every
+    // frame while the palette fades, competing with the title/cover animations.
+    val topColor = animateColorAsState(
+        targetValue = palette?.top ?: PlayerBackgroundFallback.copy(alpha = 0.92f),
+        animationSpec = fade,
+        label = "bgTop",
+    )
+    val middleColor = animateColorAsState(
+        targetValue = palette?.middle ?: PlayerBackgroundFallback.copy(alpha = 0.55f),
+        animationSpec = fade,
+        label = "bgMiddle",
+    )
+    val bottomColor = animateColorAsState(
+        targetValue = palette?.bottom ?: Color.Black,
+        animationSpec = fade,
+        label = "bgBottom",
+    )
     val topAlpha = if (soft) 0.82f else 1f
     val middleAlpha = if (soft) 0.78f else 1f
     val bottomAlpha = if (soft) 0.86f else 1f
@@ -102,58 +98,69 @@ private fun CoverBlurLayer(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to topColor.copy(alpha = 1f),
-                        0.42f to middleColor.copy(alpha = 1f),
-                        1f to bottomColor.copy(alpha = 1f),
+                .drawBehind {
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to topColor.value.copy(alpha = 1f),
+                            0.42f to middleColor.value.copy(alpha = 1f),
+                            1f to bottomColor.value.copy(alpha = 1f),
+                        )
                     )
-                ),
+                },
         )
-        Crossfade(
-            targetState = coverBitmap,
-            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-            label = "playerBgCover",
-        ) { bitmap ->
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = 1.2f
-                            scaleY = 1.2f
-                            if (advancedMaterial) {
-                                renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
-                            }
-                        },
-                    contentScale = ContentScale.Crop,
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color(0xFF6E6E73),
-                                1f to Color(0xFF1C1C1E),
-                            )
-                        ),
-                )
-            }
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to topColor.copy(alpha = topAlpha),
-                        0.42f to middleColor.copy(alpha = middleAlpha),
-                        1f to bottomColor.copy(alpha = bottomAlpha),
+                .graphicsLayer {
+                    scaleX = 1.2f
+                    scaleY = 1.2f
+                    // Blur the crossfading cover once on the shared layer instead of
+                    // blurring both full-screen images separately.
+                    if (soft) {
+                        renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
+                    }
+                },
+        ) {
+            Crossfade(
+                targetState = coverBitmap,
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                label = "playerBgCover",
+            ) { bitmap ->
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
                     )
-                ),
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawBehind {
+                                drawRect(
+                                    Brush.verticalGradient(
+                                        0f to Color(0xFF6E6E73),
+                                        1f to Color(0xFF1C1C1E),
+                                    )
+                                )
+                            },
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to topColor.value.copy(alpha = topAlpha),
+                            0.42f to middleColor.value.copy(alpha = middleAlpha),
+                            1f to bottomColor.value.copy(alpha = bottomAlpha),
+                        )
+                    )
+                },
         )
     }
 }

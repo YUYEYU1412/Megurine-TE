@@ -44,7 +44,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -215,6 +215,9 @@ fun HyperLyricsView(
     val songId by remember { derivedStateOf { playback.song?.id } }
     val pausedPositionMs by remember { derivedStateOf { playback.positionMs } }
     val baseFontSize = settings.lyricFontSize
+    val showLyricRoman = settings.showLyricRoman
+    val lyricRomanMode = settings.lyricRomanMode
+    val lyricFontWeight = settings.lyricFontWeight
 
     val hasWordLyrics = remember(lines) { lines.any { it.words.isNotEmpty() } }
     val wordClock = remember(lines) { mutableFloatStateOf(0f) }
@@ -272,9 +275,14 @@ fun HyperLyricsView(
             }
         }
     }
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = currentIndex.coerceIn(0, lines.lastIndex.coerceAtLeast(0)),
-    )
+    // Recreate the list state for a new lyrics set so a track switch starts
+    // directly at the first current line instead of composing at the previous
+    // song's scroll offset and then scrolling again.
+    val listState = remember(lines) {
+        LazyListState(
+            firstVisibleItemIndex = currentIndex.coerceIn(0, lines.lastIndex.coerceAtLeast(0)),
+        )
+    }
 
     val motion = remember(lines) { LyricRowMotion() }
     val translationMotion = remember(lines) { LyricTranslationMotion(showTranslation) }
@@ -633,7 +641,11 @@ fun HyperLyricsView(
                         translationMotion = translationMotion,
                         centered = centered,
                         baseFontSize = baseFontSize,
+                        lyricFontWeight = lyricFontWeight,
+                        showLyricRoman = showLyricRoman,
+                        lyricRomanMode = lyricRomanMode,
                         blurEnabled = blurEnabled,
+                        trackAlphaSettle = preservesOutgoingSeekProgress,
                         shift = { motion.offset(i) },
                         wordByWord = hasWordLyrics,
                         wordPosition = {
@@ -684,7 +696,11 @@ private fun LyricRow(
     translationMotion: LyricTranslationMotion,
     centered: Boolean,
     baseFontSize: Float,
+    lyricFontWeight: Int,
+    showLyricRoman: Boolean,
+    lyricRomanMode: String,
     blurEnabled: Boolean,
+    trackAlphaSettle: Boolean,
     shift: () -> Float,
     wordByWord: Boolean,
     wordPosition: () -> Float,
@@ -693,9 +709,8 @@ private fun LyricRow(
     onAlphaSettled: (Float) -> Unit,
     onDismiss: (() -> Unit)?,
 ) {
-    val weightSettings by MusicLibrary.settings.collectAsState()
-    val hasRoman = weightSettings.showLyricRoman && line.roman.isNotBlank()
-    val romanParallel = hasRoman && weightSettings.lyricRomanMode == "parallel"
+    val hasRoman = showLyricRoman && line.roman.isNotBlank()
+    val romanParallel = hasRoman && lyricRomanMode == "parallel"
     val secondary = if (hasRoman && !romanParallel) {
         line.roman
     } else {
@@ -720,7 +735,8 @@ private fun LyricRow(
         animationSpec = tween(durationMillis = 240, easing = LinearOutSlowInEasing),
         label = "lyricRowAlpha",
     )
-    LaunchedEffect(targetAlpha) {
+    LaunchedEffect(targetAlpha, trackAlphaSettle) {
+        if (!trackAlphaSettle) return@LaunchedEffect
         snapshotFlow { alpha }.first { abs(it - targetAlpha) < 0.002f }
         onAlphaSettled(targetAlpha)
     }
@@ -738,7 +754,7 @@ private fun LyricRow(
     val translationSize = (baseFontSize * 0.81f).sp
     val mainLineHeight = (baseFontSize * 1.43f).sp
     val translationLineHeight = (baseFontSize * 1.14f).sp
-    val baseWeight = weightSettings.lyricFontWeight
+    val baseWeight = lyricFontWeight
     val fontWeight = FontWeight(baseWeight)
     val translationWeight = FontWeight((baseWeight - 100).coerceAtLeast(300))
 

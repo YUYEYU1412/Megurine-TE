@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -195,7 +196,9 @@ internal fun MiniPlayerBarContent(
     queueExpand: () -> Float = { 1f },
 ) {
     val sheet = state.sheet
-    val track = state.track
+    val track by remember { derivedStateOf { state.track } }
+    val trackChangeDirection by remember { derivedStateOf { state.playback.trackChangeDirection } }
+    val playing by remember { derivedStateOf { state.isPlaying } }
     val scope = rememberCoroutineScope()
     val coverCircular = rememberSetting { it.coverCircular }
     val coverRotate = rememberSetting { it.coverRotate }
@@ -348,7 +351,7 @@ internal fun MiniPlayerBarContent(
                 enabled = coverFlipEnabled,
 
                 spin = coverRotate && effectiveCircular,
-                direction = state.playback.trackChangeDirection,
+                direction = trackChangeDirection,
                 circular = effectiveCircular,
                 corner = coverShapeCorner,
                 contentDescription = track.title,
@@ -428,7 +431,7 @@ internal fun MiniPlayerBarContent(
         }
         Spacer(Modifier.width(12.dp))
         PlayPauseButton(
-            playing = state.isPlaying,
+            playing = playing,
             tint = MiuixTheme.colorScheme.onSurface,
             boxSize = 36.dp,
             iconSize = 22.dp,

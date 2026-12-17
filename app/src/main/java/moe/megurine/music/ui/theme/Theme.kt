@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -43,6 +44,14 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 private const val THEME_COLOR_KEY = "theme_color"
 
+private const val SEED_ARTWORK_URL_KEY = "dynamic_seed_artwork_url"
+
+private const val SEED_ARTWORK_COLOR_KEY = "dynamic_seed_artwork_color"
+
+private const val SEED_WALLPAPER_VERSION_KEY = "dynamic_seed_wallpaper_version"
+
+private const val SEED_WALLPAPER_COLOR_KEY = "dynamic_seed_wallpaper_color"
+
 private const val THEME_COLOR_MIKU = "miku"
 
 private const val THEME_COLOR_HYPEROS = "hyperos"
@@ -52,6 +61,8 @@ private const val THEME_COLOR_LUKA = "luka"
 private const val THEME_COLOR_KAGAMINE = "kagamine"
 
 private const val THEME_COLOR_ACCENT_RED = "red"
+
+private const val ThemeSeedTransitionDelayMs = 420L
 
 private fun hyperOsLightColors(): Colors = lightColorScheme(
     primary = Color(0xFF3482FF),
@@ -149,6 +160,38 @@ private fun accentDarkColors(accent: Color): Colors = darkColorScheme(
     sliderKeyPointForeground = lerp(accent, Color.White, 0.08f),
 )
 
+private fun SharedPreferences.lastArtworkSeedColor(): Color? {
+    if (getString(SEED_ARTWORK_URL_KEY, null).isNullOrBlank()) return null
+    val argb = getInt(SEED_ARTWORK_COLOR_KEY, 0)
+    return if (argb == 0) null else Color(argb)
+}
+
+private fun SharedPreferences.artworkSeedColor(url: String): Color? {
+    if (getString(SEED_ARTWORK_URL_KEY, null) != url) return null
+    val argb = getInt(SEED_ARTWORK_COLOR_KEY, 0)
+    return if (argb == 0) null else Color(argb)
+}
+
+private fun SharedPreferences.putArtworkSeedColor(url: String, color: Color) {
+    edit()
+        .putString(SEED_ARTWORK_URL_KEY, url)
+        .putInt(SEED_ARTWORK_COLOR_KEY, color.toArgb())
+        .apply()
+}
+
+private fun SharedPreferences.wallpaperSeedColor(version: Int): Color? {
+    if (getInt(SEED_WALLPAPER_VERSION_KEY, -1) != version) return null
+    val argb = getInt(SEED_WALLPAPER_COLOR_KEY, 0)
+    return if (argb == 0) null else Color(argb)
+}
+
+private fun SharedPreferences.putWallpaperSeedColor(version: Int, color: Color) {
+    edit()
+        .putInt(SEED_WALLPAPER_VERSION_KEY, version)
+        .putInt(SEED_WALLPAPER_COLOR_KEY, color.toArgb())
+        .apply()
+}
+
 @Composable
 fun HyperTheme(
     content: @Composable () -> Unit
@@ -204,8 +247,8 @@ fun HyperTheme(
         dynamicColor.source == MusicSettings.DYNAMIC_COLOR_SOURCE_ARTWORK
     val useWallpaperSeed = dynamicColor.enabled &&
         dynamicColor.source == MusicSettings.DYNAMIC_COLOR_SOURCE_DESKTOP
-    val artworkSeed = rememberArtworkSeedColor(enabled = useArtworkSeed)
-    val wallpaperSeed = rememberWallpaperSeedColor(enabled = useWallpaperSeed)
+    val artworkSeed = rememberArtworkSeedColor(enabled = useArtworkSeed, prefs = prefs)
+    val wallpaperSeed = rememberWallpaperSeedColor(enabled = useWallpaperSeed, prefs = prefs)
     val keyColor = when {
         useArtworkSeed -> artworkSeed
         useWallpaperSeed -> wallpaperSeed
@@ -223,19 +266,35 @@ fun HyperTheme(
     }
     val targetColors = if (useMonetColors) themeController.currentColors() else presetColors
 
-    val themeKey = "${themeMode.value}|${themeColor.value}|$dark|${dynamicColor.source}|" +
-        "$useMonetColors|${targetColors.primary.toArgb()}|${keyColor?.toArgb() ?: 0}"
+    val paletteKey = "${themeMode.value}|${themeColor.value}|$dark|${dynamicColor.enabled}|" +
+        "${dynamicColor.source}"
+    val themeKey = "$paletteKey|${targetColors.primary.toArgb()}|${keyColor?.toArgb() ?: 0}"
     var displayColors by remember { mutableStateOf(targetColors) }
+    var lastPaletteKey by remember { mutableStateOf(paletteKey) }
     var themeEffectArmed by remember { mutableStateOf(false) }
     LaunchedEffect(themeKey) {
         if (!themeEffectArmed) {
             themeEffectArmed = true
+            lastPaletteKey = paletteKey
             displayColors = targetColors
             return@LaunchedEffect
         }
 
+        val seedOnlyChange = lastPaletteKey == paletteKey
+        lastPaletteKey = paletteKey
         val start = displayColors
         val target = targetColors
+        if (start == target) return@LaunchedEffect
+        if (seedOnlyChange) {
+            // Track changes already animate the title, cover and player background.
+            // Lerping a full-app Colors scheme during those animations recomposes
+            // the whole UI every frame and makes every transition stutter, so let
+            // those animations settle first and then apply the new palette in one
+            // frame instead of animating it across the entire screen tree.
+            delay(ThemeSeedTransitionDelayMs)
+            displayColors = target
+            return@LaunchedEffect
+        }
         val anim = Animatable(0f)
         anim.animateTo(1f, tween(360, easing = FastOutSlowInEasing)) {
             displayColors = lerpColors(start, target, value)
@@ -275,50 +334,87 @@ private fun rememberDynamicColorConfig(): DynamicColorConfig {
     return config
 }
 
+private fun currentPlayingCoverUrl(): String? =
+    PlaybackController.state.value.song?.let {
+        StreamApi.coverUrl(it, CoverSize.LARGE.request).ifBlank { null }
+    }
+
 @Composable
 private fun rememberPlayingCoverUrl(): String? {
+    val initial = remember { currentPlayingCoverUrl() }
     val flow = remember {
         PlaybackController.state
-            .map { state ->
-                state.song?.let { StreamApi.coverUrl(it, CoverSize.LARGE.request).ifBlank { null } }
+            .map { state -> state.song }
+            .distinctUntilChanged()
+            .map { song ->
+                song?.let { StreamApi.coverUrl(it, CoverSize.LARGE.request).ifBlank { null } }
             }
             .distinctUntilChanged()
     }
-    val url by flow.collectAsState(null)
+    val url by flow.collectAsState(initial)
     return url
 }
 
 @Composable
-private fun rememberArtworkSeedColor(enabled: Boolean): Color? {
+private fun rememberArtworkSeedColor(enabled: Boolean, prefs: SharedPreferences): Color? {
     if (!enabled) return null
     val url = rememberPlayingCoverUrl()
-    var seed by remember { mutableStateOf<Color?>(null) }
+    var seed by remember {
+        mutableStateOf(prefs.lastArtworkSeedColor())
+    }
     LaunchedEffect(url) {
-        seed = if (url.isNullOrBlank()) {
-            null
+        if (url.isNullOrBlank()) {
+            seed = null
+            return@LaunchedEffect
+        }
+        val cached = prefs.artworkSeedColor(url)
+        if (cached != null) {
+            seed = cached
+            return@LaunchedEffect
+        }
+        val loaded = runCatching { PlayerArtwork.seed(url) }.getOrNull()
+        if (loaded != null) {
+            seed = loaded
+            prefs.putArtworkSeedColor(url, loaded)
         } else {
-            runCatching { PlayerArtwork.seed(url) }.getOrNull()
+            seed = null
         }
     }
     return seed
 }
 
 @Composable
-private fun rememberWallpaperSeedColor(enabled: Boolean): Color? {
+private fun rememberWallpaperSeedColor(enabled: Boolean, prefs: SharedPreferences): Color? {
     val state by WallpaperManager.state.collectAsState()
-    var seed by remember { mutableStateOf<Color?>(null) }
+    val initialState = remember { WallpaperManager.state.value }
+    var seed by remember {
+        mutableStateOf(
+            if (initialState.showing) prefs.wallpaperSeedColor(initialState.version) else null,
+        )
+    }
     LaunchedEffect(enabled, state.showing, state.version) {
         if (!enabled || !state.showing) {
             seed = null
             return@LaunchedEffect
         }
+        val cached = prefs.wallpaperSeedColor(state.version)
+        if (cached != null) {
+            seed = cached
+            return@LaunchedEffect
+        }
         val bitmap = withContext(Dispatchers.IO) { WallpaperManager.loadBitmap() }
-        seed = if (bitmap == null) {
+        val loaded = if (bitmap == null) {
             null
         } else {
             withContext(Dispatchers.Default) {
                 runCatching { bitmap.asAndroidBitmap().extractArtworkColor() }.getOrNull()
             }
+        }
+        if (loaded != null) {
+            seed = loaded
+            prefs.putWallpaperSeedColor(state.version, loaded)
+        } else {
+            seed = null
         }
     }
     return seed

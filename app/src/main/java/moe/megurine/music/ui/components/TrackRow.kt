@@ -281,16 +281,15 @@ fun TrackRow(
 
 @Composable
 private fun TrackNumberBadge(number: Int) {
-    val colors = MiuixTheme.colorScheme
     Box(
         modifier = Modifier
             .size(TrackCoverSize)
-            .background(colors.primary, CircleShape),
+            .background(Color.White, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = number.toString(),
-            color = colors.onPrimary,
+            color = Color.Black,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
         )

@@ -85,6 +85,7 @@ fun HyperPlayerLayer(
     val spin = coverSpinEnabled(settings)
 
     val playing by remember { derivedStateOf { state.isPlaying } }
+    val track by remember { derivedStateOf { state.track } }
     CoverSpinDriver(
         enabled = spin,
         playing = playing,
@@ -142,7 +143,7 @@ fun HyperPlayerLayer(
                     sheet.pageArtworkBounds.width > 0f
             }
         }
-        val artwork = if (artworkAreaReady) PlayerArtwork.peek(state.track.coverUrl)?.first else null
+        val artwork = if (artworkAreaReady) PlayerArtwork.peek(track.coverUrl)?.first else null
 
         val screenCornerPx = rememberDeviceCornerPx()
         val deviceCornerPx = if (rememberUsesScreenCorners()) screenCornerPx else 0f

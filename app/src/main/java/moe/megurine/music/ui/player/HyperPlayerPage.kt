@@ -224,6 +224,10 @@ private object PlayerSpacing {
 
 private val LyricsActionsHeight = 30.dp
 
+private val ParsedLyricCache = object : android.util.LruCache<String, List<LyricLine>>(8) {
+    override fun sizeOf(key: String, value: List<LyricLine>): Int = 1
+}
+
 private val LandscapeSideInset = 24.dp
 private val LandscapePaneSpacing = 16.dp
 private val LandscapeLyricInset = 24.dp
@@ -253,7 +257,8 @@ fun HyperPlayerPageContent(
     val haptic = SilentHapticFeedback
     val context = LocalContext.current
     val radio by ListenMoeController.state.collectAsState()
-    val track = state.track
+    val track by remember { derivedStateOf { state.track } }
+    val playbackSong by remember { derivedStateOf { state.playback.song } }
     val settings by MusicLibrary.settings.collectAsState()
 
     val playerSafePadding = WindowInsets.systemBarsIgnoringVisibility
@@ -288,27 +293,23 @@ fun HyperPlayerPageContent(
 
     state.onPickCover = { if (state.canPickCover) showCoverPicker = true }
 
-    val radioActive = radio.active || state.playback.radio
-    val lyricSong = state.playback.song
+    val radioActive by remember(radio.active) {
+        derivedStateOf { radio.active || state.playback.radio }
+    }
+    val lyricSong = playbackSong
 
     val dropEmptyLyricLines = settings.dropEmptyLyricLines
 
     val lyricKey = lyricSong
         ?.let { "${it.id}@${StreamApi.lyricTag(it)}" }
         .orEmpty()
-    val cachedLyrics = remember(lyricKey, radioActive, dropEmptyLyricLines) {
-        val song = lyricSong
-        if (!radioActive && song != null) {
-            StreamApi.cachedLyric(song)?.let {
-                buildLyrics(
-                    it.lyric,
-                    it.translation,
-                    it.roman,
-                    dropEmptyLines = dropEmptyLyricLines,
-                    wordByWord = true,
-                )
-            }
-        } else null
+    val parsedLyricKey = if (!radioActive && lyricKey.isNotEmpty()) {
+        "$lyricKey|$dropEmptyLyricLines"
+    } else {
+        ""
+    }
+    val cachedLyrics = remember(parsedLyricKey) {
+        if (parsedLyricKey.isEmpty()) null else ParsedLyricCache.get(parsedLyricKey)
     }
 
     val loadedLyrics = remember { mutableStateOf<List<LyricLine>>(emptyList()) }
@@ -331,43 +332,48 @@ fun HyperPlayerPageContent(
             lyricFetching.value = false
             return@LaunchedEffect
         }
-        StreamApi.cachedLyric(song)?.let {
-            loadedLyrics.value = buildLyrics(
-                it.lyric,
-                it.translation,
-                it.roman,
-                dropEmptyLines = dropEmptyLyricLines,
-                wordByWord = true,
-            )
+        val cacheKey = "$lyricKey|$dropEmptyLyricLines"
+        ParsedLyricCache.get(cacheKey)?.let {
+            loadedLyrics.value = it
             loadedSongKey.value = lyricKey
             lyricFetching.value = false
             return@LaunchedEffect
         }
         lyricFetching.value = true
-        val data = when {
-            song.isLocal -> runCatching {
-                withContext(Dispatchers.IO) { LocalLyrics.read(context, song) }
-            }.getOrNull()
-            song.isCloud -> runCatching {
-                withContext(Dispatchers.IO) { CloudTags.lyric(context, song.remotePath) }
-            }.getOrNull()
-            else -> runCatching { StreamApi.fullLyric(song) }.getOrNull()
+        // Reading and parsing LRC/TTML lyrics can take tens of milliseconds for
+        // word-by-word songs; never do it on the main thread while the title and
+        // lyric transitions are animating.
+        val parsed = withContext(Dispatchers.IO) {
+            val data = StreamApi.cachedLyric(song) ?: when {
+                song.isLocal -> runCatching {
+                    LocalLyrics.read(context, song)
+                }.getOrNull()?.also { StreamApi.cacheLyric(song, it) }
+                song.isCloud -> runCatching {
+                    CloudTags.lyric(context, song.remotePath)
+                }.getOrNull()?.also { StreamApi.cacheLyric(song, it) }
+                else -> runCatching { StreamApi.fullLyric(song) }.getOrNull()
+            }
+            if (data == null) {
+                null
+            } else {
+                withContext(Dispatchers.Default) {
+                    buildLyrics(
+                        data.lyric,
+                        data.translation,
+                        data.roman,
+                        dropEmptyLines = dropEmptyLyricLines,
+                        wordByWord = true,
+                    )
+                }
+            }
         }
+        if (parsed != null) ParsedLyricCache.put(cacheKey, parsed)
 
         val liveKey = state.playback.song
             ?.let { "${it.id}@${StreamApi.lyricTag(it)}" }
             .orEmpty()
         if (liveKey == lyricKey) {
-            if ((song.isLocal || song.isCloud) && data != null) StreamApi.cacheLyric(song, data)
-            loadedLyrics.value = data?.let {
-                buildLyrics(
-                    it.lyric,
-                    it.translation,
-                    it.roman,
-                    dropEmptyLines = dropEmptyLyricLines,
-                    wordByWord = true,
-                )
-            } ?: emptyList()
+            loadedLyrics.value = parsed ?: emptyList()
             loadedSongKey.value = lyricKey
             lyricFetching.value = false
         }
@@ -378,23 +384,30 @@ fun HyperPlayerPageContent(
     val shownLyrics = when {
         cachedLyrics != null -> cachedLyrics
         lyricReady -> loadedLyrics.value
-        lyricFetching.value && retainedLyrics.value.isNotEmpty() -> retainedLyrics.value
+        retainedLyrics.value.isNotEmpty() -> retainedLyrics.value
         else -> emptyList()
     }
-    SideEffect { retainedLyrics.value = shownLyrics }
+    SideEffect {
+        if (retainedLyrics.value !== shownLyrics) retainedLyrics.value = shownLyrics
+    }
     val lyricsLoading = shownLyrics.isEmpty() && (!lyricReady || lyricFetching.value)
 
     LaunchedEffect(radioActive) {
         if (radioActive) showLyrics = false
     }
 
-    val shownIndex = currentLineIndex(shownLyrics, state.positionMs)
+    val shownIndex by remember(shownLyrics) {
+        derivedStateOf { currentLineIndex(shownLyrics, state.positionMs) }
+    }
 
     val chromeVisible = !state.immersiveMode
 
     val playerFullyExpanded by remember(state.sheet) {
         derivedStateOf { state.sheet.progress >= 0.96f }
     }
+
+    val isPlaying by remember { derivedStateOf { state.isPlaying } }
+    val trackChangeDirection by remember { derivedStateOf { state.playback.trackChangeDirection } }
 
     val artworkState = remember {
         mutableStateOf<Pair<ImageBitmap?, AlbumPalette?>>(
@@ -472,7 +485,7 @@ fun HyperPlayerPageContent(
         }
 
         val coverScale by animateFloatAsState(
-            targetValue = if (state.isPlaying) 1f else if (compact) 0.95f else 0.85f,
+            targetValue = if (isPlaying) 1f else if (compact) 0.95f else 0.85f,
             animationSpec = spring(
                 dampingRatio = 0.6f,
                 stiffness = 200f,
@@ -483,7 +496,7 @@ fun HyperPlayerPageContent(
 
         val coverFlipEnabled = settings.coverFlipAnimation &&
             !(immersiveCoverAllowed && settings.immersiveCover)
-        val coverFlipDirection = state.playback.trackChangeDirection
+        val coverFlipDirection = trackChangeDirection
 
         val trackSwitching = rememberTrackSwitchFreeze(track)
 
@@ -654,7 +667,7 @@ fun HyperPlayerPageContent(
 
         LyricPickerSheet(
             visible = showLyricPicker,
-            song = state.playback.song,
+            song = playbackSong,
             backdrop = null,
             onDismiss = { showLyricPicker = false },
             onPicked = { result ->
@@ -668,12 +681,12 @@ fun HyperPlayerPageContent(
 
         PlaybackSettingsSheet(
             visible = showPlaybackSheet,
-            song = state.playback.song,
+            song = playbackSong,
             onDismiss = { showPlaybackSheet = false },
         )
 
         CoverPickerSheet(
-            song = if (showCoverPicker) state.playback.song else null,
+            song = if (showCoverPicker) playbackSong else null,
             visible = showCoverPicker,
             onDismiss = { showCoverPicker = false },
         )
@@ -718,6 +731,9 @@ private fun TabletPlayerUi(
     coverFlipEnabled: Boolean = false,
     coverFlipDirection: Int = 1,
 ) {
+    val trackChangeDirection by remember {
+        derivedStateOf { state.playback.trackChangeDirection }
+    }
     val layoutDirection = LocalLayoutDirection.current
     val safePadding = WindowInsets.systemBarsIgnoringVisibility
         .union(WindowInsets.displayCutout).asPaddingValues()
@@ -765,7 +781,7 @@ private fun TabletPlayerUi(
                             .fillMaxWidth()
                             .padding(bottom = 14.dp),
                         sheet = state.sheet,
-                        direction = state.playback.trackChangeDirection,
+                        direction = trackChangeDirection,
                     )
                 }
 
@@ -869,6 +885,12 @@ private fun ImmersivePortraitPlayerUi(
     onToggleImmersive: () -> Unit,
     onOpenLyricsSettings: () -> Unit,
 ) {
+    val trackChangeDirection by remember {
+        derivedStateOf { state.playback.trackChangeDirection }
+    }
+    val canPickCover by remember {
+        derivedStateOf { state.canPickCover }
+    }
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
 
@@ -1149,7 +1171,7 @@ private fun ImmersivePortraitPlayerUi(
                             url = track.coverUrl,
                             name = track.title,
                             onTap = coverTap,
-                            onLongPress = state.onPickCover?.takeIf { state.canPickCover },
+                            onLongPress = state.onPickCover?.takeIf { canPickCover },
                         ),
                 )
             } else {
@@ -1229,7 +1251,7 @@ private fun ImmersivePortraitPlayerUi(
                             revealHeader = reveal.header,
                             centered = settings.titleCentered,
                             sheet = null,
-                            direction = state.playback.trackChangeDirection,
+                            direction = trackChangeDirection,
                             onLongPress = rememberTrackCopyAction(track, radioMode),
                         )
                         Spacer(Modifier.height(14.dp))
@@ -1457,6 +1479,9 @@ private fun PortraitPlayerUi(
     coverFlipEnabled: Boolean = false,
     coverFlipDirection: Int = 1,
 ) {
+    val trackChangeDirection by remember {
+        derivedStateOf { state.playback.trackChangeDirection }
+    }
     var lyricSlide by remember { mutableFloatStateOf(if (showLyrics) 1f else 0f) }
 
     SideEffect { state.sheet.pageOnLyricsPage = showLyrics }
@@ -1489,7 +1514,7 @@ private fun PortraitPlayerUi(
                     centered = settings.titleCentered,
                     modifier = Modifier.padding(horizontal = PageSideInset),
                     sheet = state.sheet,
-                    direction = state.playback.trackChangeDirection,
+                    direction = trackChangeDirection,
                     onLongPress = rememberTrackCopyAction(track, radioMode),
                 )
             }
@@ -1656,6 +1681,9 @@ private fun LandscapePlayerUi(
     coverFlipEnabled: Boolean = false,
     coverFlipDirection: Int = 1,
 ) {
+    val trackChangeDirection by remember {
+        derivedStateOf { state.playback.trackChangeDirection }
+    }
     val layoutDirection = LocalLayoutDirection.current
     val safePadding = WindowInsets.systemBarsIgnoringVisibility
         .union(WindowInsets.displayCutout).asPaddingValues()
@@ -1736,7 +1764,7 @@ private fun LandscapePlayerUi(
                                 revealHeader = reveal.header,
                                 centered = settings.titleCentered,
                                 sheet = state.sheet,
-                                direction = state.playback.trackChangeDirection,
+                                direction = trackChangeDirection,
                                 onLongPress = rememberTrackCopyAction(track, radioMode),
                             )
                             PlayerTransport(
@@ -1872,6 +1900,17 @@ private fun SystemBarsVisibilityEffect(
     }
 }
 
+@Composable
+private fun PlayerPositionText(
+    position: () -> Long,
+) {
+    Text(
+        text = formatDuration(position()),
+        color = PageTextSecondary,
+        style = MiuixTheme.textStyles.footnote1,
+    )
+}
+
 private object SilentHapticFeedback : HapticFeedback {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
 }
@@ -1905,6 +1944,11 @@ private fun PlayerTransport(
     val radio by ListenMoeController.state.collectAsState()
     val favorites by MusicLibrary.favorites.collectAsState()
     val lyricsSettings by MusicLibrary.settings.collectAsState()
+    val durationMs by remember { derivedStateOf { state.playback.durationMs } }
+    val playingSongId by remember { derivedStateOf { state.playback.song?.id ?: "" } }
+    val playing by remember { derivedStateOf { state.isPlaying } }
+    val playMode by remember { derivedStateOf { state.playMode } }
+    val playingSong by remember { derivedStateOf { state.playback.song } }
     val radioSong = radio.song
     var radioPosition by remember { mutableLongStateOf(0L) }
     LaunchedEffect(radioMode, radioSong?.id) {
@@ -1962,7 +2006,7 @@ private fun PlayerTransport(
             val progressDurationMs = if (radioMode) {
                 radioSong?.durationMs ?: 0L
             } else {
-                state.playback.durationMs.takeIf { it > 0L } ?: track.durationMs
+                durationMs.takeIf { it > 0L } ?: track.durationMs
             }
             Column {
                 if (!lyricsActionsPersistent) {
@@ -1979,7 +2023,7 @@ private fun PlayerTransport(
                 HyperProgressBar(
                     positionMs = progressPosition,
                     durationMs = progressDurationMs,
-                    playbackIteration = state.playback.song?.id ?: "",
+                    playbackIteration = playingSongId,
                     enabled = chromeVisible && !radioMode,
                     onSeek = progressSeek,
                     modifier = Modifier
@@ -1995,10 +2039,8 @@ private fun PlayerTransport(
                         .padding(horizontal = PlayerSpacing.ProgressSideInset),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = formatDuration(if (radioMode) radioPosition else state.positionMs),
-                        color = PageTextSecondary,
-                        style = MiuixTheme.textStyles.footnote1,
+                    PlayerPositionText(
+                        position = { if (radioMode) radioPosition else state.positionMs },
                     )
                     Text(
                         text = formatDuration(progressDurationMs),
@@ -2039,7 +2081,7 @@ private fun PlayerTransport(
                 }
             }
             PlayPauseButton(
-                playing = state.isPlaying,
+                playing = playing,
                 tint = ControlTint,
                 boxSize = 64.dp * scale,
                 iconSize = 42.dp,
@@ -2098,7 +2140,7 @@ private fun PlayerTransport(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             PlayModeButton(
-                                mode = state.playMode,
+                                mode = playMode,
                                 boxSize = fnBox,
                                 iconScale = 1f,
                                 enabled = chromeVisible,
@@ -2107,8 +2149,9 @@ private fun PlayerTransport(
                                     state.cyclePlayMode()
                                 },
                             )
-                            val playingSong = state.playback.song
-                            val isFavorite = playingSong != null && favorites.any { it.id == playingSong.id }
+                            val isFavorite = playingSong?.let { song ->
+                                favorites.any { it.id == song.id }
+                            } == true
                             PageIconButton(
                                 description = if (isFavorite) "取消收藏" else "加入收藏",
                                 iconSize = fnIcon,
