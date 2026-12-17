@@ -175,6 +175,7 @@ object MusicLibrary {
         appContext = context.applicationContext
         prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         WebDavApi.init(context)
+        HomeRecommendStore.load()
 
         _settings.value = loadSettings()
         _defaultHomeTab.value = prefs.getInt(KEY_DEFAULT_HOME_TAB, 0).coerceIn(0, 2)
@@ -268,12 +269,12 @@ object MusicLibrary {
 
     fun replaceFollowedArtists(list: List<FollowedArtist>) {
         setFollowedArtists(list)
-        prefs.edit().putString(KEY_FOLLOWED_ARTISTS, encodeFollowedArtists(list)).apply()
+        prefs.edit().putString(KEY_FOLLOWED_ARTISTS, encodeFollowedArtists(list)).commit()
     }
 
     fun replaceFavoriteAlbums(list: List<FavoriteAlbum>) {
         setFavoriteAlbums(list)
-        prefs.edit().putString(KEY_FAVORITE_ALBUMS, encodeFavoriteAlbums(list)).apply()
+        prefs.edit().putString(KEY_FAVORITE_ALBUMS, encodeFavoriteAlbums(list)).commit()
     }
 
     private fun loadSettings(): MusicSettings = MusicSettings(
@@ -395,7 +396,7 @@ object MusicLibrary {
             if (key in BACKUP_EXCLUDED_SETTINGS || value is org.json.JSONObject) return@forEach
             applyJsonValue(editor, key, value)
         }
-        editor.apply()
+        editor.commit()
         importPrefsJson(SETTINGS_THEME_PREFS, json.optJSONObject(SETTINGS_THEME_PREFS))
         importPrefsJson(SETTINGS_WALLPAPER_PREFS, json.optJSONObject(SETTINGS_WALLPAPER_PREFS))
         importPrefsJson(SETTINGS_SEARCH_HISTORY_PREFS, json.optJSONObject(SETTINGS_SEARCH_HISTORY_PREFS))
@@ -419,7 +420,7 @@ object MusicLibrary {
         if (json == null) return
         val editor = appContext.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
         json.keys().forEach { key -> applyJsonValue(editor, key, json.opt(key)) }
-        editor.apply()
+        editor.commit()
     }
 
     private fun putJsonValue(obj: org.json.JSONObject, key: String, value: Any?) {
@@ -742,14 +743,12 @@ object MusicLibrary {
     fun setPlaylistPreferenceEnabled(enabled: Boolean) {
         _settings.value = _settings.value.copy(playlistPreferenceEnabled = enabled)
         prefs.edit().putBoolean(KEY_PLAYLIST_PREFERENCE_ENABLED, enabled).apply()
-        StreamApi.invalidateBoards()
     }
 
     fun setPlaylistPreferences(values: List<String>) {
         val normalized = values.filter { it in MusicSettings.PLAYLIST_PREFERENCES }.distinct()
         _settings.value = _settings.value.copy(playlistPreferences = normalized)
         prefs.edit().putString(KEY_PLAYLIST_PREFERENCES, normalized.joinToString("\n")).apply()
-        StreamApi.invalidateBoards()
     }
 
     fun setDownloadNamePattern(pattern: String) {
@@ -948,7 +947,7 @@ object MusicLibrary {
             .putString(KEY_PLAYLISTS, encodePlaylists(playlists))
             .putString(KEY_FAVORITES, encodeSongs(favorites))
             .putString(KEY_HISTORY, encodeSongs(trimmed))
-            .apply()
+            .commit()
     }
 
     fun removeByLocalUri(uris: Set<String>) {

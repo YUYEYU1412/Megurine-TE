@@ -554,21 +554,17 @@ object StreamApi {
         tabs
     }
 
-    suspend fun recommendBoards(): List<TrendItem> = withContext(Dispatchers.IO) {
-        val target = primaryPlugin() ?: return@withContext emptyList()
-        boardPoolCache[target.id]?.let { return@withContext it }
-        readBoardCache(target.id)?.let {
-            boardPoolCache[target.id] = it
-            return@withContext it
+    suspend fun cachedBoards(): List<TrendItem> = withContext(Dispatchers.IO) {
+        primaryPlugin()?.let { target ->
+            boardPoolCache[target.id]?.let { return@withContext it }
         }
-        fetchBoardPool(target)
+        boardPoolCache.values.firstOrNull()?.let { return@withContext it }
+        readBoardCache().orEmpty()
     }
 
     suspend fun refreshBoards(): List<TrendItem> = withContext(Dispatchers.IO) {
         val target = primaryPlugin() ?: return@withContext emptyList()
-        val fresh = fetchBoardPool(target)
-        if (fresh.isNotEmpty()) return@withContext fresh
-        boardPoolCache[target.id] ?: readBoardCache(target.id).orEmpty()
+        fetchBoardPool(target)
     }
 
     suspend fun rankingBoards(limit: Int = RANKING_LIMIT): List<TrendItem> = withContext(Dispatchers.IO) {
@@ -609,14 +605,6 @@ object StreamApi {
             }
         }
         return out.values.toList()
-    }
-
-    fun invalidateBoards() {
-        boardPoolCache.clear()
-        rankingCache.clear()
-        topListItems.clear()
-        val _ = runCatching { boardCacheFile().delete() }
-        val _ = runCatching { rankingCacheFile().delete() }
     }
 
     private suspend fun fetchBoardPool(target: MusicFreePlugin): List<TrendItem> {
@@ -674,14 +662,14 @@ object StreamApi {
 
     private fun rankingCacheFile(): File = File(HyperApp.instance.filesDir, RANKING_CACHE_FILE)
 
-    private suspend fun readBoardCache(sourceId: String): List<TrendItem>? =
+    private suspend fun readBoardCache(): List<TrendItem>? =
         withContext(Dispatchers.IO) {
             boardDiskLock.withLock {
                 runCatching {
                     val file = boardCacheFile()
                     if (!file.exists()) return@withLock null
                     val root = JSONObject(file.readText())
-                    if (root.optString("sourceId") != sourceId) return@withLock null
+                    val sourceId = root.optString("sourceId")
                     val arr = root.optJSONArray("items") ?: return@withLock null
                     val plugin = SourceApi.enabled(sourceId)
                     val raw = root.optJSONObject("sheetRaw")
@@ -706,7 +694,9 @@ object StreamApi {
                             name = item.optString("name"),
                             cover = item.optString("cover"),
                                 )
-                    }.ifEmpty { null }
+                    }.ifEmpty { null }?.also { cached ->
+                        if (sourceId.isNotBlank()) boardPoolCache[sourceId] = cached
+                    }
                 }.getOrNull()
             }
         }
@@ -1198,12 +1188,13 @@ object StreamApi {
 
     suspend fun resolveStream(song: Song, br: Int, force: Boolean = false): StreamInfo? {
         if (song.isLocal || song.isCloud || song.id.isBlank()) return null
+        val title = switchTitle(song)
         if (song.isMusicFree) {
-            resolveStreamUrl(song.id, br, song.source, force, song.name, song.artistText)
+            resolveStreamUrl(song.id, br, song.source, force, title, song.artistText)
                 ?.let { return StreamInfo(it) }
             return null
         }
-        val url = resolveAutoStreamUrl(song.id, br, song.name, song.artistText, song.album, force)
+        val url = resolveAutoStreamUrl(song.id, br, title, song.artistText, song.album, force)
             ?: return null
         return StreamInfo(url)
     }
@@ -1217,20 +1208,26 @@ object StreamApi {
             return
         }
         if (cachedStreamUrl(song.id, br, AUTO_SOURCE) == null) {
+            val title = switchTitle(song)
             val _ = runCatching {
-                resolveAutoStreamUrl(song.id, br, song.name, song.artistText, song.album, limit = 1)
+                resolveAutoStreamUrl(song.id, br, title, song.artistText, song.album, limit = 1)
             }
         }
     }
+
+    private fun switchTitle(song: Song): String = SongText.stripTrailingChineseBrackets(song.name)
+
+    private fun matchedName(song: Song): String = SongText.stripTrailingChineseBrackets(song.name)
 
     suspend fun rematchSong(song: Song): Song? {
         if (!song.isOnline) return null
         MusicFreePluginStore.load()
         MusicFreeRuntime.prepare()
+        val title = switchTitle(song)
         for (plugin in MusicFreePluginStore.enabledPlugins()) {
             val hit = pickMatched(
-                candidates = matchCandidates(plugin, song.name, song.artistText),
-                title = song.name,
+                candidates = matchCandidates(plugin, title, song.artistText),
+                title = title,
                 artists = song.artists,
                 durationMs = song.durationMs,
             ) ?: continue
@@ -1249,8 +1246,9 @@ object StreamApi {
         val current = streamPluginId(song).orEmpty()
         val from = order.indexOf(current)
         val chain = if (from < 0) order else order.drop(from + 1) + order.take(from)
+        val title = switchTitle(song)
         for (pluginId in chain) {
-            val hit = pick(pluginId, song.name, song.artistText, br, song.durationMs, probe = true) ?: continue
+            val hit = pick(pluginId, title, song.artistText, br, song.durationMs, probe = true) ?: continue
             val (media, matched) = hit
             sourceOverrides[song.id] = SourceOverride(pluginId, matched)
             streamPlugins[song.id] = pluginId
@@ -1286,7 +1284,8 @@ object StreamApi {
         artists: List<String>,
         durationMs: Long,
     ): Song? {
-        val named = candidates.filter { SongText.sameTitle(it.name, title) }
+        val normTitle = SongText.stripTrailingChineseBrackets(title)
+        val named = candidates.filter { SongText.sameTitle(matchedName(it), normTitle) }
         if (named.isEmpty()) return null
         val artistHit = named.filter { SongText.shareArtist(it.artists, artists) }
         if (artistHit.isNotEmpty()) {
@@ -1300,9 +1299,10 @@ object StreamApi {
         MusicFreePluginStore.load()
         MusicFreeRuntime.prepare()
         val target = SourceApi.enabled(pluginId) ?: return null
+        val title = switchTitle(song)
         return pickMatched(
-            candidates = matchCandidates(target, song.name, song.artistText),
-            title = song.name,
+            candidates = matchCandidates(target, title, song.artistText),
+            title = title,
             artists = song.artists,
             durationMs = song.durationMs,
         )
@@ -1689,6 +1689,7 @@ object StreamApi {
         boardPoolCache.clear()
         rankingCache.clear()
         topListItems.clear()
+        sheetRawCache.clear()
         val _ = runCatching { boardCacheFile().delete() }
         val _ = runCatching { rankingCacheFile().delete() }
         clearLyricCache()

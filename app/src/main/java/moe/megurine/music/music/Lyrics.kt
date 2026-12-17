@@ -22,6 +22,11 @@ data class LyricLine(
     val romanWords: List<LyricWord> = emptyList(),
 )
 
+data class BarLyricLine(
+    val line: LyricLine,
+    val endTimeMs: Long,
+)
+
 data class LyricResult(
     val lyric: String,
     val translation: String,

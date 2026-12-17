@@ -92,6 +92,8 @@ object PlaybackController {
     val playBarLyric: StateFlow<String> = _playBarLyric
     private val _playBarLyricTranslation = MutableStateFlow("")
     val playBarLyricTranslation: StateFlow<String> = _playBarLyricTranslation
+    private val _playBarLyricLine = MutableStateFlow<BarLyricLine?>(null)
+    val playBarLyricLine: StateFlow<BarLyricLine?> = _playBarLyricLine
     private var liveLyricSongId: String = ""
     private var lastPublishedTitle: String? = null
     private var lyricLoadJob: Job? = null
@@ -1038,6 +1040,7 @@ object PlaybackController {
         liveLyricLines = emptyList()
         _playBarLyric.value = ""
         _playBarLyricTranslation.value = ""
+        _playBarLyricLine.value = null
         lastPublishedTitle = null
         liveLyricSongId = song?.id.orEmpty()
         if (song == null) return
@@ -1105,6 +1108,16 @@ object PlaybackController {
         if (_playBarLyricTranslation.value != translation) {
             _playBarLyricTranslation.value = translation
         }
+        val barLine = current?.takeIf { it.text.isNotBlank() }?.let { lyricLine ->
+            val nextStart = liveLyricLines.getOrNull(index + 1)?.timeMs
+            val endTimeMs = if (nextStart != null && nextStart > lyricLine.timeMs) {
+                nextStart
+            } else {
+                lyricLine.timeMs + 8_000L
+            }
+            BarLyricLine(lyricLine, endTimeMs)
+        }
+        if (_playBarLyricLine.value != barLine) _playBarLyricLine.value = barLine
         if (!MusicLibrary.settings.value.liveLyric) return
         publishTitle(line.takeIf { it.isNotBlank() } ?: song.name)
     }

@@ -271,6 +271,13 @@ fun AboutAppScreen(onBack: () -> Unit, backdrop: LayerBackdrop) {
                                 openUrl(context, "https://github.com/gxslcl/Sonance")
                             },
                         )
+                        ArrowPreference(
+                            title = "bdfun",
+                            summary = "专辑库设计方案参考",
+                            onClick = {
+                                openUrl(context, "https://github.com/QxTeak/bdFun")
+                            },
+                        )
                     }
                 }
             }

@@ -19,9 +19,9 @@ class HyperApp : Application() {
         instance = this
         MusicLibrary.init(this)
 
-        MusicFreePluginStore.load()
+        MusicFreePluginStore.preloadAsync()
         StreamApi.restorePreferredSources(this)
-        LyricoPlugins.load()
+        LyricoPlugins.preloadAsync()
 
         LocalLibrary.init(this)
         HiddenLibrary.init(this)

@@ -12,7 +12,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
@@ -59,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import moe.megurine.music.music.BarLyricLine
 import moe.megurine.music.music.CoverSize
 import moe.megurine.music.ui.utils.rememberSetting
 import moe.megurine.music.music.PlaybackController
@@ -85,6 +88,17 @@ val BottomBarAreaHeight = MiniPlayerHeight + BottomDockInset
 
 private const val SwipeCommitFraction = 0.20f
 private const val MiniPlayerPlaceholderIconFraction = 0.56f
+
+private data class BarPrimaryTarget(
+    val text: String,
+    val barLine: BarLyricLine?,
+    val lyric: Boolean,
+)
+
+private data class BarSubtitleTarget(
+    val text: String,
+    val lyric: Boolean,
+)
 
 private val MiniPlayerStartInset = 14.dp
 private val SwipeRebound = spring<Float>(
@@ -209,15 +223,28 @@ internal fun MiniPlayerBarContent(
     val barLyricsTranslationEnabled = rememberSetting { it.playBarLyricsTranslation }
     val barLyric by PlaybackController.playBarLyric.collectAsState()
     val barLyricTranslation by PlaybackController.playBarLyricTranslation.collectAsState()
+    val barLyricLine by PlaybackController.playBarLyricLine.collectAsState()
 
     val showBarLyric = playBarLyricsEnabled && track.hasSong && barLyric.isNotBlank()
 
-    val barSubtitle = if (
-        showBarLyric && barLyricsTranslationEnabled && barLyricTranslation.isNotBlank()
+    val primaryTarget = remember(showBarLyric, barLyric, barLyricLine, track.title) {
+        if (showBarLyric) {
+            BarPrimaryTarget(barLyric, barLyricLine, true)
+        } else {
+            BarPrimaryTarget(track.title, null, false)
+        }
+    }
+    val subtitleTarget = remember(
+        showBarLyric,
+        barLyricsTranslationEnabled,
+        barLyricTranslation,
+        track.artist,
     ) {
-        barLyricTranslation
-    } else {
-        track.artist
+        if (showBarLyric && barLyricsTranslationEnabled && barLyricTranslation.isNotBlank()) {
+            BarSubtitleTarget(barLyricTranslation, true)
+        } else {
+            BarSubtitleTarget(track.artist, false)
+        }
     }
 
     val miniSize = barHeight - 12.dp
@@ -360,6 +387,7 @@ internal fun MiniPlayerBarContent(
                 shape = RoundedCornerShape(coverShapeCorner),
                 placeholderIconFraction = MiniPlayerPlaceholderIconFraction,
                 modifier = Modifier.fillMaxSize(),
+                spinKey = track.coverKey,
             )
         }
 
@@ -380,46 +408,76 @@ internal fun MiniPlayerBarContent(
                     .graphicsLayer { translationX = offsetX.value },
             ) {
                 AnimatedContent(
-                    targetState = if (showBarLyric) barLyric else track.title,
+                    targetState = primaryTarget,
                     transitionSpec = {
-                        (
-                            slideInVertically(
-                                animationSpec = tween(280, easing = FastOutSlowInEasing),
-                            ) { h -> h } + fadeIn(tween(170))
-                            ).togetherWith(
-                            slideOutVertically(
-                                animationSpec = tween(280, easing = FastOutSlowInEasing),
-                            ) { h -> -h } + fadeOut(tween(140)),
-                        )
+                        if (initialState.lyric && targetState.lyric) {
+                            slideInHorizontally(
+                                animationSpec = tween(500, easing = FastOutSlowInEasing),
+                            ) { w -> w }.togetherWith(
+                                slideOutHorizontally(
+                                    animationSpec = tween(500, easing = FastOutSlowInEasing),
+                                ) { w -> -w },
+                            ).using(null)
+                        } else {
+                            (
+                                slideInVertically(
+                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                ) { h -> h } + fadeIn(tween(170))
+                                ).togetherWith(
+                                slideOutVertically(
+                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                ) { h -> -h } + fadeOut(tween(140)),
+                            )
+                        }
                     },
                     label = "miniBarTitle",
-                ) { text ->
-                    Text(
-                        text = text,
-                        color = MiuixTheme.colorScheme.onSurface,
-                        fontSize = 15.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = if (corridorWpx > 0f) Modifier.widthIn(max = corridorDp) else Modifier,
-                    )
+                ) { target ->
+                    val lyricLine = target.barLine
+                    if (target.lyric && lyricLine != null) {
+                        MiniBarLyric(
+                            barLine = lyricLine,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            playing = playing,
+                            modifier = if (corridorWpx > 0f) Modifier.width(corridorDp) else Modifier,
+                        )
+                    } else {
+                        Text(
+                            text = target.text,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = if (corridorWpx > 0f) Modifier.widthIn(max = corridorDp) else Modifier,
+                        )
+                    }
                 }
                 AnimatedContent(
-                    targetState = barSubtitle,
+                    targetState = subtitleTarget,
                     transitionSpec = {
-                        (
-                            slideInVertically(
-                                animationSpec = tween(280, easing = FastOutSlowInEasing),
-                            ) { h -> h } + fadeIn(tween(170))
-                            ).togetherWith(
-                            slideOutVertically(
-                                animationSpec = tween(280, easing = FastOutSlowInEasing),
-                            ) { h -> -h } + fadeOut(tween(140)),
-                        )
+                        if (initialState.lyric && targetState.lyric) {
+                            slideInHorizontally(
+                                animationSpec = tween(500, easing = FastOutSlowInEasing),
+                            ) { w -> w }.togetherWith(
+                                slideOutHorizontally(
+                                    animationSpec = tween(500, easing = FastOutSlowInEasing),
+                                ) { w -> -w },
+                            ).using(null)
+                        } else {
+                            (
+                                slideInVertically(
+                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                ) { h -> h } + fadeIn(tween(170))
+                                ).togetherWith(
+                                slideOutVertically(
+                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                ) { h -> -h } + fadeOut(tween(140)),
+                            )
+                        }
                     },
                     label = "miniBarSubtitle",
-                ) { text ->
+                ) { target ->
                     Text(
-                        text = text,
+                        text = target.text,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         style = MiuixTheme.textStyles.footnote1,
                         maxLines = 1,

@@ -89,9 +89,6 @@ fun isLargeScreen(size: WindowSizeDp): Boolean {
     return size.width >= 840.dp || (size.width >= 600.dp && size.height / size.width < 1.2f)
 }
 
-fun isLandscapeOrTablet(size: WindowSizeDp): Boolean =
-    size.width > size.height || minOf(size.width, size.height) >= 600.dp
-
 fun responsiveColumnCount(
     availableWidth: Dp,
     horizontalPadding: Dp = 32.dp,

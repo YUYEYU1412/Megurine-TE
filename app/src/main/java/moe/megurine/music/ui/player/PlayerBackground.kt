@@ -71,9 +71,9 @@ private fun CoverBlurLayer(
 ) {
     val soft = advancedMaterial && coverBitmap != null
     val fade = tween<Color>(durationMillis = 300, easing = FastOutSlowInEasing)
-    // Keep the animated colors as States and only read them in the draw phase.
-    // Reading them during composition would recompose this whole background every
-    // frame while the palette fades, competing with the title/cover animations.
+    
+    
+    
     val topColor = animateColorAsState(
         targetValue = palette?.top ?: PlayerBackgroundFallback.copy(alpha = 0.92f),
         animationSpec = fade,
@@ -114,8 +114,8 @@ private fun CoverBlurLayer(
                 .graphicsLayer {
                     scaleX = 1.2f
                     scaleY = 1.2f
-                    // Blur the crossfading cover once on the shared layer instead of
-                    // blurring both full-screen images separately.
+                    
+                    
                     if (soft) {
                         renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
                     }

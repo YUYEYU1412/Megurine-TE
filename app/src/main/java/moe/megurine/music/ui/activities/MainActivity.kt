@@ -143,7 +143,6 @@ import moe.megurine.music.music.WallpaperBackground
 import moe.megurine.music.music.WallpaperManager
 import moe.megurine.music.music.CoverLoader
 import moe.megurine.music.music.LocalLibrary
-import moe.megurine.music.music.fixedWallpaperRegion
 import moe.megurine.music.music.LocalSongs
 import moe.megurine.music.music.MediaCache
 import moe.megurine.music.music.WebDavApi
@@ -444,9 +443,6 @@ fun HyperApp() {
     LaunchedEffect(Unit) {
         val window = (screenView.context as? android.app.Activity)?.window
         AnimationBooster.initialize(context, window)
-        launch(Dispatchers.IO) {
-            val _ = runCatching { StreamApi.rankingBoards() }
-        }
     }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -1251,9 +1247,9 @@ fun HyperApp() {
 
             modifier = navModifier
                 .graphicsLayer {
-                    // SearchModeEasing overshoots past 1 and springs back; clamping keeps the
-                    // page fully opaque whenever search is not actually expanded, so switching
-                    // tabs never catches the content mid-fade showing the grey surface beneath.
+                    
+                    
+                    
                     alpha = if (searchExpanded || searchOverlayProgress.value > 0f) {
                         (1f - searchOverlayProgress.value).coerceIn(0f, 1f)
                     } else {
@@ -1666,6 +1662,7 @@ fun HyperApp() {
 
                             2 -> LibraryScreen(
                                 selectedTab = libraryTab,
+                                active = selectedTab.intValue == 2 && !overlayVisible && !playerState.isExpanded,
                                 localSortKey = libraryLocalSortKey,
                                 localSortDescending = libraryLocalSortDescending,
                                 cloudSortKey = libraryCloudSortKey,

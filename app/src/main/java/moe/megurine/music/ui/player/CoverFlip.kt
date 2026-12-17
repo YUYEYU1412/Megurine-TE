@@ -91,6 +91,7 @@ internal class CoverFlipState(
     private var frontKey: String = initialKey
     private var backKey: String? = null
     private var direction = 1
+    var spinTrackKey: String? = null
 
     val progress = Animatable(1f)
 
@@ -162,7 +163,7 @@ internal class CoverFlipState(
             front = incoming
             frontKey = backKey ?: frontKey
 
-            CoverSpinClock.resetForTrack(frontKey)
+            CoverSpinClock.resetForTrack(spinTrackKey ?: frontKey)
         }
         back = null
         backKey = null
@@ -183,6 +184,7 @@ internal fun FlippingCover(
 
     shape: Shape? = null,
     placeholderIconFraction: Float = CoverPlaceholderIconFraction,
+    spinKey: String? = url,
 ) {
     if (enabled) {
         FlipCover(
@@ -196,10 +198,11 @@ internal fun FlippingCover(
             shape = shape,
             placeholderIconFraction = placeholderIconFraction,
             modifier = modifier,
+            spinKey = spinKey,
         )
     } else {
-        LaunchedEffect(url) {
-            if (spin) CoverSpinClock.resetForTrack(url)
+        LaunchedEffect(spinKey) {
+            if (spin) CoverSpinClock.resetForTrack(spinKey)
         }
         FadingCover(
             url = url,
@@ -281,6 +284,7 @@ private fun FlipCover(
     shape: Shape?,
     placeholderIconFraction: Float,
     modifier: Modifier,
+    spinKey: String?,
 ) {
     val key = url ?: PlaceholderCoverKey
     val cached = remember(key, maxSize) {
@@ -290,6 +294,7 @@ private fun FlipCover(
         CoverFlipState(cached ?: CoverFace.Placeholder, if (cached != null) key else PlaceholderCoverKey)
     }
     val latestDirection by rememberUpdatedState(direction)
+    flip.spinTrackKey = spinKey
 
     LaunchedEffect(key) {
         if (url == null) {

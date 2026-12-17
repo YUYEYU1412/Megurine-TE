@@ -25,7 +25,10 @@ data class PlayerTrack(
     val coverUrlSmall: String? = coverUrl,
     val lyricId: String = "",
     val hasSong: Boolean,
-)
+) {
+    val coverKey: String
+        get() = listOf(lyricId, title, artist, album, coverUrl.orEmpty()).joinToString("\u0000")
+}
 
 class HyperPlayerState(
     private val coroutineScope: CoroutineScope,

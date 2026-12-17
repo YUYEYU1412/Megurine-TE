@@ -286,11 +286,11 @@ fun HyperTheme(
         val target = targetColors
         if (start == target) return@LaunchedEffect
         if (seedOnlyChange) {
-            // Track changes already animate the title, cover and player background.
-            // Lerping a full-app Colors scheme during those animations recomposes
-            // the whole UI every frame and makes every transition stutter, so let
-            // those animations settle first and then apply the new palette in one
-            // frame instead of animating it across the entire screen tree.
+            
+            
+            
+            
+            
             delay(ThemeSeedTransitionDelayMs)
             displayColors = target
             return@LaunchedEffect

@@ -61,6 +61,21 @@ internal object SongText {
         return sb.toString()
     }
 
+    private val TRAILING_BRACKET = Regex("""[\s\u3000\u00A0]*[（(\[【]([^（()）\[【\]】]*)[）)\]】][\s\u3000\u00A0]*$""")
+    private val CJK_TEXT = Regex("""[\u4e00-\u9fff]""")
+
+    fun stripTrailingChineseBrackets(raw: String): String {
+        var text = raw.trim()
+        while (true) {
+            val match = TRAILING_BRACKET.find(text) ?: break
+            if (!CJK_TEXT.containsMatchIn(match.groupValues[1])) break
+            val next = text.substring(0, match.range.first).trim()
+            if (next.isEmpty()) break
+            text = next
+        }
+        return text
+    }
+
     fun sameTitle(left: String, right: String): Boolean {
         val a = fold(left)
         return a.isNotEmpty() && a == fold(right)

@@ -148,6 +148,7 @@ fun LibraryScreen(
     cloudSortKey: LibrarySortKey = LibrarySortKey.TITLE,
     cloudSortDescending: Boolean = false,
     topInset: Dp = 0.dp,
+    active: Boolean = true,
     onPlay: (List<Song>, Int) -> Unit,
     onMore: (Song) -> Unit,
     onSelectionChange: (SelectionBarState?) -> Unit = {},
@@ -231,7 +232,8 @@ fun LibraryScreen(
         }
     }
 
-    LaunchedEffect(cloudSignal, WebDavApi.configured(), settings.webdavFullScan) {
+    LaunchedEffect(active, cloudSignal, WebDavApi.configured(), settings.webdavFullScan) {
+        if (!active) return@LaunchedEffect
         if (!WebDavApi.configured()) {
             cloudSongs = emptyList()
             cloudLoading = false

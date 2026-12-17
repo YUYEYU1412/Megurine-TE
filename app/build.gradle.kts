@@ -72,6 +72,9 @@ android {
 
             excludes += "META-INF/**/*.version"
             excludes += "META-INF/*.version"
+            excludes += "META-INF/com/android/build/gradle/**"
+            excludes += "META-INF/version-control-info.textproto"
+            excludes += "kotlin-tooling-metadata.json"
 
             excludes += "META-INF/services/d8"
             excludes += "META-INF/services/t80"

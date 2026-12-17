@@ -100,7 +100,8 @@ object LyricoPlugins {
     private val _state = MutableStateFlow(LyricoState())
     val state: StateFlow<LyricoState> = _state
 
-    private var loaded = false
+    private val loadLock = Any()
+    @Volatile private var loaded = false
 
     private data class PluginEntry(val id: String, val url: String, val sha256: String)
 
@@ -113,10 +114,20 @@ object LyricoPlugins {
 
     private val tempRoot: File get() = File(HyperApp.instance.filesDir, TEMP_DIR)
 
+    fun preloadAsync() {
+        if (loaded) return
+        Thread({
+            val _ = runCatching { load() }
+        }, "lyrico-plugin-preload").start()
+    }
+
     fun load() {
         if (loaded) return
-        loaded = true
-        refresh()
+        synchronized(loadLock) {
+            if (loaded) return
+            refresh()
+            loaded = true
+        }
     }
 
     fun plugins(): List<LyricoPlugin> {

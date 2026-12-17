@@ -514,6 +514,7 @@ private fun CoverArt(
                 contentDescription = track.title,
                 maxSize = CoverSize.LARGE.decode,
                 modifier = Modifier.fillMaxSize(),
+                spinKey = track.coverKey,
             )
         }
     }

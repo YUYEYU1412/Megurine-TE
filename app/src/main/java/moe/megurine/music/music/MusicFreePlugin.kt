@@ -36,16 +36,31 @@ object MusicFreePluginStore {
     private val _plugins = MutableStateFlow<List<MusicFreePlugin>>(emptyList())
     val plugins: StateFlow<List<MusicFreePlugin>> = _plugins
 
-    private var loaded = false
+    private val loadLock = Any()
+    @Volatile private var loaded = false
 
     private val dir: File
         get() = File(HyperApp.instance.filesDir, DIR).apply { if (!exists()) mkdirs() }
 
     private val indexFile: File get() = File(dir, INDEX)
 
+    fun preloadAsync() {
+        if (loaded) return
+        Thread({
+            val _ = runCatching { load() }
+        }, "musicfree-plugin-preload").start()
+    }
+
     fun load() {
         if (loaded) return
-        loaded = true
+        synchronized(loadLock) {
+            if (loaded) return
+            loadLocked()
+            loaded = true
+        }
+    }
+
+    private fun loadLocked() {
         val index = runCatching {
             if (indexFile.isFile) JSONObject(indexFile.readText()) else null
         }.getOrNull() ?: run {
@@ -192,7 +207,6 @@ object MusicFreePluginStore {
         )
         if (!persist(pluginId, code, _plugins.value.filter { it.id != pluginId } + plugin)) return null
         _plugins.value = _plugins.value.filter { it.id != pluginId } + plugin
-        StreamApi.invalidateBoards()
         return plugin
     }
 

@@ -453,7 +453,7 @@ fun DataSettingsScreen(
     ConfirmDialog(
         show = pendingRestore != null,
         title = "恢复数据",
-        summary = "将覆盖当前所有歌单、收藏、播放历史与应用设置，确定要恢复吗？",
+        summary = "将覆盖当前所有歌单、收藏、播放历史、关注艺人、专辑库与应用设置，确定要恢复吗？",
         confirmText = "恢复",
         onConfirm = {
             val payload = pendingRestore

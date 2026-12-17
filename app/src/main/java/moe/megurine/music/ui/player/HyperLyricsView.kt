@@ -275,9 +275,9 @@ fun HyperLyricsView(
             }
         }
     }
-    // Recreate the list state for a new lyrics set so a track switch starts
-    // directly at the first current line instead of composing at the previous
-    // song's scroll offset and then scrolling again.
+    
+    
+    
     val listState = remember(lines) {
         LazyListState(
             firstVisibleItemIndex = currentIndex.coerceIn(0, lines.lastIndex.coerceAtLeast(0)),

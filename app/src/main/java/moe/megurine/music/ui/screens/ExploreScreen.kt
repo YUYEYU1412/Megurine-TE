@@ -99,7 +99,6 @@ import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import moe.megurine.music.ui.basic.rememberChipBounce
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.PullToRefresh
@@ -118,7 +117,7 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import moe.megurine.music.music.CoverSize
 import androidx.compose.ui.text.font.FontWeight
-import moe.megurine.music.music.MusicFreePluginStore
+import moe.megurine.music.music.HomeRecommendStore
 import moe.megurine.music.music.NetCover
 import moe.megurine.music.music.CoverLoader
 import moe.megurine.music.music.StreamApi.SearchAlbum
@@ -154,10 +153,6 @@ internal val PlayBarTopReserve = 133.dp
 
 private const val BoardCardCount = 60
 
-private object RecommendStore {
-    val ids = MutableStateFlow<List<String>?>(null)
-}
-
 @Composable
 fun ExploreScreen(
     onPlaySongs: (List<Song>, Int) -> Unit,
@@ -190,33 +185,9 @@ fun ExploreScreen(
 
             .filterNot { it.isRadio }
     }
-    var expandedPool by remember { mutableStateOf<List<Song>>(emptyList()) }
-    val recommendPool = remember(localPool, expandedPool) {
-        (localPool + expandedPool).distinctBy { it.id }
-    }
-    val poolById = remember(recommendPool) { recommendPool.associateBy { it.id } }
-
     val preferenceEnabled = settings.playlistPreferenceEnabled
     val preferences = settings.playlistPreferences
-    LaunchedEffect(localPool, followedArtists, preferenceEnabled, preferences) {
-        if (RecommendStore.ids.value != null) return@LaunchedEffect
-        val expanded = SongRecommender.recommend(
-            seeds = localPool,
-            followed = followedArtists,
-            preferences = preferences,
-            preferenceEnabled = preferenceEnabled,
-        )
-        expandedPool = expanded
-        if (expanded.isNotEmpty()) {
-            RecommendStore.ids.value = (localPool + expanded).distinctBy { it.id }
-                .shuffled().take(10).map { it.id }
-        }
-    }
-
-    val recommendedIds by RecommendStore.ids.collectAsState()
-    val recommendSongs: List<Song> = remember(recommendedIds, poolById) {
-        recommendedIds?.mapNotNull { poolById[it] }.orEmpty()
-    }
+    val recommendSongs by HomeRecommendStore.songs.collectAsState()
 
     val refreshScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
@@ -224,68 +195,40 @@ fun ExploreScreen(
 
     val recommendRowState = rememberLazyListState()
 
-    var boardPool by remember { mutableStateOf<List<StreamApi.TrendItem>>(emptyList()) }
     var recommendBoards by remember { mutableStateOf<List<StreamApi.TrendItem>>(emptyList()) }
 
-    val plugins by MusicFreePluginStore.plugins.collectAsState()
-    val primarySourceId = remember(plugins) {
-        plugins.filter { it.enabled }.minByOrNull { it.order }?.id.orEmpty()
-    }
-    val preferenceKey = if (settings.playlistPreferenceEnabled) settings.playlistPreferences.joinToString("\n") else ""
-    LaunchedEffect(primarySourceId, preferenceKey) {
-        boardPool = emptyList()
-        recommendBoards = emptyList()
-        if (primarySourceId.isBlank()) return@LaunchedEffect
-        val cached = runCatching { StreamApi.recommendBoards() }.getOrDefault(emptyList())
-        if (cached.isNotEmpty()) {
-            boardPool = cached
-            recommendBoards = cached.take(BoardCardCount)
-        }
+    LaunchedEffect(Unit) {
+        val cached = runCatching { StreamApi.cachedBoards() }.getOrDefault(emptyList())
+        if (cached.isNotEmpty()) recommendBoards = cached.take(BoardCardCount)
     }
 
     fun refreshRecommend() {
         if (refreshing) return
-
         val seeds = localPool
         val followed = followedArtists
         val preferenceOn = preferenceEnabled
         val prefs = preferences
-        val boards = boardPool
         refreshing = true
         refreshScope.launch {
-            if (boards.isEmpty()) {
-                val fresh = runCatching { StreamApi.refreshBoards() }.getOrDefault(emptyList())
-                if (fresh.isNotEmpty()) {
-                    boardPool = fresh
-                    recommendBoards = fresh.take(BoardCardCount)
-                }
-                refreshing = false
-                return@launch
-            }
-            val expanded = SongRecommender.recommend(
-                seeds = seeds,
-                followed = followed,
-                preferences = prefs,
-                preferenceEnabled = preferenceOn,
-            )
-            if (expanded.isNotEmpty()) expandedPool = expanded
+            val expanded = runCatching {
+                SongRecommender.recommend(
+                    seeds = seeds,
+                    followed = followed,
+                    preferences = prefs,
+                    preferenceEnabled = preferenceOn,
+                )
+            }.getOrDefault(emptyList())
+            val freshBoards = runCatching { StreamApi.refreshBoards() }.getOrDefault(emptyList())
             delay(420)
             val pool = (seeds + expanded).distinctBy { it.id }
             if (pool.isNotEmpty()) {
-                RecommendStore.ids.value = pool.shuffled().take(10).map { it.id }
+                HomeRecommendStore.update(pool.shuffled().take(10))
             }
-
-            if (boards.isNotEmpty()) {
-                recommendBoards = boards.shuffled().take(BoardCardCount)
+            if (freshBoards.isNotEmpty()) {
+                recommendBoards = freshBoards.take(BoardCardCount)
             }
             refreshing = false
         }
-    }
-
-    LaunchedEffect(recommendPool) {
-        if (RecommendStore.ids.value != null) return@LaunchedEffect
-        if (recommendPool.isEmpty() || recommendSongs.isNotEmpty()) return@LaunchedEffect
-        RecommendStore.ids.value = recommendPool.shuffled().take(10).map { it.id }
     }
 
     LaunchedEffect(recommendSongs, active) {
