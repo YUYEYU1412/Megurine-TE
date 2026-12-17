@@ -599,7 +599,9 @@ internal fun DetailPage(
                             )
                         }
                     }
-                    Box(Modifier.matchParentSize()) { background() }
+                    CompositionLocalProvider(LocalAlbumPullOffset provides { scrollBehavior.state.overscrollOffset }) {
+                        Box(Modifier.matchParentSize()) { background() }
+                    }
                 val listBody: @Composable () -> Unit = {
                     val pg = pagerState
                     val pages = pagerList
@@ -1915,6 +1917,8 @@ fun AlbumScreen(
             hideWallpaper = true,
             activeBackdrop = albumBackdrop,
             background = {
+                val heroHeight = albumHeroHeight()
+                val pullOffset = LocalAlbumPullOffset.current
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1923,6 +1927,24 @@ fun AlbumScreen(
                     AlbumBlurBackdrop(
                         artwork = albumArtwork,
                     )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(heroHeight)
+                            .graphicsLayer {
+                                val pull = kotlin.math.abs(pullOffset())
+                                val scale = 1f + pull / heroHeight.toPx()
+                                scaleX = scale
+                                scaleY = scale
+                                transformOrigin = TransformOrigin(0.5f, 0f)
+                                alpha = if (pull > 0.5f) 1f else 0f
+                            },
+                    ) {
+                        AlbumHeroCover(
+                            cover = cover,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             },
             listModifier = Modifier.contentFade(contentFade),
@@ -2066,6 +2088,54 @@ private const val HeroFeatherStops = 13
 private const val HeroFeatherStart = 0.55f
 
 @Composable
+private fun albumHeroHeight(): Dp {
+    val screenHeight = LocalConfiguration.current.screenHeightDp
+    return (screenHeight * 0.56f).coerceIn(340f, 620f).dp
+}
+
+@Composable
+private fun AlbumHeroCover(
+    cover: String?,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(color = Color.Black.copy(alpha = 0.15f))
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colorStops = Array(HeroFeatherStops) { index ->
+                            val t = index / (HeroFeatherStops - 1f)
+                            val fall = smoothstep(
+                                ((t - HeroFeatherStart) / (1f - HeroFeatherStart)).coerceIn(0f, 1f),
+                            )
+                            t to Color.White.copy(alpha = 1f - fall)
+                        },
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+            },
+    ) {
+        if (cover != null) {
+            NetCover(
+                url = cover,
+                modifier = Modifier.fillMaxSize(),
+                corner = 0.dp,
+                maxSize = CoverSize.LARGE.decode,
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MiuixTheme.colorScheme.secondaryContainer),
+            )
+        }
+    }
+}
+
+@Composable
 private fun AlbumHeroHeader(
     cover: String?,
     title: String,
@@ -2078,54 +2148,18 @@ private fun AlbumHeroHeader(
     onShuffle: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
-    val screenHeight = LocalConfiguration.current.screenHeightDp
-    val heroHeight = (screenHeight * 0.56f).coerceIn(340f, 620f).dp
+    val heroHeight = albumHeroHeight()
     val pullOffset = LocalAlbumPullOffset.current
     Box(modifier = Modifier.fillMaxWidth().height(heroHeight)) {
-        Box(
+        AlbumHeroCover(
+            cover = cover,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
                     val pull = kotlin.math.abs(pullOffset())
-                    val scale = 1f + pull / heroHeight.toPx()
-                    scaleX = scale
-                    scaleY = scale
-                    transformOrigin = TransformOrigin(0.5f, 0f)
-                    translationY = -pull
-                }
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(color = Color.Black.copy(alpha = 0.15f))
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colorStops = Array(HeroFeatherStops) { index ->
-                                val t = index / (HeroFeatherStops - 1f)
-                                val fall = smoothstep(
-                                    ((t - HeroFeatherStart) / (1f - HeroFeatherStart)).coerceIn(0f, 1f),
-                                )
-                                t to Color.White.copy(alpha = 1f - fall)
-                            },
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
+                    alpha = if (pull > 0.5f) 0f else 1f
                 },
-        ) {
-            if (cover != null) {
-                NetCover(
-                    url = cover,
-                    modifier = Modifier.fillMaxSize(),
-                    corner = 0.dp,
-                    maxSize = CoverSize.LARGE.decode,
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MiuixTheme.colorScheme.secondaryContainer),
-                )
-            }
-        }
+        )
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
