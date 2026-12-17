@@ -1092,13 +1092,16 @@ internal fun LandscapePlayerUi(
         derivedStateOf { state.playback.trackChangeDirection }
     }
     val layoutDirection = LocalLayoutDirection.current
-    val safePadding = WindowInsets.systemBarsIgnoringVisibility
+    val safePadding = WindowInsets.displayCutout
         .union(WindowInsets.captionBar)
-        .union(WindowInsets.displayCutout).asPaddingValues()
+        .asPaddingValues()
     val safeStart = safePadding.calculateStartPadding(layoutDirection)
     val safeEnd = safePadding.calculateEndPadding(layoutDirection)
-    val statusTop = safePadding.calculateTopPadding().coerceAtLeast(26.dp)
-    val navBottom = safePadding.calculateBottomPadding().coerceAtLeast(16.dp)
+    val verticalInset = maxOf(
+        LandscapeSideInset,
+        safePadding.calculateTopPadding(),
+        safePadding.calculateBottomPadding(),
+    )
 
     LaunchedEffect(Unit) { state.sheet.pageProgress = 0f }
     var chromeRevealed by remember { mutableStateOf(false) }
@@ -1112,8 +1115,8 @@ internal fun LandscapePlayerUi(
             .padding(
                 start = LandscapeSideInset + safeStart,
                 end = LandscapeSideInset + safeEnd,
-                top = statusTop,
-                bottom = navBottom,
+                top = verticalInset,
+                bottom = verticalInset,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {

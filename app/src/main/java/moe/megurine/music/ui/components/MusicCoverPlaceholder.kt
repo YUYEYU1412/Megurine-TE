@@ -51,8 +51,6 @@ fun MusicCoverPlaceholder(
     val warmGlow = if (dark) Color(0x40F0A48F) else Color(0xFFFFE9DF)
     val lavenderGlow = if (dark) Color(0x3D8B7FE8) else Color(0xFFE9E4FF)
     val blueGlow = if (dark) Color(0x335A7BD8) else Color(0xFFDCE6FF)
-    val borderTop = Color.White.copy(alpha = if (dark) 0.16f else 0.85f)
-    val borderBottom = Color.White.copy(alpha = if (dark) 0.04f else 0.3f)
     val iconAlpha = if (dark) 0.72f else 0.64f
     val iconColors = if (dark) {
         listOf(
@@ -100,12 +98,15 @@ fun MusicCoverPlaceholder(
                     radius = m * 0.95f,
                 )
                 val shine = Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = if (dark) 0.08f else 0.42f), Color.Transparent),
+                    colors = listOf(Color.White.copy(alpha = if (dark) 0.08f else 0.3f), Color.Transparent),
                     start = Offset(w * 0.18f, 0f),
                     end = Offset(w * 0.72f, h * 0.62f),
                 )
-                val border = Brush.linearGradient(
-                    colors = listOf(borderTop, borderBottom),
+                val edgeColors = baseColors.map { (stop, color) ->
+                    stop to color.copy(alpha = if (dark) 0.35f else 0.5f)
+                }.toTypedArray()
+                val edge = Brush.linearGradient(
+                    colorStops = edgeColors,
                     start = Offset(0f, 0f),
                     end = Offset(w, h),
                 )
@@ -116,7 +117,7 @@ fun MusicCoverPlaceholder(
                     drawRect(brush = blue)
                     drawRect(brush = shine)
                     drawRoundRect(
-                        brush = border,
+                        brush = edge,
                         topLeft = Offset(stroke / 2f, stroke / 2f),
                         size = frameSize,
                         cornerRadius = CornerRadius(frameCorner),
