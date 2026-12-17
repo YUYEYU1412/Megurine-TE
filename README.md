@@ -87,7 +87,8 @@
 </table>
 
 ## 特性
-**这是一个力争在基础体验、体积占用、功能、设计达到完美平衡的音乐软件**
+**这是一个力争在基础体验、体积占用、功能特性、美学设计等各方面达到完美平衡的音乐软件**
+
 ### MusicFree 在线音源
 - **MusicFree + 官方元数据源混合引擎**：MusicFree 承担音源搜索、歌单数据、播放与下载功能，平台API用于访问歌手/专辑/歌单信息，以及生成分享外链
 - **MusicFree 自定义音源**：基于轻量化 WebView 方案接入在线音源，支持通过链接导入 MusicFree 音源，在设置拖拽音源卡片可为音源优先级进行排序，搜索时支持切换不同音源
@@ -141,12 +142,10 @@
 
 ## TODO
 - **音乐锁屏适配**<br>待小米官方支持该功能后适配
-- **专辑收藏**
-- **听歌时长记录**
 
 ## NOT TODO
-- **账号登录功能**：开发者无此需求，并且开发者不保证AI生成代码在保护隐私上的可靠性。基于此功能可实现的一些进阶功能恐无法实现，在此致歉。
-- **接入洛雪（LX Music）音源**：[洛雪音乐](https://github.com/lyswhut/lx-music-mobile)开发者有言道：“为了提高使用门槛，本软件内的默认设置、UI 操作不以新手友好为目标”。换言之，私以为洛雪音乐开发者并不愿意看到有应用以降低洛雪音乐的使用门槛为目的而开发，如果本项目适配洛雪音源，就是在和开发者的意志背道而驰，因此本应用目前仅支持 MusicFree 音源，不考虑接入洛雪音源。
+- **接入洛雪（LX Music）音源**：[洛雪音乐](https://github.com/lyswhut/lx-music-mobile)开发者有言道：“为了提高使用门槛，本软件内的默认设置、UI 操作不以新手友好为目标”。换言之，私以为洛雪音乐开发者并不愿意看到有应用以降低洛雪音乐的使用门槛为目的而开发，如果本项目适配洛雪音源，就是在和开发者的意志背道而驰；此外，洛雪音源目前只支持搜索歌曲，在可玩性上不如 MusicFree。基于上述原因，本应用目前仅支持 MusicFree 音源，不考虑接入洛雪音源，基于目前互联网环境之现状，此决定也能**从根本上过滤某些负面影响**。
+- **账号登录功能**：开发者无此需求，基于此功能可实现的一些进阶功能恐无法实现，在此致歉。
 - **液态玻璃适配**：开发者当下不喜欢任何液态玻璃UI，且液态玻璃会带来大量性能负担，为应用带来一系列优化问题。
 - **更全面的本地歌曲支持**：虽然本项目是基于“用本地音乐的思维做在线音乐”的理念开发的，也对本地歌曲进行了部分支持，但本项目并无意与市面上更多专业的本地音乐播放器进行竞争，并且支持高解析度音频、元数据编辑等功能会带来大量的冗余，这与本项目轻量化的目标冲突。本应用提供了多款专业的本地音乐播放器供您跳转，欢迎使用。
 - **舞台歌词**：本项目谢绝此类 issue，一经发现直接归档，不做回复。
@@ -193,16 +192,17 @@ app/build/outputs/apk/release/app-release.apk
 ### 本项目
 - [MusicFree](https://github.com/maotoumao/MusicFree) - 音源服务提供
 - [LISTEN.moe](https://listen.moe/) - 电台模式服务提供
-- [Melox](https://github.com/Inefy-03/Melox) - 部分UI/UX细节方案提供
-- [Halycon](https://github.com/Kifranei/Halcyon/) - 部分UI/UX细节方案提供
+- [Melox](https://github.com/Inefy-03/Melox) - 播放界面、首页卡片、歌曲列表、高精度输出、沉浸封面、横屏界面适配等 UI/UX 设计方案参考
+- [Halycon](https://github.com/Kifranei/Halcyon/) - 辉光进度条、专辑页、超级岛歌词等 UI/UX 设计方案参考
 - [Lyrico](https://github.com/Replica0110/Lyrico-Plugins) - 歌词插件服务支持
 - [山水有清音](https://github.com/gxslcl/Sonance) - 高级音效方案提供
+- [bdFun](https://github.com/QxTeak/bdFun) - 专辑库设计参考
 
 ### 历史版本
 - [GD Studio](https://music.gdstudio.org/) - 音源服务提供（本项目初期基于 GD Studio API 获取在线歌曲，欢迎前往B站关注 [GD Studio](https://space.bilibili.com/13715770)）
 - [Otter Music](https://github.com/DJChanahCJD/otter-music) - API接入思路提供
 - [LyricProvider](https://github.com/tomakino/LyricProvider) - 歌词优化方案参考
-- [Nexio Scheduler](https://github.com/HaoZai000/NexioSchedule) - 项目构建早期参考
+- [Nexio Scheduler](https://github.com/HaoZai000/NexioSchedule) - 项目构建早期界面设计参考
 
 本项目由 WorkBuddy 协助开发，代码多有错漏之处，敬请见谅。
 
