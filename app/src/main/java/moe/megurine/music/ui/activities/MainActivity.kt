@@ -1035,7 +1035,7 @@ fun HyperApp() {
         showQualitySheet = false
         showSleepTimer = false
         showQueueSheet = false
-        playerState.collapse()
+        playerState.collapseImmediately()
         searchExpanded = false
         pushRoute(MusicRoute.Artist(name, fallbackId, pluginId))
     }
@@ -1057,7 +1057,7 @@ fun HyperApp() {
         showQualitySheet = false
         showSleepTimer = false
         showQueueSheet = false
-        playerState.collapse()
+        playerState.collapseImmediately()
         searchExpanded = false
         pushRoute(
             MusicRoute.Album(

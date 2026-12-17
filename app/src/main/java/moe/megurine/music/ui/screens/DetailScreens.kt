@@ -2350,7 +2350,7 @@ fun OnlinePlaylistScreen(
     }
 
     val coverUrl = remember(cover) {
-        StreamApi.sizedCover(cover, CoverSize.SMALL.request).ifBlank { null }
+        StreamApi.sizedCover(cover, CoverSize.MEDIUM.request).ifBlank { null }
     }
 
     fun addToLibrary() {
@@ -2391,7 +2391,7 @@ fun OnlinePlaylistScreen(
                     url = coverUrl,
                     modifier = Modifier.size(96.dp),
                     corner = 18.dp,
-                    maxSize = CoverSize.SMALL.decode,
+                    maxSize = CoverSize.MEDIUM.decode,
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(

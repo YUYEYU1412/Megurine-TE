@@ -341,7 +341,7 @@ fun ExploreScreen(
                     horizontalPadding = cardPad * 2 + contentStartInset + contentEndInset,
                     minimumCellWidth = 150.dp,
                     spacing = 12.dp,
-                    minimumColumns = 4,
+                    minimumColumns = 3,
                     maximumColumns = 6,
                 )
                 LazyVerticalGrid(

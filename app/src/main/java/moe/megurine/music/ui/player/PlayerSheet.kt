@@ -121,6 +121,13 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
         animateTo(0f, 0f)
     }
 
+    fun closeImmediately() {
+        animationJob?.cancel()
+        renderedProgress = 0f
+        targetOpen = false
+        isDragging = false
+    }
+
     fun dragStart() {
         if (isDragging) return
         dragOriginOpen = targetOpen
