@@ -155,6 +155,7 @@ import moe.megurine.music.ui.components.AppPickerSheet
 import moe.megurine.music.ui.components.CommentsSheet
 import moe.megurine.music.ui.components.ArtistPickerSheet
 import moe.megurine.music.ui.components.ConfirmDialog
+import moe.megurine.music.ui.components.BottomScrim
 import moe.megurine.music.ui.components.GlassDialog
 import moe.megurine.music.ui.components.GlassTopBarBandDefaults
 import moe.megurine.music.ui.components.GlassTopBarBandHost
@@ -1179,10 +1180,18 @@ fun HyperApp() {
         },
     ) {
     @Composable
-    fun NavPage(content: @Composable (LayerBackdrop) -> Unit) {
+    fun NavPage(
+        scrim: Boolean = true,
+        content: @Composable (LayerBackdrop) -> Unit,
+    ) {
         val pageSurface = MiuixTheme.colorScheme.surface
         val pageLayer = rememberLayerBackdrop(backgroundColor = pageSurface)
-        content(pageLayer)
+        Box(modifier = Modifier.fillMaxSize()) {
+            content(pageLayer)
+            if (scrim) {
+                BottomScrim(modifier = Modifier.align(Alignment.BottomCenter))
+            }
+        }
     }
 
     Scaffold(
@@ -1761,6 +1770,7 @@ fun HyperApp() {
 
                             else -> Unit
                             }
+                            BottomScrim(modifier = Modifier.align(Alignment.BottomCenter))
                             }
                             }
                         }
@@ -1992,7 +2002,7 @@ fun HyperApp() {
                 }
             }
             entry<MusicRoute.Wallpaper> {
-                NavPage { pageBackdrop ->
+                NavPage(scrim = false) { pageBackdrop ->
                     WallpaperScreen(
                         onBack = { popRoute() },
                         backdrop = pageBackdrop,
@@ -2170,7 +2180,7 @@ fun HyperApp() {
                 }
             }
             entry<MusicRoute.AboutApp> {
-                NavPage { pageBackdrop ->
+                NavPage(scrim = false) { pageBackdrop ->
                     AboutAppScreen(
                         onBack = { popRoute() },
                         backdrop = pageBackdrop,
@@ -2178,7 +2188,7 @@ fun HyperApp() {
                 }
             }
             entry<MusicRoute.CheckUpdate> {
-                NavPage { pageBackdrop ->
+                NavPage(scrim = false) { pageBackdrop ->
                     CheckUpdateScreen(
                         onBack = { popRoute() },
                         backdrop = pageBackdrop,
