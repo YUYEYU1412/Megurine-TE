@@ -98,6 +98,7 @@ private data class BarPrimaryTarget(
 
 private data class BarSubtitleTarget(
     val text: String,
+    val barLine: BarLyricLine?,
     val lyric: Boolean,
 )
 
@@ -239,12 +240,13 @@ internal fun MiniPlayerBarContent(
         showBarLyric,
         barLyricsTranslationEnabled,
         barLyricTranslation,
+        barLyricLine,
         track.artist,
     ) {
         if (showBarLyric && barLyricsTranslationEnabled && barLyricTranslation.isNotBlank()) {
-            BarSubtitleTarget(barLyricTranslation, true)
+            BarSubtitleTarget(barLyricTranslation, barLyricLine, true)
         } else {
-            BarSubtitleTarget(track.artist, false)
+            BarSubtitleTarget(track.artist, null, false)
         }
     }
 
@@ -477,14 +479,27 @@ internal fun MiniPlayerBarContent(
                     },
                     label = "miniBarSubtitle",
                 ) { target ->
-                    Text(
-                        text = target.text,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.footnote1,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = if (corridorWpx > 0f) Modifier.widthIn(max = corridorDp) else Modifier,
-                    )
+                    val subtitleLine = target.barLine
+                    if (target.lyric && subtitleLine != null) {
+                        MiniBarLyric(
+                            barLine = subtitleLine,
+                            text = target.text,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.footnote1,
+                            playing = playing,
+                            karaoke = false,
+                            modifier = if (corridorWpx > 0f) Modifier.width(corridorDp) else Modifier,
+                        )
+                    } else {
+                        Text(
+                            text = target.text,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.footnote1,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = if (corridorWpx > 0f) Modifier.widthIn(max = corridorDp) else Modifier,
+                        )
+                    }
                 }
             }
         }

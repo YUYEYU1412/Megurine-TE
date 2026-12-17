@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -104,6 +105,23 @@ private fun barCursorX(
     return layout.getLineRight(0).coerceAtLeast(width)
 }
 
+private fun barTimingFraction(
+    timings: List<BarCharTiming>,
+    positionMs: Long,
+): Float {
+    if (timings.isEmpty()) return 0f
+    for (index in timings.indices) {
+        val timing = timings[index]
+        if (positionMs < timing.startTimeMs) return index / timings.size.toFloat()
+        if (positionMs < timing.endTimeMs) {
+            val span = (timing.endTimeMs - timing.startTimeMs).coerceAtLeast(1L)
+            val fraction = ((positionMs - timing.startTimeMs).toFloat() / span).coerceIn(0f, 1f)
+            return (index + fraction) / timings.size
+        }
+    }
+    return 1f
+}
+
 private fun barScrollTarget(
     cursorX: Float,
     viewportWidth: Float,
@@ -159,27 +177,69 @@ private class BarLyricScroll {
     }
 }
 
+private suspend fun publishBarPlaybackFrames(
+    playing: Boolean,
+    publish: (Long) -> Unit,
+) {
+    val initial = PlaybackController.state.value
+    if (!playing) {
+        publish(initial.positionMs.coerceAtLeast(0L))
+        return
+    }
+    var previousFrameNanos = 0L
+    var smoothPositionMs = barPlaybackPositionMs(initial, SystemClock.elapsedRealtime()).toDouble()
+    var running = true
+    while (running) {
+        withFrameNanos { frameTimeNanos ->
+            val frameAdvanceNanos = if (previousFrameNanos > 0L) {
+                (frameTimeNanos - previousFrameNanos).coerceAtLeast(0L)
+            } else {
+                0L
+            }
+            previousFrameNanos = frameTimeNanos
+            val snapshot = PlaybackController.state.value
+            if (!snapshot.isPlaying) {
+                smoothPositionMs = snapshot.positionMs.coerceAtLeast(0L).toDouble()
+                publish(smoothPositionMs.toLong())
+                running = false
+                return@withFrameNanos
+            }
+            val speed = MusicLibrary.settings.value.playbackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
+            val sampled = barPlaybackPositionMs(snapshot, SystemClock.elapsedRealtime())
+            smoothPositionMs = barStabilizedPositionMs(
+                previousPositionMs = smoothPositionMs,
+                sampledPositionMs = sampled,
+                frameAdvanceNanos = frameAdvanceNanos,
+                playbackSpeed = speed,
+            )
+            publish(smoothPositionMs.toLong())
+        }
+    }
+}
+
 @Composable
 internal fun MiniBarLyric(
     barLine: BarLyricLine,
     color: Color,
     playing: Boolean,
     modifier: Modifier = Modifier,
+    text: String = barLine.line.text,
+    style: TextStyle? = null,
+    karaoke: Boolean = true,
 ) {
     val line = barLine.line
-    val text = line.text
     val timings = remember(line) { barCharTimings(line) }
     val density = LocalDensity.current
     val fadeWidthPx = with(density) { BarLyricFontSizeSp.sp.toPx() } * BarFadeWidthFraction
     val endPaddingPx = with(density) { BarScrollEndPaddingDp.dp.toPx() }
-    val scroll = remember(line) { BarLyricScroll() }
-    var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
-    var viewportWidth by remember(line) { mutableFloatStateOf(0f) }
-    val revealX = remember(line) { mutableFloatStateOf(0f) }
-    val scrollX = remember(line) { mutableFloatStateOf(0f) }
+    val scroll = remember(line, text) { BarLyricScroll() }
+    var layout by remember(line, text) { mutableStateOf<TextLayoutResult?>(null) }
+    var viewportWidth by remember(line, text) { mutableFloatStateOf(0f) }
+    val revealX = remember(line, text) { mutableFloatStateOf(0f) }
+    val scrollX = remember(line, text) { mutableFloatStateOf(0f) }
     val songId = PlaybackController.state.value.song?.id.orEmpty()
 
-    LaunchedEffect(line, playing, songId, layout, viewportWidth) {
+    LaunchedEffect(line, text, playing, songId, layout, viewportWidth) {
         val measured = layout ?: return@LaunchedEffect
         val textWidth = measured.size.width.toFloat()
         fun publish(positionMs: Long) {
@@ -188,45 +248,16 @@ internal fun MiniBarLyric(
                 scrollX.floatValue = 0f
                 return
             }
-            val cursor = barCursorX(measured, timings, positionMs)
-            revealX.floatValue = cursor
+            val cursor = if (karaoke) {
+                barCursorX(measured, timings, positionMs)
+            } else {
+                barTimingFraction(timings, positionMs) * textWidth
+            }
+            if (karaoke) revealX.floatValue = cursor
             val target = barScrollTarget(cursor, viewportWidth, textWidth, endPaddingPx)
             scrollX.floatValue = scroll.update(target, positionMs, viewportWidth, textWidth)
         }
-        val initial = PlaybackController.state.value
-        if (!playing) {
-            publish(initial.positionMs.coerceAtLeast(0L))
-            return@LaunchedEffect
-        }
-        var previousFrameNanos = 0L
-        var smoothPositionMs = barPlaybackPositionMs(initial, SystemClock.elapsedRealtime()).toDouble()
-        var running = true
-        while (running) {
-            withFrameNanos { frameTimeNanos ->
-                val frameAdvanceNanos = if (previousFrameNanos > 0L) {
-                    (frameTimeNanos - previousFrameNanos).coerceAtLeast(0L)
-                } else {
-                    0L
-                }
-                previousFrameNanos = frameTimeNanos
-                val snapshot = PlaybackController.state.value
-                if (!snapshot.isPlaying) {
-                    smoothPositionMs = snapshot.positionMs.coerceAtLeast(0L).toDouble()
-                    publish(smoothPositionMs.toLong())
-                    running = false
-                    return@withFrameNanos
-                }
-                val speed = MusicLibrary.settings.value.playbackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
-                val sampled = barPlaybackPositionMs(snapshot, SystemClock.elapsedRealtime())
-                smoothPositionMs = barStabilizedPositionMs(
-                    previousPositionMs = smoothPositionMs,
-                    sampledPositionMs = sampled,
-                    frameAdvanceNanos = frameAdvanceNanos,
-                    playbackSpeed = speed,
-                )
-                publish(smoothPositionMs.toLong())
-            }
-        }
+        publishBarPlaybackFrames(playing) { positionMs -> publish(positionMs) }
     }
 
     Box(
@@ -241,52 +272,72 @@ internal fun MiniBarLyric(
                 .wrapContentWidth(align = Alignment.Start, unbounded = true)
                 .graphicsLayer { translationX = scrollX.floatValue },
         ) {
-            Text(
-                text = text,
-                color = color.copy(alpha = color.alpha * BarInactiveAlpha),
-                fontSize = BarLyricFontSizeSp.sp,
-                maxLines = 1,
-                onTextLayout = { result -> layout = result },
-                modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
-            )
-            Text(
-                text = text,
-                color = color,
-                fontSize = BarLyricFontSizeSp.sp,
-                maxLines = 1,
-                modifier = Modifier
-                    .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                    .drawWithContent {
-                        val cursor = revealX.floatValue
-                        if (cursor <= 0f) return@drawWithContent
-                        if (cursor >= size.width) {
-                            this@drawWithContent.drawContent()
-                            return@drawWithContent
-                        }
-                        val width = size.width.coerceAtLeast(1f)
-                        val startStop = ((cursor - fadeWidthPx) / width).coerceIn(0f, 1f)
-                        val endStop = (cursor / width).coerceIn(startStop, 1f)
-                        val mask = Brush.horizontalGradient(
-                            0f to Color.White,
-                            startStop to Color.White,
-                            endStop to Color.Transparent,
-                            1f to Color.Transparent,
-                            startX = 0f,
-                            endX = width,
-                        )
-                        drawIntoCanvas { canvas ->
-                            canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
-                            this@drawWithContent.drawContent()
-                            drawRect(
-                                brush = mask,
-                                topLeft = Offset.Zero,
-                                size = size,
-                                blendMode = BlendMode.DstIn,
+            if (karaoke) {
+                Text(
+                    text = text,
+                    color = color.copy(alpha = color.alpha * BarInactiveAlpha),
+                    fontSize = BarLyricFontSizeSp.sp,
+                    maxLines = 1,
+                    onTextLayout = { result -> layout = result },
+                    modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
+                )
+                Text(
+                    text = text,
+                    color = color,
+                    fontSize = BarLyricFontSizeSp.sp,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                        .drawWithContent {
+                            val cursor = revealX.floatValue
+                            if (cursor <= 0f) return@drawWithContent
+                            if (cursor >= size.width) {
+                                this@drawWithContent.drawContent()
+                                return@drawWithContent
+                            }
+                            val width = size.width.coerceAtLeast(1f)
+                            val startStop = ((cursor - fadeWidthPx) / width).coerceIn(0f, 1f)
+                            val endStop = (cursor / width).coerceIn(startStop, 1f)
+                            val mask = Brush.horizontalGradient(
+                                0f to Color.White,
+                                startStop to Color.White,
+                                endStop to Color.Transparent,
+                                1f to Color.Transparent,
+                                startX = 0f,
+                                endX = width,
                             )
-                            canvas.restore()
-                        }
-                    },
-            )
+                            drawIntoCanvas { canvas ->
+                                canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
+                                this@drawWithContent.drawContent()
+                                drawRect(
+                                    brush = mask,
+                                    topLeft = Offset.Zero,
+                                    size = size,
+                                    blendMode = BlendMode.DstIn,
+                                )
+                                canvas.restore()
+                            }
+                        },
+                )
+            } else if (style != null) {
+                Text(
+                    text = text,
+                    color = color,
+                    style = style,
+                    maxLines = 1,
+                    onTextLayout = { result -> layout = result },
+                    modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
+                )
+            } else {
+                Text(
+                    text = text,
+                    color = color,
+                    fontSize = BarLyricFontSizeSp.sp,
+                    maxLines = 1,
+                    onTextLayout = { result -> layout = result },
+                    modifier = Modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
+                )
+            }
         }
     }
 }
