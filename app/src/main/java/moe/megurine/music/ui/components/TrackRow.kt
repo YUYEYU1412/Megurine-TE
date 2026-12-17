@@ -48,6 +48,7 @@ import moe.megurine.music.music.NetCover
 import moe.megurine.music.music.MusicFreePlatforms
 import moe.megurine.music.music.PlaybackController
 import moe.megurine.music.music.Song
+import moe.megurine.music.ui.effects.miuix.cardGlass
 import moe.megurine.music.ui.utils.rememberSetting
 import moe.megurine.music.music.StreamApi
 import top.yukonga.miuix.kmp.basic.Checkbox
@@ -281,15 +282,16 @@ fun TrackRow(
 
 @Composable
 private fun TrackNumberBadge(number: Int) {
+    val scheme = MiuixTheme.colorScheme
     Box(
         modifier = Modifier
             .size(TrackCoverSize)
-            .background(Color.White, CircleShape),
+            .cardGlass(CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = number.toString(),
-            color = Color.Black,
+            color = scheme.onSurfaceContainer,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
         )
