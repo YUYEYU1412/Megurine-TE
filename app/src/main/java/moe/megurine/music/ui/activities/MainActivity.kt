@@ -1789,7 +1789,25 @@ fun HyperApp() {
                         header = {},
                         multiSelect = selectionBar != null,
                         selectionCount = selectionBar?.count ?: 0,
+                        selectionCrossFade = true,
                         onExitMultiSelect = { selectionBar?.onExit?.invoke() },
+                        endActionSelecting = {
+                            val selectAll = selectionBar?.selectAllAction
+                            if (selectAll != null) {
+                                TopBarSlotGlassButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                        selectAll.onClick()
+                                    },
+                                ) {
+                                    TopBarIcon(
+                                        imageVector = selectAll.icon,
+                                        contentDescription = selectAll.label,
+                                        tint = selectAll.tint.takeOrElse { MiuixTheme.colorScheme.onSurface },
+                                    )
+                                }
+                            }
+                        },
                         endAction = {
                             TopBarSlotGlassButton(
                                 onClick = {

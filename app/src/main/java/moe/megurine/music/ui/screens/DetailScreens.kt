@@ -269,6 +269,7 @@ internal fun DetailPage(
     endActionSelecting: (@Composable () -> Unit)? = null,
     endActionWidth: Dp = 44.dp,
     multiSelect: Boolean = false,
+    selectionCrossFade: Boolean = false,
 
     selectionCount: Int = 0,
     onExitMultiSelect: (() -> Unit)? = null,
@@ -323,7 +324,9 @@ internal fun DetailPage(
         }
     }
 
-    val collapsedTitleAlpha = remember(listState, autoHideTitle, multiSelect, pagerState, pagerStates, pagerHeaderScroll) {
+    val selectionTitleAlpha = remember { Animatable(0f) }
+
+    val collapsedTitleAlpha = remember(listState, autoHideTitle, multiSelect, pagerState, pagerStates, pagerHeaderScroll, selectionCrossFade) {
         derivedStateOf {
             val total = headerHeightPx.coerceAtLeast(1).toFloat()
             fun progressOf(state: LazyListState?): Float {
@@ -337,7 +340,8 @@ internal fun DetailPage(
             }
             when {
                 !autoHideTitle -> 1f
-                multiSelect -> 1f
+                selectionCrossFade && multiSelect -> 1f
+                multiSelect || selectionTitleAlpha.value > 0f -> selectionTitleAlpha.value
                 pagerHeaderScroll != null ->
                     (pagerHeaderScroll.value / (total * 0.8f)).coerceIn(0f, 1f)
                 else -> progressOf(listState)
@@ -375,13 +379,38 @@ internal fun DetailPage(
     LaunchedEffect(barTitle, multiSelect) {
         val selectionChanged = multiSelect != prevSelecting
         prevSelecting = multiSelect
-        if (!selectionChanged) {
+        if (selectionCrossFade) {
+            if (!selectionChanged) {
+                shownTitle = barTitle
+                return@LaunchedEffect
+            }
+            titleSwap.animateTo(0f, tween(90, easing = FastOutSlowInEasing))
             shownTitle = barTitle
+            titleSwap.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
             return@LaunchedEffect
         }
-        titleSwap.animateTo(0f, tween(90, easing = FastOutSlowInEasing))
-        shownTitle = barTitle
-        titleSwap.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
+        if (shownTitle == barTitle && !selectionChanged) return@LaunchedEffect
+        if (selectionChanged && multiSelect) {
+            selectionTitleAlpha.snapTo(0f)
+            titleSwap.snapTo(1f)
+            shownTitle = barTitle
+            selectionTitleAlpha.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
+        } else if (selectionChanged) {
+            val titleVisible = collapsedTitleAlpha.value > 0f || glassTabBar
+            if (titleVisible) {
+                titleSwap.animateTo(0f, tween(120, easing = FastOutSlowInEasing))
+            }
+            selectionTitleAlpha.snapTo(0f)
+
+            shownTitle = barTitle
+            if (titleVisible) {
+                titleSwap.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
+            } else {
+                titleSwap.snapTo(1f)
+            }
+        } else {
+            shownTitle = barTitle
+        }
     }
 
     val navIcon: @Composable () -> Unit = {
@@ -488,7 +517,9 @@ internal fun DetailPage(
                     bandBrush = GlassTopBarBandDefaults.TransparentBrush,
                     bandOverhang = 0.dp,
                     scrollBehavior = scrollBehavior,
-                    titleAlpha = { titleSwap.value },
+                    titleAlpha = {
+                        titleSwap.value * if (multiSelect && !selectionCrossFade) selectionTitleAlpha.value else 1f
+                    },
                     centerObstructionStart = railObstructionStart ?: Dp.Unspecified,
                     navigationIcon = navIcon,
                     actions = barActions,
