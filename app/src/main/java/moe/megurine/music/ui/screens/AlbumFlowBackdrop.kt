@@ -76,7 +76,7 @@ internal fun AlbumBlurBackdrop(
     val base = remember(dominant) { lerp(dominant, Color.Black, 0.72f) }
     val topWash = remember(dominant) { lerp(dominant, Color.Black, 0.35f).copy(alpha = 0.46f) }
     val bottomWash = Color.Black.copy(alpha = 0.72f)
-    val blurPx = with(LocalDensity.current) { 64.dp.toPx() }
+    val blurPx = with(LocalDensity.current) { 48.dp.toPx() }
 
     Box(modifier = modifier.fillMaxSize().background(base)) {
         val bitmap = artwork?.bitmap
@@ -88,8 +88,8 @@ internal fun AlbumBlurBackdrop(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = 1.38f
-                        scaleY = 1.38f
+                        scaleX = 1.2f
+                        scaleY = 1.2f
                         renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
                     },
             )
