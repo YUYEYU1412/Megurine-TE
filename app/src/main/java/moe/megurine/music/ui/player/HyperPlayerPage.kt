@@ -65,6 +65,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -966,7 +967,6 @@ private fun ImmersivePortraitPlayerUi(
         } else {
             0f
         }
-        val coverTopDp = with(density) { coverTopPx.toDp() }
         val coverLeftPx = (screenWidthPx - coverSidePx) / 2f
         val headerReserve = thumbTop + thumbSize + 8.dp
         val lyricsBottomReserve = navBarPadding + 8.dp + 44.dp * scale + 8.dp
@@ -1072,7 +1072,7 @@ private fun ImmersivePortraitPlayerUi(
 
         Box(
             modifier = Modifier
-                .offset(x = (maxWidth - coverSide) / 2, y = coverTopDp)
+                .wrapContentSize(Alignment.TopStart, unbounded = true)
                 .requiredSize(coverSide)
                 .graphicsLayer {
                     val p = lyricProgress.coerceIn(0f, 1f)
@@ -1081,8 +1081,8 @@ private fun ImmersivePortraitPlayerUi(
                     transformOrigin = TransformOrigin(0f, 0f)
                     scaleX = s
                     scaleY = s
-                    translationX = rect.left - coverLeftPx
-                    translationY = rect.top - coverTopPx
+                    translationX = rect.left
+                    translationY = rect.top
                     alpha = 1f - p * (1f - titleAlpha)
                 }
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
