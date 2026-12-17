@@ -323,8 +323,6 @@ internal fun DetailPage(
         }
     }
 
-    val selectionTitleAlpha = remember { Animatable(0f) }
-
     val collapsedTitleAlpha = remember(listState, autoHideTitle, multiSelect, pagerState, pagerStates, pagerHeaderScroll) {
         derivedStateOf {
             val total = headerHeightPx.coerceAtLeast(1).toFloat()
@@ -339,7 +337,7 @@ internal fun DetailPage(
             }
             when {
                 !autoHideTitle -> 1f
-                multiSelect || selectionTitleAlpha.value > 0f -> selectionTitleAlpha.value
+                multiSelect -> 1f
                 pagerHeaderScroll != null ->
                     (pagerHeaderScroll.value / (total * 0.8f)).coerceIn(0f, 1f)
                 else -> progressOf(listState)
@@ -381,11 +379,9 @@ internal fun DetailPage(
             shownTitle = barTitle
             return@LaunchedEffect
         }
-        if (multiSelect) selectionTitleAlpha.snapTo(1f)
         titleSwap.animateTo(0f, tween(90, easing = FastOutSlowInEasing))
         shownTitle = barTitle
         titleSwap.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
-        if (!multiSelect) selectionTitleAlpha.snapTo(0f)
     }
 
     val navIcon: @Composable () -> Unit = {
@@ -492,9 +488,7 @@ internal fun DetailPage(
                     bandBrush = GlassTopBarBandDefaults.TransparentBrush,
                     bandOverhang = 0.dp,
                     scrollBehavior = scrollBehavior,
-                    titleAlpha = {
-                        titleSwap.value * if (multiSelect) selectionTitleAlpha.value else 1f
-                    },
+                    titleAlpha = { titleSwap.value },
                     centerObstructionStart = railObstructionStart ?: Dp.Unspecified,
                     navigationIcon = navIcon,
                     actions = barActions,
@@ -522,7 +516,7 @@ internal fun DetailPage(
                     scrollBehavior = scrollBehavior,
 
                     titleAlpha = {
-                        titleSwap.value * if (multiSelect || selectionTitleAlpha.value > 0f || (isWideScreen && !autoHideTitleInWideScreen)) {
+                        titleSwap.value * if (isWideScreen && !autoHideTitleInWideScreen) {
                             1f
                         } else {
                             collapsedTitleAlpha.value
@@ -809,6 +803,18 @@ fun PlaylistDetailScreen(
     var confirmRemoveCover by remember { mutableStateOf(false) }
     val hasCustomCover = !playlist?.cover.isNullOrBlank()
 
+    val topSelectAllAction: @Composable () -> Unit = {
+        TopBarSlotGlassButton(
+            onClick = { toggleSelectAll() },
+        ) {
+            TopBarIcon(
+                symbol = MiuixIcons.Symbol.SelectAll,
+                contentDescription = if (allSelected) "取消全选" else "全选",
+                tint = (if (allSelected) scheme.primary else Color.Unspecified).takeOrElse { MiuixTheme.colorScheme.onSurface },
+            )
+        }
+    }
+
     val endActionWidth = 44.dp
 
     val searchAction: @Composable () -> Unit = {
@@ -832,6 +838,7 @@ fun PlaylistDetailScreen(
 
         listModifier = Modifier.contentFade(listFade),
         endAction = searchAction,
+        endActionSelecting = topSelectAllAction,
         endActionWidth = endActionWidth,
         multiSelect = multiSelect,
         selectionCount = selectedIds.size,
@@ -2039,14 +2046,14 @@ private fun AlbumHeroHeader(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    compositingStrategy = CompositingStrategy.Offscreen
-                    val pull = pullOffset().coerceAtLeast(0f)
+                    val pull = kotlin.math.abs(pullOffset())
                     val scale = 1f + pull / heroHeight.toPx()
                     scaleX = scale
                     scaleY = scale
                     transformOrigin = TransformOrigin(0.5f, 0f)
                     translationY = -pull
                 }
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
                     drawRect(color = Color.Black.copy(alpha = 0.15f))

@@ -1787,6 +1787,9 @@ fun HyperApp() {
                         onBack = { popRoute() },
                         backdrop = pageBackdrop,
                         header = {},
+                        multiSelect = selectionBar != null,
+                        selectionCount = selectionBar?.count ?: 0,
+                        onExitMultiSelect = { selectionBar?.onExit?.invoke() },
                         endAction = {
                             TopBarSlotGlassButton(
                                 onClick = {
