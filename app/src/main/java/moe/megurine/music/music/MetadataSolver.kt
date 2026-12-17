@@ -30,6 +30,8 @@ internal object SongText {
 
     private val LEGACY = Regex("""[/／、,，;；]""")
 
+    private val KUGOU_SEP = Regex("""[、,，]""")
+
     fun splitArtists(raw: String, platform: String = ""): List<String> {
         val text = decode(raw).trim()
         if (text.isEmpty()) return emptyList()
@@ -38,8 +40,8 @@ internal object SongText {
                 .split(NETEASE_AMP)
                 .flatMap { it.split(NETEASE_AMP_WIDE) }
             MusicFreePlatforms.QQ,
-            MusicFreePlatforms.KUGOU,
             MusicFreePlatforms.KUWO -> text.split(COMMA_SPACE)
+            MusicFreePlatforms.KUGOU -> text.split(KUGOU_SEP)
             MusicFreePlatforms.MIGU,
             MusicFreePlatforms.QISHUI -> text.split(SLASH)
             "" -> text.split(LEGACY)
