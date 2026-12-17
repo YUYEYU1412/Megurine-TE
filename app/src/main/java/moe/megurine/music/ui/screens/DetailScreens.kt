@@ -491,7 +491,7 @@ internal fun DetailPage(
             val overscrollRampPx = with(density) { 24.dp.toPx() }
             val bandStrength: () -> Float = if (bleedHeader) {
                 {
-                    val overscroll = kotlin.math.abs(scrollBehavior.state.overscrollOffset)
+                    val overscroll = scrollBehavior.state.overscrollOffset.coerceAtLeast(0f)
                     rawBandStrength() * (1f - (overscroll / overscrollRampPx).coerceIn(0f, 1f))
                 }
             } else {
@@ -1932,7 +1932,7 @@ fun AlbumScreen(
                             .fillMaxWidth()
                             .height(heroHeight)
                             .graphicsLayer {
-                                val pull = kotlin.math.abs(pullOffset())
+                                val pull = pullOffset().coerceAtLeast(0f)
                                 val scale = 1f + pull / heroHeight.toPx()
                                 scaleX = scale
                                 scaleY = scale
@@ -2156,7 +2156,7 @@ private fun AlbumHeroHeader(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val pull = kotlin.math.abs(pullOffset())
+                    val pull = pullOffset().coerceAtLeast(0f)
                     alpha = if (pull > 0.5f) 0f else 1f
                 },
         )
