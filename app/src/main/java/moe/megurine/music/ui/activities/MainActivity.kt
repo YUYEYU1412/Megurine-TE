@@ -1691,6 +1691,17 @@ fun HyperApp() {
                                 modifier = Modifier
                                     .fillMaxSize(),
                                 onOpenFavorites = { navigateFromPlayer(MusicRoute.Favorites()) },
+                                onOpenAlbum = { album ->
+                                    navigateFromPlayer(
+                                        MusicRoute.Album(
+                                            name = album.name,
+                                            artist = album.artist,
+                                            albumId = album.id,
+                                            pluginId = album.pluginId,
+                                            albumMid = album.mid,
+                                        ),
+                                    )
+                                },
                                 onOpenPlaylists = { navigateFromPlayer(MusicRoute.Playlists()) },
                                 onOpenPlaylist = { playlist ->
                                     navigateFromPlayer(MusicRoute.PlaylistDetail(playlistId = playlist.id))
@@ -1721,6 +1732,7 @@ fun HyperApp() {
                                 scrollBehavior = profileScrollBehavior,
                                 contentStartInset = contentStartInset,
                                 contentEndInset = cutoutEnd,
+                                active = selectedTab.intValue == 3 && !overlayVisible && !playerState.isExpanded,
                             )
 
                             else -> Unit

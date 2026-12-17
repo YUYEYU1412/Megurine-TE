@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -693,24 +694,40 @@ internal fun ArtistFollowAction(
         onClick = onClick,
         modifier = modifier,
     ) {
-        AnimatedContent(
-            targetState = isFollowed,
-            transitionSpec = { artistFavoriteIconTransition() },
+        FavoriteHeartIcon(
+            liked = isFollowed,
+            contentDescription = if (isFollowed) "取消关注" else "关注歌手",
             label = "artistFavoriteHeart",
-        ) { liked ->
-            Image(
-                imageVector = if (liked) {
-                    MiuixIcons.Symbol.FavoritesFill.toImageVector(SymbolWeights.Demibold)
-                } else {
-                    MiuixIcons.Symbol.Favorites.toImageVector(SymbolWeights.Demibold)
-                },
-                contentDescription = if (liked) "取消关注" else "关注歌手",
-                modifier = Modifier.size(24.dp),
-                colorFilter = ColorFilter.tint(
-                    if (liked) FavoriteHeartRed else MiuixTheme.colorScheme.onSurface,
-                ),
-            )
-        }
+        )
+    }
+}
+
+@Composable
+internal fun FavoriteHeartIcon(
+    liked: Boolean,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 24.dp,
+    unselectedTint: Color = MiuixTheme.colorScheme.onSurface,
+    label: String = "favoriteHeart",
+) {
+    AnimatedContent(
+        targetState = liked,
+        transitionSpec = { artistFavoriteIconTransition() },
+        label = label,
+    ) { likedState ->
+        Image(
+            imageVector = if (likedState) {
+                MiuixIcons.Symbol.FavoritesFill.toImageVector(SymbolWeights.Demibold)
+            } else {
+                MiuixIcons.Symbol.Favorites.toImageVector(SymbolWeights.Demibold)
+            },
+            contentDescription = contentDescription,
+            modifier = modifier.size(iconSize),
+            colorFilter = ColorFilter.tint(
+                if (likedState) FavoriteHeartRed else unselectedTint,
+            ),
+        )
     }
 }
 

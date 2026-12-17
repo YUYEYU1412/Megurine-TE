@@ -471,6 +471,7 @@ fun DataSettingsScreen(
                     PlaybackController.applyAudioFocus()
                 }
                 MusicLibrary.replaceFollowedArtists(payload.followedArtists)
+                MusicLibrary.replaceFavoriteAlbums(payload.favoriteAlbums)
                 Toast.makeText(context, "恢复成功", Toast.LENGTH_SHORT).show()
             }
         },

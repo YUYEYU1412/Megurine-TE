@@ -24,6 +24,7 @@ object MusicLibrary {
     private const val KEY_PLAYLISTS = "playlists"
     private const val KEY_FAVORITES = "favorites"
     private const val KEY_FOLLOWED_ARTISTS = "followed_artists"
+    private const val KEY_FAVORITE_ALBUMS = "favorite_albums"
     private const val KEY_QUALITY = "quality"
     private const val KEY_VOLUME = "volume"
     private const val KEY_PLAYBACK_SPEED = "playback_speed"
@@ -128,6 +129,7 @@ object MusicLibrary {
         KEY_HISTORY,
         KEY_PLAYLISTS,
         KEY_FAVORITES,
+        KEY_FAVORITE_ALBUMS,
         KEY_WEBDAV_URL,
         KEY_WEBDAV_USERNAME,
         KEY_WEBDAV_PASSWORD,
@@ -153,6 +155,9 @@ object MusicLibrary {
 
     private val _followedArtists = MutableStateFlow<List<FollowedArtist>>(emptyList())
     val followedArtists: StateFlow<List<FollowedArtist>> = _followedArtists
+
+    private val _favoriteAlbums = MutableStateFlow<List<FavoriteAlbum>>(emptyList())
+    val favoriteAlbums: StateFlow<List<FavoriteAlbum>> = _favoriteAlbums
 
     private val _settings = MutableStateFlow(MusicSettings())
     val settings: StateFlow<MusicSettings> = _settings
@@ -181,11 +186,13 @@ object MusicLibrary {
             val playlists = decodePlaylists(prefs.getString(KEY_PLAYLISTS, null))
             val favorites = decodeSongs(prefs.getString(KEY_FAVORITES, null))
             val followedArtists = decodeFollowedArtists(prefs.getString(KEY_FOLLOWED_ARTISTS, null))
+            val favoriteAlbums = decodeFavoriteAlbums(prefs.getString(KEY_FAVORITE_ALBUMS, null))
             if (generation != dataGeneration) return@launch
             _history.value = history
             _playlists.value = playlists
             _favorites.value = favorites
             _followedArtists.value = followedArtists
+            _favoriteAlbums.value = favoriteAlbums
         }
     }
 
@@ -242,6 +249,11 @@ object MusicLibrary {
         _playlists.value = list
     }
 
+    private fun setFavoriteAlbums(list: List<FavoriteAlbum>) {
+        dataGeneration++
+        _favoriteAlbums.value = list
+    }
+
     private fun setFollowedArtists(list: List<FollowedArtist>) {
         dataGeneration++
         _followedArtists.value = list
@@ -257,6 +269,11 @@ object MusicLibrary {
     fun replaceFollowedArtists(list: List<FollowedArtist>) {
         setFollowedArtists(list)
         prefs.edit().putString(KEY_FOLLOWED_ARTISTS, encodeFollowedArtists(list)).apply()
+    }
+
+    fun replaceFavoriteAlbums(list: List<FavoriteAlbum>) {
+        setFavoriteAlbums(list)
+        prefs.edit().putString(KEY_FAVORITE_ALBUMS, encodeFavoriteAlbums(list)).apply()
     }
 
     private fun loadSettings(): MusicSettings = MusicSettings(
@@ -387,6 +404,7 @@ object MusicLibrary {
         _defaultHomeTab.value = prefs.getInt(KEY_DEFAULT_HOME_TAB, 0).coerceIn(0, 2)
         _librarySort.value = loadLibrarySort()
         _followedArtists.value = decodeFollowedArtists(prefs.getString(KEY_FOLLOWED_ARTISTS, null))
+        _favoriteAlbums.value = decodeFavoriteAlbums(prefs.getString(KEY_FAVORITE_ALBUMS, null))
         WallpaperManager.reloadSettings()
     }
 
@@ -1040,6 +1058,17 @@ object MusicLibrary {
         return !exists
     }
 
+    fun toggleFavoriteAlbum(album: FavoriteAlbum): Boolean {
+        val current = _favoriteAlbums.value
+        val existing = current.firstOrNull {
+            it.matchesAlbum(album.id, album.mid, album.name, album.artist, album.pluginId)
+        }
+        val list = if (existing != null) current - existing else current + album
+        setFavoriteAlbums(list)
+        prefs.edit().putString(KEY_FAVORITE_ALBUMS, encodeFavoriteAlbums(list)).apply()
+        return existing == null
+    }
+
     fun toggleFavorite(song: Song): Boolean {
         val current = _favorites.value
         val added = current.none { it.id == song.id }
@@ -1238,6 +1267,45 @@ object MusicLibrary {
             )
         }
         return arr.toString()
+    }
+
+    private fun encodeFavoriteAlbums(list: List<FavoriteAlbum>): String {
+        val arr = JSONArray()
+        list.forEach { album ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", album.id)
+                    if (album.mid.isNotBlank()) put("mid", album.mid)
+                    put("name", album.name)
+                    if (album.artist.isNotBlank()) put("artist", album.artist)
+                    if (album.cover.isNotBlank()) put("cover", album.cover)
+                    if (album.pluginId.isNotBlank()) put("pluginId", album.pluginId)
+                    put("addedAt", album.addedAt)
+                }
+            )
+        }
+        return arr.toString()
+    }
+
+    private fun decodeFavoriteAlbums(raw: String?): List<FavoriteAlbum> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val name = o.optString("name")
+                if (name.isBlank()) return@mapNotNull null
+                FavoriteAlbum(
+                    id = o.optString("id"),
+                    name = name,
+                    artist = o.optString("artist"),
+                    cover = o.optString("cover"),
+                    mid = o.optString("mid"),
+                    pluginId = o.optString("pluginId"),
+                    addedAt = o.optLong("addedAt", System.currentTimeMillis()),
+                )
+            }
+        }.getOrDefault(emptyList())
     }
 
     private fun decodeFollowedArtists(raw: String?): List<FollowedArtist> {

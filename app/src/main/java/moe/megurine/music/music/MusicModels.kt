@@ -106,6 +106,49 @@ data class FollowedArtist(
     val avatar: String = "",
 )
 
+data class FavoriteAlbum(
+    val id: String,
+    val name: String,
+    val artist: String = "",
+    val cover: String = "",
+    val mid: String = "",
+    val pluginId: String = "",
+    val addedAt: Long = System.currentTimeMillis(),
+) {
+    val stableKey: String
+        get() = listOf(
+            pluginId,
+            id.substringAfterLast("~").trim(),
+            mid.substringAfterLast("~").trim(),
+            name.trim().lowercase(),
+            artist.trim().lowercase(),
+        ).joinToString("\u0000")
+}
+
+private fun albumKeyTokens(id: String, mid: String): Set<String> =
+    listOf(id, mid)
+        .map { it.substringAfterLast("~").trim() }
+        .filter { it.isNotBlank() }
+        .toSet()
+
+fun FavoriteAlbum.matchesAlbum(
+    albumId: String = "",
+    albumMid: String = "",
+    albumName: String = "",
+    albumArtist: String = "",
+    albumPluginId: String = "",
+): Boolean {
+    if (pluginId.isNotBlank() && albumPluginId.isNotBlank() && pluginId != albumPluginId) return false
+    val own = albumKeyTokens(id, mid)
+    val other = albumKeyTokens(albumId, albumMid)
+    if (own.any { it in other }) return true
+    if (albumName.isBlank()) return false
+    return SongText.sameTitle(name, albumName) &&
+        artist.isNotBlank() &&
+        albumArtist.isNotBlank() &&
+        SongText.sameTitle(artist, albumArtist)
+}
+
 enum class AudioQuality(val br: Int, val label: String, val bitrateText: String) {
     STANDARD(128, "标准", "128Kbps"),
     HIGH(192, "高品", "192Kbps"),

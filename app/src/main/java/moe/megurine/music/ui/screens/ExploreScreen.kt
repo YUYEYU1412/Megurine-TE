@@ -51,7 +51,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -70,6 +69,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import moe.megurine.music.R
+import moe.megurine.music.music.FavoriteAlbum
+import moe.megurine.music.music.matchesAlbum
 import moe.megurine.music.music.FollowedArtist
 import moe.megurine.music.music.MusicLibrary
 import moe.megurine.music.music.Song
@@ -84,6 +85,7 @@ import moe.megurine.music.ui.components.EmptyHint
 import moe.megurine.music.ui.components.RefreshIndicator
 import moe.megurine.music.ui.components.SongPairRow
 import moe.megurine.music.ui.components.TrackRow
+import moe.megurine.music.ui.components.TrackRowTrailingAction
 import moe.megurine.music.ui.components.trackRowPressFeedback
 import moe.megurine.music.ui.basic.chipBounce
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
@@ -147,8 +149,7 @@ internal val PlayBarTopReserve = 133.dp
 private const val BoardCardCount = 60
 
 private object RecommendStore {
-    val songs = MutableStateFlow<List<Song>?>(null)
-    val expanded = MutableStateFlow<List<Song>>(emptyList())
+    val ids = MutableStateFlow<List<String>?>(null)
 }
 
 @Composable
@@ -183,42 +184,33 @@ fun ExploreScreen(
 
             .filterNot { it.isRadio }
     }
+    var expandedPool by remember { mutableStateOf<List<Song>>(emptyList()) }
+    val recommendPool = remember(localPool, expandedPool) {
+        (localPool + expandedPool).distinctBy { it.id }
+    }
+    val poolById = remember(recommendPool) { recommendPool.associateBy { it.id } }
 
     val preferenceEnabled = settings.playlistPreferenceEnabled
     val preferences = settings.playlistPreferences
-    val localSeedsReady = localPool.isNotEmpty()
-    val seedsState = rememberUpdatedState(localPool)
-    var recommendLoading by remember { mutableStateOf(RecommendStore.songs.value == null) }
-    LaunchedEffect(localSeedsReady, followedArtists, preferenceEnabled, preferences) {
-        if (RecommendStore.songs.value != null) {
-            recommendLoading = false
-            return@LaunchedEffect
-        }
-        if (!localSeedsReady && followedArtists.isEmpty()) {
-            recommendLoading = false
-            return@LaunchedEffect
-        }
-        recommendLoading = true
+    LaunchedEffect(localPool, followedArtists, preferenceEnabled, preferences) {
+        if (RecommendStore.ids.value != null) return@LaunchedEffect
         val expanded = SongRecommender.recommend(
-            seeds = seedsState.value,
+            seeds = localPool,
             followed = followedArtists,
             preferences = preferences,
             preferenceEnabled = preferenceEnabled,
         )
-        if (RecommendStore.songs.value != null) {
-            recommendLoading = false
-            return@LaunchedEffect
+        expandedPool = expanded
+        if (expanded.isNotEmpty()) {
+            RecommendStore.ids.value = (localPool + expanded).distinctBy { it.id }
+                .shuffled().take(10).map { it.id }
         }
-        if (expanded.isNotEmpty()) RecommendStore.expanded.value = expanded
-        val pool = (seedsState.value + expanded).distinctBy { it.id }
-        if (pool.isNotEmpty()) {
-            RecommendStore.songs.value = pool.shuffled().take(10)
-        }
-        recommendLoading = false
     }
 
-    val recommendedSongs by RecommendStore.songs.collectAsState()
-    val recommendSongs: List<Song> = recommendedSongs.orEmpty()
+    val recommendedIds by RecommendStore.ids.collectAsState()
+    val recommendSongs: List<Song> = remember(recommendedIds, poolById) {
+        recommendedIds?.mapNotNull { poolById[it] }.orEmpty()
+    }
 
     val refreshScope = rememberCoroutineScope()
     val pullState = rememberPullToRefreshState()
@@ -270,12 +262,11 @@ fun ExploreScreen(
                 preferences = prefs,
                 preferenceEnabled = preferenceOn,
             )
-            if (expanded.isNotEmpty()) RecommendStore.expanded.value = expanded
+            if (expanded.isNotEmpty()) expandedPool = expanded
             delay(420)
-            val extra = expanded.ifEmpty { RecommendStore.expanded.value }
-            val pool = (seeds + extra).distinctBy { it.id }
+            val pool = (seeds + expanded).distinctBy { it.id }
             if (pool.isNotEmpty()) {
-                RecommendStore.songs.value = pool.shuffled().take(10)
+                RecommendStore.ids.value = pool.shuffled().take(10).map { it.id }
             }
 
             if (boards.isNotEmpty()) {
@@ -283,6 +274,12 @@ fun ExploreScreen(
             }
             refreshing = false
         }
+    }
+
+    LaunchedEffect(recommendPool) {
+        if (RecommendStore.ids.value != null) return@LaunchedEffect
+        if (recommendPool.isEmpty() || recommendSongs.isNotEmpty()) return@LaunchedEffect
+        RecommendStore.ids.value = recommendPool.shuffled().take(10).map { it.id }
     }
 
     LaunchedEffect(recommendSongs, active) {
@@ -363,7 +360,6 @@ fun ExploreScreen(
                     endPadding = titlePad,
                 )
 
-                if (!recommendLoading) {
                 AnimatedContent(
                     targetState = recommendSongs.isEmpty(),
                     transitionSpec = {
@@ -446,7 +442,6 @@ fun ExploreScreen(
                             }
                         }
                     }
-                }
                 }
                 }
                 }
@@ -660,7 +655,11 @@ internal fun SearchResults(
                     contentPadding = contentPadding,
                 ) {
                     items(albums, key = { it.id }) { al ->
-                        AlbumResultRow(album = al, onClick = { onOpenAlbum(al.name, al.artist, al.id, al.mid) })
+                        AlbumResultRow(
+                            album = al,
+                            pluginId = searchPluginId,
+                            onClick = { onOpenAlbum(al.name, al.artist, al.id, al.mid) },
+                        )
                     }
                 }
             }
@@ -826,8 +825,23 @@ internal fun ArtistResultRow(
 }
 
 @Composable
-internal fun AlbumResultRow(album: SearchAlbum, onClick: () -> Unit) {
+internal fun AlbumResultRow(
+    album: SearchAlbum,
+    pluginId: String,
+    onClick: () -> Unit,
+) {
     val scheme = MiuixTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val favoriteAlbums by MusicLibrary.favoriteAlbums.collectAsState()
+    val isFavorite = favoriteAlbums.any {
+        it.matchesAlbum(
+            albumId = album.id,
+            albumMid = album.mid,
+            albumName = album.name,
+            albumArtist = album.artist,
+            albumPluginId = pluginId,
+        )
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -835,7 +849,7 @@ internal fun AlbumResultRow(album: SearchAlbum, onClick: () -> Unit) {
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onClick,
             )
-            .padding(start = 16.dp, end = 0.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NetCover(
@@ -864,6 +878,27 @@ internal fun AlbumResultRow(album: SearchAlbum, onClick: () -> Unit) {
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+        TrackRowTrailingAction(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                MusicLibrary.toggleFavoriteAlbum(
+                    FavoriteAlbum(
+                        id = album.id,
+                        name = album.name,
+                        artist = album.artist,
+                        cover = album.cover,
+                        mid = album.mid,
+                        pluginId = pluginId,
+                    ),
+                )
+            },
+        ) {
+            FavoriteHeartIcon(
+                liked = isFavorite,
+                contentDescription = if (isFavorite) "取消收藏专辑" else "收藏专辑",
+                label = "albumResultFavoriteHeart",
             )
         }
     }

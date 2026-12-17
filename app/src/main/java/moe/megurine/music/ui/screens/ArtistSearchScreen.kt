@@ -312,6 +312,7 @@ fun ColumnScope.ArtistSearchScreen(
                                             items(albums, key = { it.id }) { album ->
                                                 AlbumResultRow(
                                                     album = album,
+                                                    pluginId = pluginId,
                                                     onClick = {
                                                         onOpenAlbum(album.name, album.artist, album.id, album.mid)
                                                     },

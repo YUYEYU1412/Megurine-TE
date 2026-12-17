@@ -100,6 +100,8 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.floor
 import moe.megurine.music.music.CoverResolver
 import moe.megurine.music.music.CoverSize
+import moe.megurine.music.music.FavoriteAlbum
+import moe.megurine.music.music.matchesAlbum
 import moe.megurine.music.music.HiddenLibrary
 import moe.megurine.music.music.LocalLibrary
 import moe.megurine.music.music.MusicLibrary
@@ -1763,6 +1765,10 @@ fun AlbumScreen(
     var albumWiki by remember { mutableStateOf("") }
     var showWiki by remember { mutableStateOf(false) }
     var albumPlatform by remember { mutableStateOf("") }
+    var resolvedAlbumId by remember(albumId, albumMid) { mutableStateOf(albumId) }
+    var rawCover by remember(albumId, albumMid) { mutableStateOf("") }
+    val favoriteAlbums by MusicLibrary.favoriteAlbums.collectAsState()
+    val haptic = LocalHapticFeedback.current
 
     val contentFade = remember { ContentFadeState(emptyList<Unit>(), initialAlpha = 0f) }
     LaunchedEffect(loading) { if (!loading) contentFade.blink() }
@@ -1786,6 +1792,8 @@ fun AlbumScreen(
     LaunchedEffect(albumId, albumMid, pluginId, albumName, artistName) {
         loading = true
         albumPlatform = StreamApi.platformOfPlugin(pluginId)
+        resolvedAlbumId = albumId
+        rawCover = ""
         val info = if (albumId.isNotBlank() || albumMid.isNotBlank() || albumName.isNotBlank()) {
             runCatching {
                 StreamApi.albumInfo(albumId, pluginId, albumMid, albumName, artistName)
@@ -1796,12 +1804,49 @@ fun AlbumScreen(
         if (info != null) {
             songs = info.songs
             albumTitle = info.name.ifBlank { albumName }
+            rawCover = info.cover
             cover = CoverResolver.forUrl(info.cover, CoverResolver.DETAIL).ifBlank { null }
             albumArtist = info.artist.ifBlank { artistName }
             publishDate = info.publishDate
             albumWiki = info.description
+            resolvedAlbumId = info.id.ifBlank { albumId }
         }
         loading = false
+    }
+
+    val isAlbumFavorite = remember(
+        favoriteAlbums,
+        resolvedAlbumId,
+        albumMid,
+        albumTitle,
+        albumArtist,
+        pluginId,
+    ) {
+        favoriteAlbums.any {
+            it.matchesAlbum(
+                albumId = resolvedAlbumId,
+                albumMid = albumMid,
+                albumName = albumTitle,
+                albumArtist = albumArtist,
+                albumPluginId = pluginId,
+            )
+        }
+    }
+    val toggleAlbumFavorite = {
+        if (!loading) {
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            MusicLibrary.toggleFavoriteAlbum(
+                FavoriteAlbum(
+                    id = resolvedAlbumId.ifBlank { albumId }.ifBlank { albumMid },
+                    name = albumTitle,
+                    artist = albumArtist,
+                    cover = rawCover.ifBlank { cover.orEmpty() },
+                    mid = albumMid,
+                    pluginId = pluginId,
+                ),
+            )
+        }
+        Unit
     }
 
     val albumArtistLabel = remember(albumArtist, songs, albumPlatform) {
@@ -1862,6 +1907,7 @@ fun AlbumScreen(
                     artist = albumArtistLabel,
                     summary = "${songs.size} 首歌曲" + if (publishDate.isNotBlank()) " · $publishDate" else "",
                     hasWiki = albumWiki.isNotBlank(),
+                    isFavorite = isAlbumFavorite,
                     onWiki = {
                         showWiki = true
                     },
@@ -1873,6 +1919,7 @@ fun AlbumScreen(
                         if (songs.isEmpty()) return@AlbumHeroHeader
                         onShuffle(songs)
                     },
+                    onToggleFavorite = toggleAlbumFavorite,
                 )
             },
             overlay = {
@@ -1996,9 +2043,11 @@ private fun AlbumHeroHeader(
     artist: String,
     summary: String,
     hasWiki: Boolean,
+    isFavorite: Boolean,
     onWiki: () -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     val screenHeight = LocalConfiguration.current.screenHeightDp
     val heroHeight = (screenHeight * 0.56f).coerceIn(340f, 620f).dp
@@ -2107,6 +2156,10 @@ private fun AlbumHeroHeader(
             ) {
                 AlbumPlayAllPill(onClick = onPlayAll)
                 AlbumShuffleButton(onClick = onShuffle)
+                AlbumFavoriteButton(
+                    isFavorite = isFavorite,
+                    onClick = onToggleFavorite,
+                )
             }
         }
     }
@@ -2171,6 +2224,36 @@ private fun AlbumShuffleButton(
             contentDescription = "随机播放",
             tint = scheme.onSurfaceContainer,
             modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+private fun AlbumFavoriteButton(
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val shape = remember { RoundedCornerShape(999.dp) }
+    Box(
+        modifier = modifier
+            .size(38.dp)
+            .cardGlass(shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        FavoriteHeartIcon(
+            liked = isFavorite,
+            contentDescription = if (isFavorite) "取消收藏专辑" else "收藏专辑",
+            iconSize = 18.dp,
+            unselectedTint = scheme.onSurfaceContainer,
+            label = "albumFavoriteHeart",
         )
     }
 }

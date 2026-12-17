@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.megurine.music.music.CoverSize
+import moe.megurine.music.music.FavoriteAlbum
 import moe.megurine.music.music.FollowedArtist
 import moe.megurine.music.music.FollowedArtistAvatarCache
 import moe.megurine.music.music.NetCover
@@ -88,6 +89,7 @@ private val ProfilePlayBarReserve = 133.dp
 @Composable
 fun ProfileScreen(
     onOpenFavorites: () -> Unit,
+    onOpenAlbum: (FavoriteAlbum) -> Unit,
     onOpenPlaylists: () -> Unit,
     onOpenPlaylist: (Playlist) -> Unit,
     onOpenArtist: (FollowedArtist) -> Unit,
@@ -99,8 +101,10 @@ fun ProfileScreen(
     scrollBehavior: ScrollBehavior? = null,
     contentStartInset: Dp = 0.dp,
     contentEndInset: Dp = 0.dp,
+    active: Boolean = true,
 ) {
     val favorites by MusicLibrary.favorites.collectAsState()
+    val favoriteAlbums by MusicLibrary.favoriteAlbums.collectAsState()
     val playlists by MusicLibrary.playlists.collectAsState()
     val followedArtists by MusicLibrary.followedArtists.collectAsState()
 
@@ -150,6 +154,22 @@ fun ProfileScreen(
                     bottom = ProfilePlayBarReserve + 24.dp,
                 ),
         ) {
+            SectionHeading(
+                text = "专辑库",
+                startPadding = titleStart,
+                endPadding = titleEnd,
+            )
+            AlbumLibrary(
+                albums = favoriteAlbums,
+                onOpenAlbum = onOpenAlbum,
+                active = active,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = cardStart, end = cardEnd),
+            )
+
+            Spacer(Modifier.height(SectionSpacing))
+
             SectionHeading(
                 text = "收藏",
                 startPadding = titleStart,

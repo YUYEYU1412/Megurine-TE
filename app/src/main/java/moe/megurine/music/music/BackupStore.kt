@@ -24,6 +24,7 @@ object BackupStore {
         val favorites: List<Song>,
         val history: List<Song>,
         val followedArtists: List<FollowedArtist> = emptyList(),
+        val favoriteAlbums: List<FavoriteAlbum> = emptyList(),
         val settings: JSONObject? = null,
         val musicFreePlugins: JSONArray? = null,
         val cacheSettings: JSONObject? = null,
@@ -60,6 +61,23 @@ object BackupStore {
                             .put("id", artist.id)
                             .put("pluginId", artist.pluginId)
                             .put("avatar", artist.avatar),
+                    )
+                }
+            },
+        )
+        root.put(
+            "favoriteAlbums",
+            JSONArray().also { arr ->
+                MusicLibrary.favoriteAlbums.value.forEach { album ->
+                    arr.put(
+                        JSONObject()
+                            .put("id", album.id)
+                            .put("mid", album.mid)
+                            .put("name", album.name)
+                            .put("artist", album.artist)
+                            .put("cover", album.cover)
+                            .put("pluginId", album.pluginId)
+                            .put("addedAt", album.addedAt),
                     )
                 }
             },
@@ -113,11 +131,12 @@ object BackupStore {
         val favoritesArr = root.optJSONArray("favorites")
         val historyArr = root.optJSONArray("history")
         val followedArr = root.optJSONArray("followedArtists")
+        val favoriteAlbumsArr = root.optJSONArray("favoriteAlbums")
         val settingsObj = root.optJSONObject("settings")
         val pluginsArr = root.optJSONArray("musicFreePlugins")
         val cacheObj = root.optJSONObject("cacheSettings")
         if (playlistsArr == null && favoritesArr == null && historyArr == null && followedArr == null &&
-            settingsObj == null && pluginsArr == null && cacheObj == null
+            favoriteAlbumsArr == null && settingsObj == null && pluginsArr == null && cacheObj == null
         ) {
             return@runCatching null
         }
@@ -133,6 +152,20 @@ object BackupStore {
                 id = o.optString("id").orEmpty(),
                 pluginId = o.optString("pluginId").orEmpty(),
                 avatar = o.optString("avatar").orEmpty(),
+            )
+        }
+        val favoriteAlbums = (0 until (favoriteAlbumsArr?.length() ?: 0)).mapNotNull { i ->
+            val o = favoriteAlbumsArr?.optJSONObject(i) ?: return@mapNotNull null
+            val name = o.optString("name").trim()
+            if (name.isBlank()) return@mapNotNull null
+            FavoriteAlbum(
+                id = o.optString("id").orEmpty(),
+                name = name,
+                artist = o.optString("artist").orEmpty(),
+                cover = o.optString("cover").orEmpty(),
+                mid = o.optString("mid").orEmpty(),
+                pluginId = o.optString("pluginId").orEmpty(),
+                addedAt = o.optLong("addedAt", System.currentTimeMillis()),
             )
         }
         Payload(
@@ -158,6 +191,7 @@ object BackupStore {
                 history.optJSONObject(i)?.let { songFromJson(it) }
             },
             followedArtists = followedArtists,
+            favoriteAlbums = favoriteAlbums,
             settings = settingsObj,
             musicFreePlugins = pluginsArr,
             cacheSettings = cacheObj,
