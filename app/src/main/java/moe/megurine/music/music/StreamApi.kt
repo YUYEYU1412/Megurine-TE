@@ -4,11 +4,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import androidx.compose.runtime.mutableStateMapOf
 import java.io.File
-import java.security.MessageDigest
-import java.text.SimpleDateFormat
 import java.util.Collections
-import java.util.Date
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers

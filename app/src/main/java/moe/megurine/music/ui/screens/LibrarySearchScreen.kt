@@ -3,16 +3,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -32,32 +25,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 import moe.megurine.music.music.HiddenLibrary
-import moe.megurine.music.music.LocalIsWideScreen
 import moe.megurine.music.music.LocalLibrary
-import moe.megurine.music.music.LocalRailContentInset
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.WallpaperBackground
 import moe.megurine.music.music.WallpaperManager
 import moe.megurine.music.music.WebDavApi
 import moe.megurine.music.ui.effects.contentCrossfade
 import moe.megurine.music.ui.search.SearchResultBackdrop
-import moe.megurine.music.ui.search.SearchTabRowGap
 import moe.megurine.music.ui.search.SearchTabRowLayer
 import moe.megurine.music.ui.search.matchesSearchKeyword
 import moe.megurine.music.ui.search.rememberSearchLayout
-import moe.megurine.music.ui.utils.globalTabRowWidth
-import moe.megurine.music.ui.utils.isTabRowWidthLimited
-import moe.megurine.music.ui.utils.searchTopInsets
-import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
-import top.yukonga.miuix.kmp.glass.GlassTabRow
-import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class LibrarySearchStage { Idle, Results }
 

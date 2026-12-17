@@ -14,7 +14,6 @@ import moe.megurine.music.ui.utils.LibrarySortSelection
 import moe.megurine.music.ui.utils.LibrarySortState
 import moe.megurine.music.ui.utils.LibrarySortTarget
 import moe.megurine.music.ui.utils.ThemePrefsFile
-import org.json.JSONArray
 import org.json.JSONObject
 
 object MusicLibrary {

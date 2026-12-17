@@ -7,17 +7,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import java.util.concurrent.atomic.AtomicInteger
@@ -51,8 +44,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.LocalIsWideScreen
-import moe.megurine.music.music.LocalRailContentInset
 import moe.megurine.music.music.MusicFreePluginStore
 import moe.megurine.music.music.MusicLibrary
 import moe.megurine.music.music.SearchHistoryStore
@@ -61,7 +52,6 @@ import moe.megurine.music.music.StreamApi
 import moe.megurine.music.music.StreamApi.SearchAlbum
 import moe.megurine.music.music.StreamApi.SearchArtist
 import moe.megurine.music.music.StreamApi.SearchPlaylist
-import moe.megurine.music.music.WallpaperBackground
 import moe.megurine.music.music.WallpaperManager
 import moe.megurine.music.ui.basic.SearchImeBridge
 import moe.megurine.music.ui.components.ConfirmDialog
@@ -73,14 +63,11 @@ import moe.megurine.music.ui.search.SearchTabRowGap
 import moe.megurine.music.ui.search.rememberSearchLayout
 import moe.megurine.music.ui.utils.globalTabRowWidth
 import moe.megurine.music.ui.utils.isTabRowWidthLimited
-import moe.megurine.music.ui.utils.searchTopInsets
 import moe.megurine.music.ui.utils.songColumns
-import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ColumnScope.HyperSearchScreen(

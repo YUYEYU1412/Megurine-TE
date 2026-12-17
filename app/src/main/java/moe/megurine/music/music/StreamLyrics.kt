@@ -1,26 +1,10 @@
 package moe.megurine.music.music
-import android.content.Context
-import android.content.SharedPreferences
-import android.net.Uri
-import androidx.compose.runtime.mutableStateMapOf
 import java.io.File
 import java.security.MessageDigest
-import java.text.SimpleDateFormat
-import java.util.Collections
-import java.util.Date
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import moe.megurine.music.HyperApp
-import org.json.JSONArray
 import org.json.JSONObject
 
 internal object StreamLyricStore {

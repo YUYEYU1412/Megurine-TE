@@ -1,5 +1,12 @@
 package moe.megurine.music.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -20,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -86,6 +94,7 @@ internal fun PickerSheet(
         onDismiss = onDismiss,
         backdrop = backdrop,
         title = title,
+        insideMargin = DpSize(0.dp, 0.dp),
         progressiveBlur = true,
         bodyScroll = true,
         bodyScrollState = scrollState,
@@ -108,22 +117,40 @@ internal fun PickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 12.dp)
                 .clip(PickerSheetCardShape)
                 .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = SheetCardAlpha))
                 .padding(contentPadding),
         ) {
-            when (val phase = state.phase) {
-                is PickerSheetPhase.Loading -> PickerStateBox {
-                    RefreshIndicator(text = phase.text)
-                }
+            AnimatedContent(
+                targetState = state.phase,
+                transitionSpec = {
+                    ContentTransform(
+                        targetContentEnter = fadeIn(animationSpec = tween(220)),
+                        initialContentExit = fadeOut(animationSpec = tween(140)),
+                        sizeTransform = SizeTransform(
+                            clip = true,
+                            sizeAnimationSpec = { _, _ -> tween(280, easing = FastOutSlowInEasing) },
+                        ),
+                    )
+                },
+                label = "pickerSheetPhase",
+            ) { phase ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    when (phase) {
+                        is PickerSheetPhase.Loading -> PickerStateBox {
+                            RefreshIndicator(text = phase.text)
+                        }
 
-                is PickerSheetPhase.Empty -> PickerStateBox {
-                    EmptyState(icon = phase.icon, text = phase.text)
-                }
+                        is PickerSheetPhase.Empty -> PickerStateBox {
+                            EmptyState(icon = phase.icon, text = phase.text)
+                        }
 
-                PickerSheetPhase.Content -> {
-                    content()
-                    footer?.invoke()
+                        PickerSheetPhase.Content -> {
+                            content()
+                            footer?.invoke()
+                        }
+                    }
                 }
             }
         }

@@ -1,7 +1,6 @@
 package moe.megurine.music.ui.search
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,13 +28,11 @@ import androidx.compose.ui.unit.dp
 import moe.megurine.music.music.LocalIsWideScreen
 import moe.megurine.music.music.LocalRailContentInset
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.WallpaperBackground
 import moe.megurine.music.music.WallpaperManager
 import moe.megurine.music.ui.effects.contentCrossfade
 import moe.megurine.music.ui.screens.SongResultList
 import moe.megurine.music.ui.screens.secondaryBottomInset
 import moe.megurine.music.ui.utils.searchTopInsets
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ColumnScope.PlaylistSearchScreen(

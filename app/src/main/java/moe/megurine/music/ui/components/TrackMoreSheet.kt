@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,9 +42,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,7 +75,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -115,7 +110,6 @@ import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Album2
-import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.ContactsCircle
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Download
@@ -135,14 +129,11 @@ import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.icon.symbol.SoundWave
 import top.yukonga.miuix.kmp.icon.symbol.StereoSpeaker
 import top.yukonga.miuix.kmp.icon.symbol.Stopwatch
-import top.yukonga.miuix.kmp.icon.symbol.TimeLapse
 import top.yukonga.miuix.kmp.icon.symbol.UploadCloud
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
-
-private val ArtistPickerRowHeight = 52.dp
 
 private val TrackHeaderCardLift = 6.dp
 
@@ -263,53 +254,6 @@ fun HyperSheet(
                 }
             }
         },
-    )
-}
-
-@Composable
-fun SheetHeader(
-    text: String,
-    modifier: Modifier = Modifier,
-    standardTitle: Boolean = false,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (standardTitle) {
-                    Modifier.padding(top = 6.dp, bottom = 12.dp)
-                } else {
-                    Modifier.padding(top = 2.dp, bottom = 6.dp).offset(y = (-10).dp)
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.fillMaxWidth(),
-            color = MiuixTheme.colorScheme.onSurface,
-            fontSize = if (standardTitle) MiuixTheme.textStyles.title4.fontSize else 20.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-fun SheetCard(
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-    clipContent: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (clipContent) Modifier.clip(RoundedCornerShape(20.dp)) else Modifier)
-            .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = SheetCardAlpha), RoundedCornerShape(20.dp))
-            .padding(contentPadding),
-        content = content,
     )
 }
 
@@ -1034,109 +978,88 @@ fun PlaylistPickerSheet(
     val list by MusicLibrary.playlists.collectAsState()
     val scheme = MiuixTheme.colorScheme
 
-    HyperSheet(
+    PickerSheet(
         visible = songs.isNotEmpty(),
-        onDismiss = onDismiss,
         title = "加入歌单",
-        progressiveBlur = true,
-        bodyScroll = true,
-        startAction = {
-            TopBarGlassAction(
-                symbol = MiuixIcons.Symbol.Close1,
-                description = "关闭",
-                onClick = onDismiss,
-                modifier = Modifier.padding(start = 12.dp),
-            )
-        },
+        onDismiss = onDismiss,
+        contentPadding = PaddingValues(vertical = 8.dp),
         endAction = {
             TopBarGlassAction(
-                symbol = MiuixIcons.Symbol.Add,
+                imageVector = MiuixIcons.Symbol.Add.toTopBarVector(),
                 description = "新建歌单",
                 onClick = {
                     onCreateNew(lastSongs)
                     onDismiss()
                 },
-                modifier = Modifier.padding(end = 12.dp),
             )
         },
     ) {
         val target = lastSongs
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (list.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LibraryEmptyState(
-                        icon = MiuixIcons.Symbol.Item.toImageVector(),
-                        text = "没有歌单",
-                    )
+        if (list.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                LibraryEmptyState(
+                    icon = MiuixIcons.Symbol.Item.toImageVector(),
+                    text = "没有歌单",
+                )
+            }
+        } else {
+            list.forEach { playlist ->
+                val cover = remember(playlist.cover, playlist.songs) {
+                    playlist.cover.ifBlank {
+                        playlist.songs.firstOrNull()?.let {
+                            StreamApi.coverUrl(it, CoverSize.SMALL.request)
+                        }.orEmpty()
+                    }.ifBlank { null }
                 }
-            } else {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(scheme.surfaceContainer.copy(alpha = SheetCardAlpha))
-
-                        .padding(vertical = 8.dp),
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { onPick(target, playlist); onDismiss() }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    list.forEach { playlist ->
-                        val cover = remember(playlist.cover, playlist.songs) {
-                            playlist.cover.ifBlank {
-                                playlist.songs.firstOrNull()?.let {
-                                    StreamApi.coverUrl(it, CoverSize.SMALL.request)
-                                }.orEmpty()
-                            }.ifBlank { null }
-                        }
-                        Row(
+                    if (cover != null) {
+                        NetCover(
+                            url = cover,
+                            modifier = Modifier.size(44.dp),
+                            corner = 6.dp,
+                            maxSize = CoverSize.SMALL.decode,
+                        )
+                    } else {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) { onPick(target, playlist); onDismiss() }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (cover != null) {
-                                NetCover(
-                                    url = cover,
-                                    modifier = Modifier.size(44.dp),
-                                    corner = 6.dp,
-                                    maxSize = CoverSize.SMALL.decode,
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(scheme.surfaceContainerHighest),
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = playlist.name,
-                                    color = scheme.onSurface,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "${playlist.songs.size} 首歌曲",
-                                    color = scheme.onSurfaceVariantSummary,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(scheme.surfaceContainerHighest),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = playlist.name,
+                            color = scheme.onSurface,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${playlist.songs.size} 首歌曲",
+                            color = scheme.onSurfaceVariantSummary,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                        )
                     }
                 }
             }

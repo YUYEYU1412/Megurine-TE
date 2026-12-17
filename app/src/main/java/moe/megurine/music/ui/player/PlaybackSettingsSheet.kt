@@ -1,14 +1,16 @@
 package moe.megurine.music.ui.player
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -19,10 +21,11 @@ import moe.megurine.music.music.PlaybackController
 import moe.megurine.music.music.Song
 import moe.megurine.music.ui.basic.OverlayDropdownMenu
 import moe.megurine.music.ui.components.HyperSheet
-import moe.megurine.music.ui.components.SheetCard
+import moe.megurine.music.ui.components.SheetCardAlpha
 import moe.megurine.music.ui.screens.qualityDropdownEntry
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun PlaybackSettingsSheet(
@@ -47,10 +50,7 @@ internal fun PlaybackSettingsSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SheetCard(
-                contentPadding = PaddingValues(0.dp),
-                clipContent = true,
-            ) {
+            PlaybackSettingsCard {
                 SliderPreference(
                     title = "应用音量调节",
                     value = settings.volume,
@@ -65,10 +65,7 @@ internal fun PlaybackSettingsSheet(
             }
 
             val speedOptions = MusicSettings.PLAYBACK_SPEEDS
-            SheetCard(
-                contentPadding = PaddingValues(0.dp),
-                clipContent = true,
-            ) {
+            PlaybackSettingsCard {
                 SliderPreference(
                     title = "倍速播放",
                     value = speedOptions.indexOf(settings.playbackSpeed)
@@ -98,10 +95,7 @@ internal fun PlaybackSettingsSheet(
                 }
             }
 
-            SheetCard(
-                contentPadding = PaddingValues(0.dp),
-                clipContent = true,
-            ) {
+            PlaybackSettingsCard {
                 SwitchPreference(
                     title = "高精度输出",
                     checked = settings.highPrecisionOutput,
@@ -129,5 +123,17 @@ internal fun PlaybackSettingsSheet(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PlaybackSettingsCard(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = SheetCardAlpha)),
+    ) {
+        content()
     }
 }
