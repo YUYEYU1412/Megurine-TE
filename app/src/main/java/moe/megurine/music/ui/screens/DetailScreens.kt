@@ -142,6 +142,8 @@ import moe.megurine.music.ui.components.RefreshIndicator
 import moe.megurine.music.ui.components.SelectionAction
 import moe.megurine.music.ui.components.SelectionBarState
 import moe.megurine.music.ui.components.SongPairRow
+import moe.megurine.music.ui.components.LocalTrackNumberBadgeColors
+import moe.megurine.music.ui.components.LocalTrackNumberBadgeStyle
 import moe.megurine.music.ui.components.TrackRow
 import moe.megurine.music.ui.components.rememberPlaylistCoverPick
 import sh.calvin.reorderable.ReorderableItem
@@ -1864,6 +1866,8 @@ fun AlbumScreen(
     CompositionLocalProvider(
         moe.megurine.music.ui.theme.miuixLocalColors provides albumScheme,
         LocalCardGlassStyle provides albumCardStyle,
+        LocalTrackNumberBadgeColors provides albumScheme,
+        LocalTrackNumberBadgeStyle provides albumCardStyle,
         LocalActiveBackdrop provides albumBackdrop,
         LocalAdvancedMaterialEnabled provides true,
     ) {

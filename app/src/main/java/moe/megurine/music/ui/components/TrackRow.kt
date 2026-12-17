@@ -23,9 +23,12 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -48,11 +51,14 @@ import moe.megurine.music.music.NetCover
 import moe.megurine.music.music.MusicFreePlatforms
 import moe.megurine.music.music.PlaybackController
 import moe.megurine.music.music.Song
+import moe.megurine.music.ui.effects.miuix.CardGlassStyle
+import moe.megurine.music.ui.effects.miuix.LocalCardGlassStyle
 import moe.megurine.music.ui.effects.miuix.cardGlass
 import moe.megurine.music.ui.utils.rememberSetting
 import moe.megurine.music.music.StreamApi
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.More
@@ -61,6 +67,10 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 internal val TrackCoverSize = 48.dp
 
 internal val TrackTrailingSlot = 40.dp
+
+internal val LocalTrackNumberBadgeColors = staticCompositionLocalOf<Colors?> { null }
+
+internal val LocalTrackNumberBadgeStyle = staticCompositionLocalOf<State<CardGlassStyle>?> { null }
 
 @Composable
 internal fun TrackRowTrailingAction(
@@ -282,19 +292,28 @@ fun TrackRow(
 
 @Composable
 private fun TrackNumberBadge(number: Int) {
-    val scheme = MiuixTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .size(TrackCoverSize)
-            .cardGlass(CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = number.toString(),
-            color = scheme.onSurfaceContainer,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-        )
+    val overrideScheme = LocalTrackNumberBadgeColors.current
+    val overrideStyle = LocalTrackNumberBadgeStyle.current
+    val scheme = overrideScheme ?: MiuixTheme.colorScheme
+    val content: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .size(TrackCoverSize)
+                .cardGlass(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = number.toString(),
+                color = scheme.onSurfaceContainer,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+    if (overrideStyle != null) {
+        CompositionLocalProvider(LocalCardGlassStyle provides overrideStyle, content = content)
+    } else {
+        content()
     }
 }
 
