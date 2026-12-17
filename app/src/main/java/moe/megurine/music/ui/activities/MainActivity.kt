@@ -1249,7 +1249,16 @@ fun HyperApp() {
             backStack = navBackStack,
 
             modifier = navModifier
-                .graphicsLayer { alpha = 1f - searchOverlayProgress.value },
+                .graphicsLayer {
+                    // SearchModeEasing overshoots past 1 and springs back; clamping keeps the
+                    // page fully opaque whenever search is not actually expanded, so switching
+                    // tabs never catches the content mid-fade showing the grey surface beneath.
+                    alpha = if (searchExpanded) {
+                        (1f - searchOverlayProgress.value).coerceIn(0f, 1f)
+                    } else {
+                        1f
+                    }
+                },
 
             onBack = {
                 if (selectionActive) exitSelection() else popRoute()
