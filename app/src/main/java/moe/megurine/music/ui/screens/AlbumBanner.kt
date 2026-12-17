@@ -31,13 +31,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -313,6 +310,7 @@ private fun AlbumFanCard(
             .width(cardWidth)
             .height(cardWidth)
             .graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
                 val liveSlot = if (cyclic) {
                     albumFanSlotFor(index, focus.value, count, radius)
                 } else {
@@ -343,35 +341,6 @@ private fun AlbumFanCard(
             pinned = true,
             active = active,
         )
-        if (advancedMaterial) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(38.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.58f to Color.Transparent,
-                                    0.74f to Color.Black,
-                                    1.0f to Color.Black,
-                                )
-                            ),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
-            ) {
-                NetCover(
-                    url = coverUrl,
-                    modifier = Modifier.fillMaxSize(),
-                    corner = 0.dp,
-                    maxSize = CoverSize.MEDIUM.decode,
-                    pinned = true,
-                    active = active,
-                )
-            }
-        }
         Box(
             modifier = Modifier
                 .fillMaxSize()

@@ -1027,6 +1027,14 @@ fun HyperApp() {
     fun openMatchedArtist(name: String, fallbackId: String = "", pluginId: String = "") {
         if (name.isBlank()) return
 
+        moreSong = null
+        artistPickerSong = null
+        commentsSong = null
+        sourceSwitchSong = null
+        appPickerSong = null
+        showQualitySheet = false
+        showSleepTimer = false
+        showQueueSheet = false
         playerState.collapse()
         searchExpanded = false
         pushRoute(MusicRoute.Artist(name, fallbackId, pluginId))
@@ -1041,6 +1049,14 @@ fun HyperApp() {
     ) {
         if (name.isBlank()) return
 
+        moreSong = null
+        artistPickerSong = null
+        commentsSong = null
+        sourceSwitchSong = null
+        appPickerSong = null
+        showQualitySheet = false
+        showSleepTimer = false
+        showQueueSheet = false
         playerState.collapse()
         searchExpanded = false
         pushRoute(
@@ -2582,6 +2598,7 @@ fun HyperApp() {
                 onOpenArtist = { song ->
                     val entry = StreamApi.entrySong(song)
                     val plugin = StreamApi.entryPluginId(song)
+                    moreSong = null
                     searchExpanded = false
                     when {
                         entry.artists.size > 1 -> artistPickerSong = entry

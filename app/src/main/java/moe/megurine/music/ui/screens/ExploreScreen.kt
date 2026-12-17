@@ -2,12 +2,6 @@ package moe.megurine.music.ui.screens
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateTo
@@ -128,8 +122,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import moe.megurine.music.music.SearchHistoryStore
 import moe.megurine.music.music.StreamApi
 import moe.megurine.music.music.SongRecommender
+import moe.megurine.music.ui.utils.artistAlbumColumns
 import moe.megurine.music.ui.utils.contentFraction
-import moe.megurine.music.ui.utils.responsiveColumnCount
 import moe.megurine.music.ui.utils.songColumns
 import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -327,15 +321,7 @@ fun ExploreScreen(
                 fontWeight = FontWeight.Medium,
             ),
         ) {
-            val landscape = maxWidth > maxHeight
-            val boardColumns = responsiveColumnCount(
-                availableWidth = maxWidth,
-                horizontalPadding = cardPad * 2 + contentStartInset + contentEndInset,
-                minimumCellWidth = 150.dp,
-                spacing = 12.dp,
-                minimumColumns = if (landscape) 3 else 2,
-                maximumColumns = if (landscape) 6 else 4,
-            )
+            val boardColumns = artistAlbumColumns()
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(boardColumns),
                 state = pageScrollState,
@@ -349,8 +335,8 @@ fun ExploreScreen(
                     top = topInset + 4.dp,
                     bottom = PlayBarTopReserve + 24.dp,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(-cardPad),
-                verticalItemSpacing = 0.dp,
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.Start),
+                verticalItemSpacing = 16.dp,
             ) {
                 item(key = "recommend", span = StaggeredGridItemSpan.FullLine) {
                 Column(Modifier.fillMaxWidth()) {
@@ -360,86 +346,68 @@ fun ExploreScreen(
                     endPadding = titlePad,
                 )
 
-                AnimatedContent(
-                    targetState = recommendSongs.isEmpty(),
-                    transitionSpec = {
-                        (
-                            fadeIn(animationSpec = tween(260)) + slideInVertically(
-                                animationSpec = tween(260, easing = FastOutSlowInEasing),
-                            ) { h -> h / 10 }
-                            ).togetherWith(
-                            fadeOut(animationSpec = tween(170)),
-                        ).using(
-                            SizeTransform(clip = false) { _, _ ->
-                                tween(300, easing = FastOutSlowInEasing)
-                            },
-                        )
-                    },
-                    label = "recommendSection",
-                ) { empty ->
-                    if (empty) {
-                        Card(
-                            cornerRadius = 20.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = cardPad, end = cardPad)
-                                .cardGlass(cardShape),
+                if (recommendSongs.isEmpty()) {
+                    Card(
+                        cornerRadius = 20.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = cardPad, end = cardPad)
+                            .cardGlass(cardShape),
 
-                            insideMargin = PaddingValues(0.dp),
-                            colors = cardColors,
-                        ) {
-                            CardInfoSection(
-                                icon = MiuixIcons.Symbol.Album1.toImageVector(),
-                                title = "还没有推荐歌曲",
-                                subtitle = "多听几首歌，我们会为你生成专属推荐",
+                        insideMargin = PaddingValues(0.dp),
+                        colors = cardColors,
+                    ) {
+                        CardInfoSection(
+                            icon = MiuixIcons.Symbol.Album1.toImageVector(),
+                            title = "还没有推荐歌曲",
+                            subtitle = "多听几首歌，我们会为你生成专属推荐",
 
-                                actions = listOf(
-                                    CardInfoAction("添加 MusicFree 音源", onClick = onOpenSourceSettings),
-                                    CardInfoAction("搜索歌曲", onClick = onOpenSearch),
-                                    CardInfoAction("扫描本地歌曲", onClick = onOpenLocalLibrary),
-                                    CardInfoAction("配置 WebDAV 服务器", onClick = onOpenCloudServers),
-                                    CardInfoAction("个性化应用设置", onClick = onOpenSettings),
-                                ),
-                            )
-                        }
-                    } else {
-                        LazyRow(
-                            state = recommendRowState,
-                            modifier = Modifier
-                                .layout { measurable, constraints ->
-                                    val start = contentStartInset.roundToPx()
-                                    val end = contentEndInset.roundToPx()
-                                    val slot = constraints.maxWidth
-                                    val placeable = measurable.measure(
-                                        Constraints(
-                                            minWidth = slot + start + end,
-                                            maxWidth = slot + start + end,
-                                            minHeight = constraints.minHeight,
-                                            maxHeight = constraints.maxHeight,
-                                        ),
-                                    )
-                                    layout(slot, placeable.height) {
-                                        placeable.placeRelative(-start, 0)
-                                    }
-                                }
-                                .overScrollHorizontal(),
-                            contentPadding = PaddingValues(
-                                start = cardPad + contentStartInset,
-                                end = cardPad + contentEndInset,
+                            actions = listOf(
+                                CardInfoAction("添加 MusicFree 音源", onClick = onOpenSourceSettings),
+                                CardInfoAction("搜索歌曲", onClick = onOpenSearch),
+                                CardInfoAction("扫描本地歌曲", onClick = onOpenLocalLibrary),
+                                CardInfoAction("配置 WebDAV 服务器", onClick = onOpenCloudServers),
+                                CardInfoAction("个性化应用设置", onClick = onOpenSettings),
                             ),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            itemsIndexed(recommendSongs, key = { _, s -> s.id }) { index, song ->
-                                RecommendCard(
-                                    song = song,
-                                    active = active,
-                                    modifier = Modifier.animateItem(
-                                        fadeInSpec = tween(320, easing = FastOutSlowInEasing),
-                                        fadeOutSpec = tween(200, easing = FastOutSlowInEasing),
-                                        placementSpec = null,
+                        )
+                    }
+                } else {
+                    LazyRow(
+                        state = recommendRowState,
+                        modifier = Modifier
+                            .layout { measurable, constraints ->
+                                val start = contentStartInset.roundToPx()
+                                val end = contentEndInset.roundToPx()
+                                val slot = constraints.maxWidth
+                                val placeable = measurable.measure(
+                                    Constraints(
+                                        minWidth = slot + start + end,
+                                        maxWidth = slot + start + end,
+                                        minHeight = constraints.minHeight,
+                                        maxHeight = constraints.maxHeight,
                                     ),
-                                ) { onPlaySongs(recommendSongs, index) }
+                                )
+                                layout(slot, placeable.height) {
+                                    placeable.placeRelative(-start, 0)
+                                }
                             }
+                            .overScrollHorizontal(),
+                        contentPadding = PaddingValues(
+                            start = cardPad + contentStartInset,
+                            end = cardPad + contentEndInset,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        itemsIndexed(recommendSongs, key = { _, s -> s.id }) { index, song ->
+                            RecommendCard(
+                                song = song,
+                                active = active,
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(320, easing = FastOutSlowInEasing),
+                                    fadeOutSpec = tween(200, easing = FastOutSlowInEasing),
+                                    placementSpec = null,
+                                ),
+                            ) { onPlaySongs(recommendSongs, index) }
                         }
                     }
                 }
@@ -476,8 +444,8 @@ fun ExploreScreen(
                     )
                     }
                     }
-                    staggeredItemsIndexed(recommendBoards, key = { _, item -> item.id }) { index, item ->
-                        Box(Modifier.animateItem().padding(start = cardPad, end = cardPad, bottom = if (landscape) 12.dp else cardPad)) {
+                    staggeredItemsIndexed(recommendBoards, key = { _, item -> item.id }) { _, item ->
+                        Box(Modifier.animateItem().padding(start = cardPad, end = cardPad)) {
                             PlaylistCard(
                                 item = item,
                                 active = active,
@@ -486,7 +454,7 @@ fun ExploreScreen(
                                 titleLines = 2,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .aspectRatio(if (landscape) 1f else if (index == 0) 1f else 0.75f),
+                                    .aspectRatio(1f),
                             ) { onOpenPlaylist(item) }
                         }
                     }
