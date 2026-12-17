@@ -990,10 +990,11 @@ fun HyperApp() {
 
     val navDisplayBackdrop = rememberLayerBackdrop(backgroundColor = backgroundColor)
 
+    val wallpaperDisplayState = rememberUpdatedState(wallpaperDisplay)
     val searchPageBackdrop = rememberLayerBackdrop(
         backgroundColor = backgroundColor,
         onDrawUnderlay = underlay@{
-            if (!wallpaperDisplay.hasImage) return@underlay
+            if (!wallpaperDisplayState.value.hasImage) return@underlay
             with(wallpaperBackdrop) { drawLayer(graphicsLayer) }
         },
     )
@@ -1599,20 +1600,16 @@ fun HyperApp() {
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .then(
-                                        if (wallpaperDisplay.hasImage) {
-                                            Modifier.fixedWallpaperRegion(
-                                                backdrop = wallpaperBackdrop,
-                                                refresh = {
-                                                    pagerState.currentPage +
-                                                        pagerState.currentPageOffsetFraction
-                                                },
-                                            )
-                                        } else {
-                                            Modifier.background(animatedWallpaperBgColor)
-                                        },
-                                    ),
+                                    .background(animatedWallpaperBgColor),
                             )
+                            Box(modifier = Modifier.matchParentSize()) {
+                                WallpaperBackground(
+                                    fixedBackdrop = wallpaperBackdrop,
+                                    refresh = {
+                                        pagerState.currentPage + pagerState.currentPageOffsetFraction
+                                    },
+                                )
+                            }
 
                             val contentStartInset = cutoutStart + railInset()
                             when (tab) {

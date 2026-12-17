@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -29,6 +28,7 @@ import moe.megurine.music.music.MusicLibrary
 import moe.megurine.music.music.MusicSettings
 import moe.megurine.music.music.PlaybackController
 import moe.megurine.music.music.StreamApi
+import moe.megurine.music.music.WallpaperManager
 import moe.megurine.music.ui.player.PlayerArtwork
 import moe.megurine.music.ui.utils.ThemeModeKey
 import moe.megurine.music.ui.utils.resolveDarkTheme
@@ -200,19 +200,20 @@ fun HyperTheme(
     }
 
     val dynamicColor = rememberDynamicColorConfig()
-    val artworkSeed = rememberArtworkSeedColor(
-        enabled = dynamicColor.enabled &&
-            dynamicColor.source == MusicSettings.DYNAMIC_COLOR_SOURCE_ARTWORK,
-    )
-    val keyColor = if (
-        dynamicColor.enabled && dynamicColor.source == MusicSettings.DYNAMIC_COLOR_SOURCE_ARTWORK
-    ) {
-        artworkSeed
-    } else {
-        null
+    val useArtworkSeed = dynamicColor.enabled &&
+        dynamicColor.source == MusicSettings.DYNAMIC_COLOR_SOURCE_ARTWORK
+    val useWallpaperSeed = dynamicColor.enabled &&
+        dynamicColor.source == MusicSettings.DYNAMIC_COLOR_SOURCE_DESKTOP
+    val artworkSeed = rememberArtworkSeedColor(enabled = useArtworkSeed)
+    val wallpaperSeed = rememberWallpaperSeedColor(enabled = useWallpaperSeed)
+    val keyColor = when {
+        useArtworkSeed -> artworkSeed
+        useWallpaperSeed -> wallpaperSeed
+        else -> null
     }
+    val useMonetColors = dynamicColor.enabled && keyColor != null
 
-    val controllerMode = if (dynamicColor.enabled) {
+    val controllerMode = if (useMonetColors) {
         if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
     } else {
         if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light
@@ -220,29 +221,23 @@ fun HyperTheme(
     val themeController = remember(controllerMode, keyColor) {
         ThemeController(colorSchemeMode = controllerMode, keyColor = keyColor)
     }
-    val targetColors = if (dynamicColor.enabled) themeController.currentColors() else presetColors
+    val targetColors = if (useMonetColors) themeController.currentColors() else presetColors
 
-    val themeKey = "${themeMode.value}|${themeColor.value}|$dark|${targetColors.primary.toArgb()}|" +
-        "${keyColor?.toArgb() ?: 0}"
-    val paletteKey = "${themeMode.value}|${themeColor.value}|$dark"
+    val themeKey = "${themeMode.value}|${themeColor.value}|$dark|${dynamicColor.source}|" +
+        "$useMonetColors|${targetColors.primary.toArgb()}|${keyColor?.toArgb() ?: 0}"
     var displayColors by remember { mutableStateOf(targetColors) }
-    var lastPaletteKey by remember { mutableStateOf(paletteKey) }
     var themeEffectArmed by remember { mutableStateOf(false) }
     LaunchedEffect(themeKey) {
         if (!themeEffectArmed) {
             themeEffectArmed = true
-            lastPaletteKey = paletteKey
             displayColors = targetColors
             return@LaunchedEffect
         }
 
-        val artworkOnly = lastPaletteKey == paletteKey
-        lastPaletteKey = paletteKey
         val start = displayColors
         val target = targetColors
-        if (artworkOnly) delay(400L)
         val anim = Animatable(0f)
-        anim.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) {
+        anim.animateTo(1f, tween(360, easing = FastOutSlowInEasing)) {
             displayColors = lerpColors(start, target, value)
         }
     }
@@ -299,11 +294,25 @@ private fun rememberArtworkSeedColor(enabled: Boolean): Color? {
     val url = rememberPlayingCoverUrl()
     var seed by remember { mutableStateOf<Color?>(null) }
     LaunchedEffect(url) {
-        if (url.isNullOrBlank()) {
+        seed = if (url.isNullOrBlank()) {
+            null
+        } else {
+            runCatching { PlayerArtwork.seed(url) }.getOrNull()
+        }
+    }
+    return seed
+}
+
+@Composable
+private fun rememberWallpaperSeedColor(enabled: Boolean): Color? {
+    val state by WallpaperManager.state.collectAsState()
+    var seed by remember { mutableStateOf<Color?>(null) }
+    LaunchedEffect(enabled, state.showing, state.version) {
+        if (!enabled || !state.showing) {
             seed = null
             return@LaunchedEffect
         }
-        val bitmap = runCatching { PlayerArtwork.load(url) }.getOrNull()?.first
+        val bitmap = withContext(Dispatchers.IO) { WallpaperManager.loadBitmap() }
         seed = if (bitmap == null) {
             null
         } else {

@@ -1,5 +1,8 @@
 package moe.megurine.music.ui.effects.miuix
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -54,11 +57,44 @@ val LocalCardGlassStyle = staticCompositionLocalOf<State<CardGlassStyle>> {
 @Composable
 fun rememberCardGlassStyleState(): State<CardGlassStyle> {
     val style = remember { mutableStateOf(cardGlassStyleOf(WallpaperManager.state.value)) }
+    val alpha = remember { Animatable(style.value.alpha) }
+    val blur = remember { Animatable(style.value.blurPx) }
     LaunchedEffect(Unit) {
+        var enabled = style.value.enabled
         WallpaperManager.state
             .map { cardGlassStyleOf(it) }
             .distinctUntilChanged()
-            .collect { style.value = it }
+            .collect { target ->
+                val spec = tween<Float>(180, easing = FastOutSlowInEasing)
+                if (!target.enabled && enabled) {
+                    alpha.animateTo(1f, spec) {
+                        style.value = style.value.copy(alpha = value)
+                    }
+                    blur.animateTo(0f, spec) {
+                        style.value = style.value.copy(blurPx = value)
+                    }
+                    enabled = false
+                    style.value = target
+                } else if (target.enabled && !enabled) {
+                    enabled = true
+                    style.value = target.copy(alpha = alpha.value, blurPx = blur.value)
+                    alpha.animateTo(target.alpha, spec) {
+                        style.value = style.value.copy(alpha = value)
+                    }
+                    blur.animateTo(target.blurPx, spec) {
+                        style.value = style.value.copy(blurPx = value)
+                    }
+                } else {
+                    alpha.animateTo(target.alpha, spec) {
+                        style.value = style.value.copy(alpha = value)
+                    }
+                    blur.animateTo(target.blurPx, spec) {
+                        style.value = style.value.copy(blurPx = value)
+                    }
+                    enabled = target.enabled
+                    style.value = target.copy(alpha = alpha.value, blurPx = blur.value)
+                }
+            }
     }
     return style
 }

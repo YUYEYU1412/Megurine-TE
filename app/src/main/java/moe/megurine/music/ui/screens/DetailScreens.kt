@@ -115,7 +115,6 @@ import moe.megurine.music.music.LocalFixedWallpaperBackdrop
 import moe.megurine.music.music.LocalIsWideScreen
 import moe.megurine.music.music.LocalRailContentInset
 import moe.megurine.music.music.LocalRailObstructionStart
-import moe.megurine.music.music.fixedWallpaperRegion
 import moe.megurine.music.music.SongText
 import moe.megurine.music.music.StreamApi
 import moe.megurine.music.ui.components.AlphabetSideBar
@@ -561,20 +560,15 @@ internal fun DetailPage(
                             .matchParentSize()
                             .background(MiuixTheme.colorScheme.surface),
                     )
-                    if (!hideWallpaper && wallpaperState.showing && fixedWallpaperBackdrop != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .layerBackdrop(wallpaperBackdrop)
-                                .fixedWallpaperRegion(fixedWallpaperBackdrop),
-                        )
-                    } else if (!hideWallpaper) {
+                    if (!hideWallpaper) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .layerBackdrop(wallpaperBackdrop),
                         ) {
-                            WallpaperBackground()
+                            WallpaperBackground(
+                                fixedBackdrop = fixedWallpaperBackdrop,
+                            )
                         }
                     }
                     Box(Modifier.matchParentSize()) { background() }

@@ -48,6 +48,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -394,9 +395,13 @@ object WallpaperManager {
 }
 
 @Composable
-fun WallpaperBackground() {
+fun WallpaperBackground(
+    fixedBackdrop: LayerBackdrop? = null,
+    refresh: (() -> Float)? = null,
+) {
     val display by WallpaperManager.displayFlow.collectAsState(initial = WallpaperManager.display())
     val rendered by WallpaperManager.render.collectAsState()
+    val currentRefresh by rememberUpdatedState(refresh)
 
     var front by remember {
         mutableStateOf(if (WallpaperManager.state.value.showing) WallpaperManager.shownImage else null)
@@ -405,8 +410,8 @@ fun WallpaperBackground() {
         mutableIntStateOf(if (WallpaperManager.state.value.showing) WallpaperManager.shownVersion else -1)
     }
     var back by remember { mutableStateOf<ImageBitmap?>(null) }
+    var contentActive by remember { mutableStateOf(WallpaperManager.state.value.showing) }
     val backAlpha = remember { Animatable(0f) }
-
     val layerAlpha = remember {
         Animatable(
             if (WallpaperManager.state.value.showing && WallpaperManager.shownImage != null) 1f else 0f,
@@ -414,6 +419,17 @@ fun WallpaperBackground() {
     }
 
     val ready = rendered?.image?.takeIf { rendered?.version == display.version }
+
+    LaunchedEffect(display.hasImage) {
+        if (display.hasImage) {
+            contentActive = true
+        } else if (layerAlpha.value <= 0f) {
+            contentActive = false
+        } else {
+            delay(360)
+            if (!display.hasImage) contentActive = false
+        }
+    }
 
     LaunchedEffect(display.hasImage, display.version, ready) {
         if (!display.hasImage) {
@@ -423,7 +439,7 @@ fun WallpaperBackground() {
         }
         if (ready == null) {
             if (front == null) {
-                val fallback = kotlinx.coroutines.withContext(Dispatchers.IO) { WallpaperManager.loadBitmap() }
+                val fallback = withContext(Dispatchers.IO) { WallpaperManager.loadBitmap() }
                 if (fallback != null && front == null) front = fallback
             }
             return@LaunchedEffect
@@ -473,14 +489,30 @@ fun WallpaperBackground() {
             .fillMaxSize()
             .graphicsLayer { alpha = layerAlpha.value },
     ) {
-        front?.let { bmp -> WallpaperLayer(bmp, display.dim) }
-        back?.let { bmp ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = backAlpha.value },
-            ) {
-                WallpaperLayer(bmp, display.dim)
+        if (contentActive) {
+            if (fixedBackdrop != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .fixedWallpaperRegion(
+                            backdrop = fixedBackdrop,
+                            refresh = {
+                                layerAlpha.value + display.version * 0.01f +
+                                    (currentRefresh?.invoke() ?: 0f)
+                            },
+                        ),
+                )
+            } else {
+                front?.let { bmp -> WallpaperLayer(bmp, display.dim) }
+                back?.let { bmp ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = backAlpha.value },
+                    ) {
+                        WallpaperLayer(bmp, display.dim)
+                    }
+                }
             }
         }
     }
