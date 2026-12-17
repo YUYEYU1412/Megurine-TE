@@ -629,23 +629,6 @@ private fun PlayInterfaceThemeRows(
     dropdownBackdrop: LayerBackdrop?,
 ) {
     val haptic = LocalHapticFeedback.current
-    SwitchPreference(
-        title = "沉浸封面",
-        summary = "仅在竖屏界面生效",
-        checked = settings.immersiveCover,
-        onCheckedChange = {
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            MusicLibrary.setImmersiveCover(it)
-        },
-    )
-    SwitchPreference(
-        title = "封面翻转动画",
-        checked = settings.coverFlipAnimation,
-        onCheckedChange = {
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            MusicLibrary.setCoverFlipAnimation(it)
-        },
-    )
     OverlayDropdownMenu(
         title = "背景风格",
         entry = remember(settings.playerBackground) {
@@ -684,7 +667,7 @@ private fun PlayInterfaceThemeRows(
                 DropdownEntry(
                     items = listOf(
                         DropdownItem(
-                            text = "跟随系统",
+                            text = "跟随应用设置",
                             selected = settings.flowStyle == "system",
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -715,23 +698,34 @@ private fun PlayInterfaceThemeRows(
     }
     OverlayDropdownMenu(
         title = "封面形状",
-        entry = remember(settings.coverCircular) {
+        entry = remember(settings.coverCircular, settings.immersiveCover) {
             DropdownEntry(
                 items = listOf(
                     DropdownItem(
-                        text = "圆角矩形",
-                        selected = !settings.coverCircular,
+                        text = "矩形",
+                        selected = !settings.coverCircular && !settings.immersiveCover,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                             MusicLibrary.setCoverCircular(false)
+                            MusicLibrary.setImmersiveCover(false)
                         },
                     ),
                     DropdownItem(
                         text = "圆形",
-                        selected = settings.coverCircular,
+                        selected = settings.coverCircular && !settings.immersiveCover,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                             MusicLibrary.setCoverCircular(true)
+                            MusicLibrary.setImmersiveCover(false)
+                        },
+                    ),
+                    DropdownItem(
+                        text = "沉浸",
+                        selected = settings.immersiveCover,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            MusicLibrary.setCoverCircular(false)
+                            MusicLibrary.setImmersiveCover(true)
                         },
                     ),
                 ),
@@ -739,9 +733,8 @@ private fun PlayInterfaceThemeRows(
         },
         backdrop = dropdownBackdrop,
     )
-
     AnimatedVisibility(
-        visible = settings.coverCircular,
+        visible = settings.coverCircular && !settings.immersiveCover,
         modifier = Modifier.fillMaxWidth(),
         enter = fadeIn(tween(200)) + expandVertically(tween(240), expandFrom = Alignment.Top),
         exit = fadeOut(tween(140)) + shrinkVertically(tween(200), shrinkTowards = Alignment.Top),
@@ -756,4 +749,12 @@ private fun PlayInterfaceThemeRows(
             },
         )
     }
+    SwitchPreference(
+        title = "封面翻转动画",
+        checked = settings.coverFlipAnimation,
+        onCheckedChange = {
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            MusicLibrary.setCoverFlipAnimation(it)
+        },
+    )
 }

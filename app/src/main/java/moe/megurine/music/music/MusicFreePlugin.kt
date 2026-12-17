@@ -163,6 +163,7 @@ object MusicFreePluginStore {
         srcUrl: String = "",
         displayName: String = "",
         meta: MusicFreePluginStore.Meta? = null,
+        seed: String? = null,
     ): MusicFreePlugin? {
         load()
         if (code.isBlank()) return null
@@ -170,7 +171,7 @@ object MusicFreePluginStore {
         if (head.isEmpty() || head.startsWith("<")) return null
         val parsed = meta ?: MusicFreeRuntime.parseMeta(code)
 
-        val stableSeed = srcUrl.ifBlank { id }
+        val stableSeed = seed?.takeIf { it.isNotBlank() } ?: srcUrl.ifBlank { id }
         val pluginId = "mf_" + Integer.toHexString(stableSeed.hashCode())
         val now = System.currentTimeMillis()
         val old = _plugins.value.firstOrNull { it.id == pluginId }

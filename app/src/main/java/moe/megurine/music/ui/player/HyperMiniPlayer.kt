@@ -200,6 +200,7 @@ internal fun MiniPlayerBarContent(
     val coverCircular = rememberSetting { it.coverCircular }
     val coverRotate = rememberSetting { it.coverRotate }
     val immersiveCover = rememberSetting { it.immersiveCover }
+    val effectiveCircular = coverCircular && !immersiveCover
     val coverFlipEnabled = rememberSetting { it.coverFlipAnimation }
     val playBarLyricsEnabled = rememberSetting { it.playBarLyrics }
     val barLyricsTranslationEnabled = rememberSetting { it.playBarLyricsTranslation }
@@ -219,13 +220,13 @@ internal fun MiniPlayerBarContent(
     val miniSize = barHeight - 12.dp
 
     val coverShapeCorner by animateDpAsState(
-        targetValue = if (coverCircular) miniSize / 2 else CoverRoundedCorner,
+        targetValue = if (effectiveCircular) miniSize / 2 else CoverRoundedCorner,
         animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
         label = "miniCoverShape",
     )
 
     val leadingInset by animateDpAsState(
-        targetValue = if (coverCircular) {
+        targetValue = if (effectiveCircular) {
             ((barHeight - miniSize) / 2).coerceAtLeast(0.dp)
         } else {
             MiniPlayerStartInset
@@ -346,9 +347,9 @@ internal fun MiniPlayerBarContent(
                 url = track.coverUrlSmall ?: track.coverUrl,
                 enabled = coverFlipEnabled,
 
-                spin = coverRotate && coverCircular && !immersiveCover,
+                spin = coverRotate && effectiveCircular,
                 direction = state.playback.trackChangeDirection,
-                circular = coverCircular,
+                circular = effectiveCircular,
                 corner = coverShapeCorner,
                 contentDescription = track.title,
                 maxSize = CoverSize.SMALL.decode,

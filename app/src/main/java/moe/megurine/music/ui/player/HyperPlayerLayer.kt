@@ -121,7 +121,7 @@ fun HyperPlayerLayer(
         }
         val barCornerPx = if (bar.height > 0f) minOf(bar.height, bar.width) / 2f else 0f
 
-        val barArtworkCornerPx = if (settings.coverCircular) {
+        val barArtworkCornerPx = if (settings.coverCircular && !settings.immersiveCover) {
             barCornerPx
         } else {
             with(density) { CoverRoundedCorner.toPx() }
