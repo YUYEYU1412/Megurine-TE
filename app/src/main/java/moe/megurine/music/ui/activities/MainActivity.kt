@@ -1138,7 +1138,7 @@ fun HyperApp() {
     val advancedMaterial = rememberAdvancedMaterialEnabled()
 
     val navDimAmount by remember {
-        derivedStateOf { if (playerState.sheet.progress > 0.01f) 0f else 0.5f }
+        derivedStateOf { 0.5f * (1f - playerState.sheet.progress) }
     }
 
     val activePageLayer = remember { mutableStateOf<Backdrop?>(navDisplayBackdrop) }
