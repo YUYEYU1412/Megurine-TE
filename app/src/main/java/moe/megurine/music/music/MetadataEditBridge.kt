@@ -1,5 +1,5 @@
 package moe.megurine.music.music
-
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
@@ -65,7 +65,7 @@ object MetadataEditBridge {
                 )
                 context.startActivity(launchIntent)
                 true
-            }.onFailure { if (it is android.content.ActivityNotFoundException) notFound = true }
+            }.onFailure { if (it is ActivityNotFoundException) notFound = true }
                 .getOrDefault(false)
             if (launched) return Result.Launched
         }
@@ -131,7 +131,7 @@ object MetadataEditBridge {
 
     private fun grantUri(context: Context, packageName: String, uri: Uri?) {
         if (uri == null) return
-        val _ = runCatching { context.grantUriPermission(packageName, uri, URI_GRANT_FLAGS) }
+        runCatching { context.grantUriPermission(packageName, uri, URI_GRANT_FLAGS) }.let {}
     }
 
     private fun Intent.putTrackExtras(

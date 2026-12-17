@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.res.AssetFileDescriptor

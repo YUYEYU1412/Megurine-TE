@@ -1,11 +1,12 @@
 package moe.megurine.music.music
-
 import android.annotation.SuppressLint
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,8 +22,6 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
 
 object MusicFreeRuntime {
     private const val CALL_TIMEOUT_MS = 25_000L
@@ -74,7 +73,7 @@ object MusicFreeRuntime {
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(target: WebView?, loadedUrl: String?) {
                         val finish = {
-                            val _ = runCatching { if (pageReady.isActive) pageReady.complete(Unit) }
+                            runCatching { if (pageReady.isActive) pageReady.complete(Unit) }.let {}
                         }
                         if (shim.isNotBlank()) {
                             evaluateJavascript(shim, { finish() })
@@ -99,7 +98,7 @@ object MusicFreeRuntime {
         @JavascriptInterface
         fun resolve(callId: String, json: String?) {
             pending.remove(callId)?.let { deferred ->
-                val _ = runCatching { if (deferred.isActive) deferred.complete(json) }
+                runCatching { if (deferred.isActive) deferred.complete(json) }.let {}
             }
         }
 
@@ -119,7 +118,7 @@ object MusicFreeRuntime {
             body: String?,
             binary: Boolean,
         ) {
-            val _ = httpScope.launch {
+            httpScope.launch {
                 val result = doHttp(url, method, headersJson, body, binary)
                 val js = buildString {
                     append("window.__mfHttpResolve(")

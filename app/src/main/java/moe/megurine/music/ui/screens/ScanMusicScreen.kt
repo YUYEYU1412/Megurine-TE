@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.screens
-
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -96,12 +95,12 @@ fun ScanMusicScreen(
         ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val _ = runCatching {
+        runCatching {
             context.contentResolver.takePersistableUriPermission(
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
-        }
+        }.let {}
         val raw = uri.toString()
         if (raw !in settings.scanFolders) {
             MusicLibrary.setScanFolders(settings.scanFolders + raw)
@@ -261,12 +260,12 @@ fun ScanMusicScreen(
             val raw = pendingRemoval
             pendingRemoval = null
             if (raw != null) {
-                val _ = runCatching {
+                runCatching {
                     context.contentResolver.releasePersistableUriPermission(
                         Uri.parse(raw),
                         Intent.FLAG_GRANT_READ_URI_PERMISSION,
                     )
-                }
+                }.let {}
                 MusicLibrary.setScanFolders(settings.scanFolders - raw)
             }
         },

@@ -1,5 +1,4 @@
-﻿package moe.megurine.music.music
-
+package moe.megurine.music.music
 import android.content.Context
 import java.io.File
 import org.json.JSONObject
@@ -78,6 +77,6 @@ object AppCache {
     }
 
     internal fun deleteDir(dir: File) {
-        val _ = runCatching { dir.deleteRecursively() }
+        runCatching { dir.deleteRecursively() }.let {}
     }
 }

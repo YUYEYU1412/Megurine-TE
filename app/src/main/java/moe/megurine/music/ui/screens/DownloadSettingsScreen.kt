@@ -1,7 +1,4 @@
 package moe.megurine.music.ui.screens
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
 import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -41,12 +40,12 @@ fun DownloadSettingsScreen(
 
     val folderLauncher = rememberLauncherForActivityResult(SystemDirectoryPicker()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val _ = runCatching {
+        runCatching {
             context.contentResolver.takePersistableUriPermission(
                 uri,
                 FLAG_GRANT_READ_URI_PERMISSION or FLAG_GRANT_WRITE_URI_PERMISSION,
             )
-        }
+        }.let {}
         val display = displayPathOfTreeUri(uri)?.let { if (it.endsWith('/')) it else "$it/" }
             ?: MusicSettings.DEFAULT_DOWNLOAD_PATH
         MusicLibrary.setDownloadPath(display, uri.toString())

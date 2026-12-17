@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -49,7 +48,7 @@ internal class SuperIslandLyricService : Service() {
             serviceRunning = false
             val intent = Intent(context, SuperIslandLyricService::class.java)
                 .setAction(ACTION_STOP)
-            val _ = runCatching { context.startService(intent) }
+            runCatching { context.startService(intent) }.let {}
         }
     }
 
@@ -87,9 +86,9 @@ internal class SuperIslandLyricService : Service() {
 
     private fun publish(notification: Notification) {
         ensureForeground()
-        val _ = runCatching {
+        runCatching {
             notificationManager.notify(SuperIslandLyricBridge.NOTIFICATION_ID, notification)
-        }
+        }.let {}
     }
 
     private fun ensureChannel() {
@@ -142,7 +141,7 @@ internal class SuperIslandLyricService : Service() {
         serviceRunning = false
         pendingNotification = null
         if (wasForeground) {
-            val _ = runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }.let {}
         }
         stopSelf()
     }

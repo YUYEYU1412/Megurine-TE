@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.net.Uri
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -8,8 +7,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject

@@ -1,7 +1,5 @@
 package moe.megurine.music.ui.components
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -12,10 +10,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,42 +25,44 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.megurine.music.music.CoverOverrideStore
 import moe.megurine.music.music.CoverSize
-import moe.megurine.music.music.NetCover
 import moe.megurine.music.music.MusicFreePlatforms
+import moe.megurine.music.music.NetCover
 import moe.megurine.music.music.PlaybackController
 import moe.megurine.music.music.Song
+import moe.megurine.music.music.StreamApi
 import moe.megurine.music.ui.effects.miuix.CardGlassStyle
 import moe.megurine.music.ui.effects.miuix.LocalCardGlassStyle
 import moe.megurine.music.ui.effects.miuix.cardGlass
 import moe.megurine.music.ui.utils.rememberSetting
-import moe.megurine.music.music.StreamApi
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.theme.Colors
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.Colors
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal val TrackCoverSize = 48.dp
 
@@ -277,7 +277,7 @@ fun TrackRow(
                         onClick = onMore,
                         contentAlignment = if (moreAlignEnd) Alignment.CenterEnd else Alignment.Center,
                     ) {
-                        androidx.compose.foundation.Image(
+                        Image(
                             imageVector = MiuixIcons.Symbol.More.toImageVector(),
                             contentDescription = "更多",
                             modifier = Modifier.size(24.dp),

@@ -1,7 +1,4 @@
 package moe.megurine.music.music
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
@@ -17,13 +14,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -36,7 +36,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,8 +50,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 
 data class WallpaperState(
     val hasImage: Boolean = false,
@@ -226,7 +226,7 @@ object WallpaperManager {
         if (::prefs.isInitialized) prefs.edit().putBoolean(KEY_ENABLED, value).apply()
     }
 
-    suspend fun setImage(context: Context, uri: Uri): Boolean = kotlinx.coroutines.withContext(Dispatchers.IO) {
+    suspend fun setImage(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
         try {
             init(context)
             val resolver = appContext.contentResolver
@@ -258,7 +258,7 @@ object WallpaperManager {
 
     fun clear() {
         if (::appContext.isInitialized) {
-            val _ = runCatching { file().delete() }
+            runCatching { file().delete() }.let {}
         }
         blurBase = null
         blurBaseVersion = -1
@@ -551,7 +551,7 @@ fun Modifier.fixedWallpaperRegion(
     refresh: (() -> Float)? = null,
 ): Modifier {
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    var positionInRoot by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var positionInRoot by remember { mutableStateOf(Offset.Zero) }
     val currentRefresh by rememberUpdatedState(refresh)
     return onGloballyPositioned { c ->
         coordinates = c

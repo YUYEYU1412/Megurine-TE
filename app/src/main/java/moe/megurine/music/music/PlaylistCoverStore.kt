@@ -1,10 +1,9 @@
 package moe.megurine.music.music
-
 import android.net.Uri
-import moe.megurine.music.HyperApp
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import moe.megurine.music.HyperApp
 
 object PlaylistCoverStore {
     private fun dir(): File =
@@ -31,10 +30,10 @@ object PlaylistCoverStore {
 
     fun delete(path: String) {
         if (path.isBlank()) return
-        val _ = runCatching {
+        runCatching {
             val file = File(path)
             if (file.parentFile?.absolutePath == dir().absolutePath) file.delete()
-        }
+        }.let {}
     }
 
     private fun save(playlistId: String, bytes: ByteArray): String? {

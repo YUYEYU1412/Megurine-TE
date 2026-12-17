@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.app.Notification
 import android.content.Context
 import android.os.Bundle

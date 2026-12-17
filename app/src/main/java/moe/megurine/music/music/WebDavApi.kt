@@ -1,14 +1,17 @@
 package moe.megurine.music.music
-
 import android.content.Context
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.StringReader
+import java.net.URI
 import java.text.SimpleDateFormat
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -347,7 +350,7 @@ object WebDavApi {
         return File(dir, "${song.id.hashCode().toString(16)}.$extension")
     }
 
-    private val inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val inFlight = ConcurrentHashMap.newKeySet<String>()
 
     suspend fun ensureOffline(context: Context, song: Song): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
@@ -396,10 +399,10 @@ object WebDavApi {
     private fun relativePath(href: String): String {
         val raw = href.substringBefore('?')
         val decodedPath = runCatching {
-            val uri = java.net.URI(raw)
+            val uri = URI(raw)
             if (uri.isAbsolute) uri.path.orEmpty() else Uri.decode(raw)
         }.getOrDefault(Uri.decode(raw))
-        val basePath = runCatching { java.net.URI(baseUrl()).path }.getOrDefault("").trimEnd('/')
+        val basePath = runCatching { URI(baseUrl()).path }.getOrDefault("").trimEnd('/')
         val marker = if (basePath.isBlank()) "/" else "$basePath/"
         val index = decodedPath.indexOf(marker, ignoreCase = true)
         if (index >= 0) return decodedPath.substring(index + marker.length).trim('/')
@@ -493,7 +496,7 @@ object WebDavApi {
     }
 
     private fun parseDavTime(value: String): Long = runCatching {
-        java.time.ZonedDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+        ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME)
             .toInstant()
             .toEpochMilli()
     }.getOrDefault(0L)

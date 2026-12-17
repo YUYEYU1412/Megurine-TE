@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.utils
-
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.PerformanceHintManager

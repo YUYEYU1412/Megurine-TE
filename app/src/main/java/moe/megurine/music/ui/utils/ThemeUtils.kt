@@ -1,7 +1,4 @@
 package moe.megurine.music.ui.utils
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
@@ -10,8 +7,10 @@ import android.view.WindowInsetsController
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
 internal const val ThemePrefsFile = "app_theme_prefs"

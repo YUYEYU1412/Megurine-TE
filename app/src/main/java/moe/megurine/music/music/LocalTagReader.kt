@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import java.io.File
 import java.io.FileInputStream
 import kotlin.math.min

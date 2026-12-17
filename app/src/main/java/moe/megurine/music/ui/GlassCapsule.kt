@@ -1,5 +1,4 @@
 package moe.megurine.music.ui
-
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.runtime.Stable
 import top.yukonga.miuix.kmp.material.GlassShape

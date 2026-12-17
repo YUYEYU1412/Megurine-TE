@@ -1,7 +1,4 @@
 package moe.megurine.music.ui.theme
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import android.content.SharedPreferences
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -12,8 +9,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.lerp
@@ -422,7 +421,7 @@ private fun rememberWallpaperSeedColor(enabled: Boolean, prefs: SharedPreference
 
 internal fun lerpColors(from: Colors, to: Colors, fraction: Float): Colors {
     val f = fraction.coerceIn(0f, 1f)
-    fun c(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color) = lerp(a, b, f)
+    fun c(a: Color, b: Color) = lerp(a, b, f)
     return from.copy(
         primary = c(from.primary, to.primary),
         onPrimary = c(from.onPrimary, to.onPrimary),

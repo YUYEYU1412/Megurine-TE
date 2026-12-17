@@ -1,6 +1,4 @@
 package moe.megurine.music.ui.player
-
-import androidx.compose.ui.platform.LocalLayoutDirection
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
@@ -11,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -20,8 +19,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.draw.drawBehind
 import moe.megurine.music.R
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -117,7 +116,7 @@ fun GlowProgress(
     glow: Boolean = true,
 ) {
     val context = LocalContext.current
-    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Rtl
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val glowPainter = remember(context) { lazy { runCatching { PlayerProgressGlow(context) }.getOrNull() } }
 
     Box(

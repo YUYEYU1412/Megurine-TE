@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.utils
-
 import android.icu.text.Transliterator
 import java.text.Collator
 import java.util.Comparator

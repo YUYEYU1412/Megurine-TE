@@ -1,5 +1,6 @@
 package moe.megurine.music.ui.effects.miuix
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -16,7 +17,7 @@ val LocalAdvancedMaterialEnabled = staticCompositionLocalOf { true }
 
 val LocalActiveBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
-val LocalPageBackdrop = staticCompositionLocalOf<androidx.compose.runtime.State<Backdrop?>?> { null }
+val LocalPageBackdrop = staticCompositionLocalOf<State<Backdrop?>?> { null }
 
 @Composable
 fun rememberAdvancedMaterialEnabled(): Boolean = rememberSetting { it.advancedMaterial }

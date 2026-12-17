@@ -1,5 +1,4 @@
-﻿package moe.megurine.music.music
-
+package moe.megurine.music.music
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -113,7 +112,7 @@ object AudioFocusMonitor {
             PlaybackController.unduckVolume()
         }
         focusRequest?.let { req ->
-            val _ = runCatching { audioManager?.abandonAudioFocusRequest(req) }
+            runCatching { audioManager?.abandonAudioFocusRequest(req) }.let {}
         }
         focusRequest = null
     }

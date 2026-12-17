@@ -1,12 +1,11 @@
 package moe.megurine.music.music
-
 import android.content.ContentUris
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
-import android.provider.MediaStore
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
@@ -90,7 +89,7 @@ object LocalLibrary {
             retriever.setDataSource(app, uri)
             extractAudioProps(retriever)
         }.getOrDefault(AudioProps(0, 0, 0))
-        val _ = runCatching { retriever.release() }
+        runCatching { retriever.release() }.let {}
         return props
     }
 
@@ -146,7 +145,7 @@ object LocalLibrary {
             if (size <= 0L && file?.isFile == true) size = file.length()
             if (added <= 0L && file != null) added = file.lastModified()
         } else {
-            val _ = runCatching {
+            runCatching {
                 app.contentResolver.query(uri, null, null, null, null)?.use { c ->
                     if (!c.moveToFirst()) return@use
                     val sizeCol = c.getColumnIndex(OpenableColumns.SIZE)
@@ -158,7 +157,7 @@ object LocalLibrary {
                         added = c.getLong(addedCol) * 1000L
                     }
                 }
-            }
+            }.let {}
         }
         return if (size == song.fileSizeBytes && added == song.addedAtMs) {
             song
@@ -190,12 +189,12 @@ object LocalLibrary {
             }.getOrDefault(listOf("external"))
 
             for (volume in volumes) {
-                val _ = runCatching { collectVolume(app, volume, found, skipShortAudio, minDurationMs) }
+                runCatching { collectVolume(app, volume, found, skipShortAudio, minDurationMs) }.let {}
                 _scannedCount.value = found.size
             }
 
             for (raw in customFolders) {
-                val _ = runCatching { collectTree(app, raw, found, skipShortAudio, minDurationMs) }
+                runCatching { collectTree(app, raw, found, skipShortAudio, minDurationMs) }.let {}
                 _scannedCount.value = found.size
             }
 
@@ -387,14 +386,14 @@ object LocalLibrary {
         var duration = 0L
         var props = AudioProps(0, 0, 0)
         val retriever = MediaMetadataRetriever()
-        val _ = runCatching {
+        runCatching {
             retriever.setDataSource(app, uri)
             duration = retriever
                 .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull() ?: 0L
             props = extractAudioProps(retriever)
-        }
-        val _ = runCatching { retriever.release() }
+        }.let {}
+        runCatching { retriever.release() }.let {}
         if (isRawTier(props)) return null
 
         val uriText = uri.toString()
@@ -449,14 +448,14 @@ object LocalLibrary {
         var duration = 0L
         var props = AudioProps(0, 0, 0)
         val retriever = MediaMetadataRetriever()
-        val _ = runCatching {
+        runCatching {
             retriever.setDataSource(file.absolutePath)
             duration = retriever
                 .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull() ?: 0L
             props = extractAudioProps(retriever)
-        }
-        val _ = runCatching { retriever.release() }
+        }.let {}
+        runCatching { retriever.release() }.let {}
         if (isRawTier(props)) return null
         val uriText = Uri.fromFile(file).toString()
         return Song(
@@ -481,7 +480,7 @@ object LocalLibrary {
     }
 
     private fun persist(app: Context, list: List<Song>) {
-        val _ = runCatching {
+        runCatching {
             val root = JSONObject()
                 .put("version", CACHE_VERSION)
                 .put("savedAt", System.currentTimeMillis())
@@ -493,7 +492,7 @@ object LocalLibrary {
                 target.delete()
                 temp.renameTo(target)
             }
-        }
+        }.let {}
     }
 }
 
@@ -514,11 +513,11 @@ internal object LocalArtwork {
         val dir = File(context.cacheDir, DIR).apply { if (!exists()) mkdirs() }
         val target = File(dir, digest(localUri) + ".img")
         if (target.isFile && target.length() > 0L) {
-            val _ = runCatching { target.setLastModified(System.currentTimeMillis()) }
+            runCatching { target.setLastModified(System.currentTimeMillis()) }.let {}
             return runCatching { target.readBytes() }.getOrNull()
         }
         val bytes = extract(context, localUri) ?: return null
-        val _ = runCatching { target.writeBytes(bytes) }
+        runCatching { target.writeBytes(bytes) }.let {}
         prune(dir)
         return bytes
     }
@@ -539,7 +538,7 @@ internal object LocalArtwork {
             }
             retriever.embeddedPicture
         } finally {
-            val _ = runCatching { retriever.release() }
+            runCatching { retriever.release() }
         }
     }.getOrNull()?.takeIf { it.size in 1024..(8 * 1024 * 1024) }
 
@@ -551,7 +550,7 @@ internal object LocalArtwork {
             if (count <= MAX_FILES && total <= MAX_BYTES) break
             total -= file.length()
             count--
-            val _ = runCatching { file.delete() }
+            runCatching { file.delete() }.let {}
         }
     }
 }

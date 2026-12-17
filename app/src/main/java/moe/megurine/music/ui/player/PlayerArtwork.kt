@@ -1,16 +1,15 @@
 package moe.megurine.music.ui.player
-
 import android.util.LruCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import moe.megurine.music.music.CoverLoader
-import moe.megurine.music.music.CoverSize
-import moe.megurine.music.ui.theme.extractArtworkColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import moe.megurine.music.music.CoverLoader
+import moe.megurine.music.music.CoverSize
+import moe.megurine.music.ui.theme.extractArtworkColor
 
 internal object PlayerArtwork {
     private val cache = object : LruCache<String, Pair<ImageBitmap, AlbumPalette?>>(4) {

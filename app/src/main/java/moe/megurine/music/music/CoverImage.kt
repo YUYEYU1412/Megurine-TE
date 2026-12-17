@@ -1,38 +1,43 @@
-﻿package moe.megurine.music.music
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
+package moe.megurine.music.music
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import moe.megurine.music.HyperApp
 import moe.megurine.music.ui.utils.rememberSetting
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -186,7 +191,7 @@ object CoverLoader {
         if (!file.isFile || file.length() <= 0L) return null
         val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
 
-        val _ = runCatching { file.setLastModified(System.currentTimeMillis()) }
+        runCatching { file.setLastModified(System.currentTimeMillis()) }.let {}
         return decodeLimited(bytes, maxSize, foreground)
     }
 
@@ -211,38 +216,38 @@ object CoverLoader {
     }
 
     private fun writeDisk(cacheKey: String, bytes: ByteArray) {
-        val _ = runCatching {
+        runCatching {
             val target = diskFile(cacheKey)
-            val tmp = java.io.File(target.parentFile, target.name + ".tmp")
+            val tmp = File(target.parentFile, target.name + ".tmp")
             tmp.writeBytes(bytes)
             if (!tmp.renameTo(target)) {
                 target.delete()
                 tmp.renameTo(target)
             }
-        }
+        }.let {}
     }
 
-    private fun diskFile(url: String): java.io.File {
+    private fun diskFile(url: String): File {
         val dir = diskDir()
-        val digest = java.security.MessageDigest.getInstance("MD5").digest(url.toByteArray())
+        val digest = MessageDigest.getInstance("MD5").digest(url.toByteArray())
         val name = buildString {
             digest.forEach { b -> append(((b.toInt() and 0xff) + 0x100).toString(16).substring(1)) }
         }
-        return java.io.File(dir, name)
+        return File(dir, name)
     }
 
-    private fun diskDir(): java.io.File =
-        java.io.File(moe.megurine.music.HyperApp.instance.cacheDir, AppCache.COVER_DIR)
+    private fun diskDir(): File =
+        File(HyperApp.instance.cacheDir, AppCache.COVER_DIR)
             .apply { if (!exists()) mkdirs() }
 
-    private val lastPruneAt = java.util.concurrent.atomic.AtomicLong(0L)
+    private val lastPruneAt = AtomicLong(0L)
 
     private fun pruneDisk() {
         val now = System.currentTimeMillis()
         val last = lastPruneAt.get()
         if (now - last < 30_000L) return
         if (!lastPruneAt.compareAndSet(last, now)) return
-        val _ = runCatching {
+        runCatching {
             val files = diskDir().listFiles()?.sortedBy { it.lastModified() } ?: return
             var total = files.sumOf { it.length() }
             var count = files.size
@@ -252,19 +257,19 @@ object CoverLoader {
                 count -= 1
                 f.delete()
             }
-        }
+        }.let {}
     }
 
     private suspend fun decodeLocal(url: String, maxSize: Int, foreground: Boolean): ImageBitmap? {
         val bytes = runCatching {
-            val app = moe.megurine.music.HyperApp.instance
+            val app = HyperApp.instance
             when {
                 LocalArtwork.isLocalArt(url) -> LocalArtwork.read(app, url)
                 url.startsWith("content://") ->
                     app.contentResolver.openInputStream(Uri.parse(url))?.use { it.readBytes() }
                 url.startsWith("file://") ->
-                    java.io.File(Uri.parse(url).path.orEmpty()).readBytes()
-                else -> java.io.File(url).readBytes()
+                    File(Uri.parse(url).path.orEmpty()).readBytes()
+                else -> File(url).readBytes()
             }
         }.getOrNull() ?: return null
         return decodeLimited(bytes, maxSize, foreground)
@@ -322,11 +327,11 @@ fun NetCover(
         if (!active) return@LaunchedEffect
         if (image != null || url == null) return@LaunchedEffect
 
-        if (!pinned) kotlinx.coroutines.delay(LIST_SETTLE_MS)
+        if (!pinned) delay(LIST_SETTLE_MS)
         if (!activeState.value) return@LaunchedEffect
 
         repeat(if (pinned) 1 else 2) { attempt ->
-            if (attempt > 0) kotlinx.coroutines.delay(400L)
+            if (attempt > 0) delay(400L)
             val loaded = CoverLoader.cached(url, maxSize, pinned)
                 ?: CoverLoader.load(url, maxSize, pinned, foreground = pinned)
             if (loaded != null) {
@@ -340,7 +345,7 @@ fun NetCover(
         modifier = modifier
             .clip(RoundedCornerShape(radius))
             .background(MiuixTheme.colorScheme.secondaryContainer),
-        contentAlignment = androidx.compose.ui.Alignment.Center,
+        contentAlignment = Alignment.Center,
     ) {
         if (placeholder) {
             Icon(

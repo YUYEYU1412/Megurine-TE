@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.effects.miuix
-
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween

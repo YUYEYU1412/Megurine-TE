@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow

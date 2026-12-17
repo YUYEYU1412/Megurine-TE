@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.net.Uri
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -356,7 +355,7 @@ internal class ListenMoeGateway(
 
     fun close() {
         running = false
-        val _ = runCatching { socket?.close() }
+        runCatching { socket?.close() }.let {}
         socket = null
         output = null
         heartbeat?.interrupt()
@@ -380,10 +379,10 @@ internal class ListenMoeGateway(
                     onFailed()
                 }
                 attempt++
-                val _ = runCatching { Thread.sleep((1500L * attempt).coerceAtMost(10_000L)) }
+                runCatching { Thread.sleep((1500L * attempt).coerceAtMost(10_000L)) }.let {}
             } finally {
                 output = null
-                val _ = runCatching { socket?.close() }
+                runCatching { socket?.close() }.let {}
                 socket = null
             }
         }
@@ -452,7 +451,7 @@ internal class ListenMoeGateway(
                     break
                 }
                 if (!running) break
-                val _ = runCatching { writeFrame(0x1, """{"op":9}""".toByteArray()) }
+                runCatching { writeFrame(0x1, """{"op":9}""".toByteArray()) }.let {}
             }
         }, "listen-moe-heartbeat").apply {
             isDaemon = true
@@ -502,10 +501,10 @@ internal class ListenMoeGateway(
                     }
                 }
                 0x9 -> {
-                    val _ = runCatching { writeFrame(0xA, payload) }
+                    runCatching { writeFrame(0xA, payload) }.let {}
                 }
                 0x8 -> {
-                    val _ = runCatching { writeFrame(0x8, ByteArray(0)) }
+                    runCatching { writeFrame(0x8, ByteArray(0)) }.let {}
                     throw IOException("连接已关闭")
                 }
             }

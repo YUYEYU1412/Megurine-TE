@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.ForwardingSimpleBasePlayer
@@ -56,7 +55,7 @@ internal class RadioSessionPlayer(player: Player) : ForwardingSimpleBasePlayer(p
             metadata.setArtist(song.artist.ifBlank { "LISTEN.moe" })
             if (song.album.isNotBlank()) metadata.setAlbumTitle(song.album)
             if (song.cover.isNotBlank()) {
-                val _ = runCatching { metadata.setArtworkUri(Uri.parse(song.cover)) }
+                runCatching { metadata.setArtworkUri(Uri.parse(song.cover)) }.let {}
             }
             if (song.durationMs > 0L) metadata.setDurationMs(song.durationMs)
         }

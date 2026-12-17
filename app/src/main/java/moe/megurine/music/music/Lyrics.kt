@@ -1,10 +1,10 @@
 package moe.megurine.music.music
-
+import java.io.StringReader
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.math.abs
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
-import java.io.StringReader
-import javax.xml.parsers.DocumentBuilderFactory
 
 data class LyricWord(
     val startTimeMs: Long,
@@ -98,7 +98,7 @@ private class TimeIndex<T>(map: Map<Long, T>) {
             time - before <= after - time -> before
             else -> after
         } ?: return null
-        return if (kotlin.math.abs(nearest - time) <= window) values[nearest] else null
+        return if (abs(nearest - time) <= window) values[nearest] else null
     }
 }
 
@@ -306,9 +306,9 @@ private fun looksLikeTtml(raw: String?): Boolean {
 private fun ttmlFactory(): DocumentBuilderFactory = DocumentBuilderFactory.newInstance().apply {
     isNamespaceAware = true
     isExpandEntityReferences = false
-    val _ = runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-    val _ = runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-    val _ = runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+    runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }.let {}
+    runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }.let {}
+    runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }.let {}
 }
 
 private fun parseTtml(raw: String): List<LyricLine> {

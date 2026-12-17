@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

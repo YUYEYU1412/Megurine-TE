@@ -1,6 +1,6 @@
 package moe.megurine.music.music
-
 import androidx.compose.runtime.mutableStateMapOf
+import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -160,7 +160,7 @@ internal object CoverResolver {
     fun forUrl(url: String, size: Int): String {
         val raw = CoverUrls.of(url)
         if (raw.isBlank() || CoverUrls.isLocal(raw) || !CoverUrls.isHttp(raw)) return raw
-        val host = runCatching { java.net.URI(raw).host.orEmpty() }.getOrDefault("")
+        val host = runCatching { URI(raw).host.orEmpty() }.getOrDefault("")
         val platform = when {
             host.contains("126.net") || host.contains("163.com") -> MusicFreePlatforms.NETEASE
             host.contains("gtimg.cn") || host.contains("qq.com") -> MusicFreePlatforms.QQ

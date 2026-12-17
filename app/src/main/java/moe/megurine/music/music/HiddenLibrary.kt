@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow

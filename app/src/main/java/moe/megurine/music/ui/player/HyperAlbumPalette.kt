@@ -1,20 +1,20 @@
 package moe.megurine.music.ui.player
-
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.ui.graphics.Color as ComposeColor
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 data class AlbumPalette(
-    val dominant: androidx.compose.ui.graphics.Color,
-    val secondary: androidx.compose.ui.graphics.Color,
-    val top: androidx.compose.ui.graphics.Color,
-    val middle: androidx.compose.ui.graphics.Color,
-    val bottom: androidx.compose.ui.graphics.Color,
-    val accent: androidx.compose.ui.graphics.Color,
-    val flow: List<androidx.compose.ui.graphics.Color> = emptyList(),
+    val dominant: ComposeColor,
+    val secondary: ComposeColor,
+    val top: ComposeColor,
+    val middle: ComposeColor,
+    val bottom: ComposeColor,
+    val accent: ComposeColor,
+    val flow: List<ComposeColor> = emptyList(),
 )
 
 object AlbumPaletteExtractor {
@@ -109,26 +109,26 @@ object AlbumPaletteExtractor {
         val secondaryHue = if (abs(secHsl[0] - hue) < 1f) (hue + 24f) % 360f else secHsl[0]
 
         return AlbumPalette(
-            dominant = androidx.compose.ui.graphics.Color(dominantArgb),
-            secondary = androidx.compose.ui.graphics.Color(
+            dominant = ComposeColor(dominantArgb),
+            secondary = ComposeColor(
                 hslToColor(secondaryHue, secHsl[1].coerceIn(0.20f, 0.90f), 0.34f)
             ),
-            top = androidx.compose.ui.graphics.Color(
+            top = ComposeColor(
                 hslToColor(hue, (saturation * 0.78f).coerceIn(0.16f, 0.80f), 0.30f)
             ),
-            middle = androidx.compose.ui.graphics.Color(
+            middle = ComposeColor(
                 hslToColor(secondaryHue, (secHsl[1] * 0.72f).coerceIn(0.14f, 0.74f), 0.17f)
             ),
-            bottom = androidx.compose.ui.graphics.Color(
+            bottom = ComposeColor(
                 hslToColor(hue, (saturation * 0.55f).coerceIn(0.10f, 0.60f), 0.075f)
             ),
-            accent = androidx.compose.ui.graphics.Color(
+            accent = ComposeColor(
                 hslToColor(hue, max(saturation, 0.55f).coerceAtMost(0.95f), 0.68f)
             ),
             flow = listOf(
-                androidx.compose.ui.graphics.Color(dominantArgb),
-                androidx.compose.ui.graphics.Color(secondaryArgb),
-            ) + extraArgb.map { androidx.compose.ui.graphics.Color(it) },
+                ComposeColor(dominantArgb),
+                ComposeColor(secondaryArgb),
+            ) + extraArgb.map { ComposeColor(it) },
         )
     }
 

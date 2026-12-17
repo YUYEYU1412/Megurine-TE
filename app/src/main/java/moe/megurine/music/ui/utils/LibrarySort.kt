@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.utils
-
 import moe.megurine.music.music.Song
 
 enum class LibrarySortKey(val label: String) {

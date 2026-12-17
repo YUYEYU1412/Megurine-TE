@@ -1,5 +1,8 @@
 package moe.megurine.music.music
-
+import java.io.File
+import java.net.URI
+import java.security.MessageDigest
+import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,9 +13,6 @@ import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.security.MessageDigest
-import java.util.zip.ZipInputStream
 
 data class LyricoPlugin(
     val platform: String,
@@ -117,7 +117,7 @@ object LyricoPlugins {
     fun preloadAsync() {
         if (loaded) return
         Thread({
-            val _ = runCatching { load() }
+            runCatching { load() }.let {}
         }, "lyrico-plugin-preload").start()
     }
 
@@ -316,7 +316,7 @@ object LyricoPlugins {
     }
 
     private fun mirrorOf(url: String): Boolean {
-        val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty().lowercase()
+        val host = runCatching { URI(url).host }.getOrNull().orEmpty().lowercase()
         return host == "github.com" || host == "raw.githubusercontent.com" || host == "api.github.com"
     }
 
@@ -399,8 +399,8 @@ object LyricoPlugins {
     }
 
     private fun deleteDir(dir: File) {
-        val _ = runCatching {
+        runCatching {
             if (dir.isDirectory) dir.deleteRecursively() else dir.delete()
-        }
+        }.let {}
     }
 }

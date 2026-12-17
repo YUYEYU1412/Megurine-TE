@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.content.Context
 import android.net.Uri
 import androidx.media3.common.C
@@ -13,8 +12,8 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.SimpleCache
-import java.io.IOException
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +61,7 @@ object MediaCache {
         if (!trimScheduled.compareAndSet(false, true)) return
         trimScope.launch {
             delay(300)
-            val _ = runCatching { trimToLimit(context.applicationContext) }
+            runCatching { trimToLimit(context.applicationContext) }.let {}
             trimScheduled.set(false)
         }
     }
@@ -78,7 +77,7 @@ object MediaCache {
         if (total <= limit) return
         spans.sortedBy { it.lastTouchTimestamp }.forEach { span ->
             if (total <= limit) return@forEach
-            val _ = runCatching { current.removeSpan(span) }
+            runCatching { current.removeSpan(span) }.let {}
             total -= span.length
         }
     }
@@ -117,28 +116,28 @@ object MediaCache {
     fun removeByLocalUris(context: Context, uris: Collection<String>) {
         if (uris.isEmpty()) return
         ensureContext(context)
-        val _ = runCatching {
+        runCatching {
             val c = cache(context)
             c.keys.toList().forEach { key ->
                 if (key in uris) c.removeResource(key)
             }
-        }
+        }.let {}
     }
 
     fun clear(context: Context) {
         ensureContext(context)
 
-        val _ = runCatching {
+        runCatching {
             val c = cache(context)
             c.keys.toList().forEach { key -> c.removeResource(key) }
-        }
+        }.let {}
         clearSuspects(context)
         StreamApi.clearHttpCache()
     }
 
     fun removeVirtualKey(context: Context, key: String) {
         ensureContext(context)
-        val _ = runCatching {
+        runCatching {
             val c = cache(context)
 
             c.removeResource(key)
@@ -161,7 +160,7 @@ object MediaCache {
                     }
                 }
             }
-        }
+        }.let {}
     }
 
     private const val SUSPECT_PREFS = "stream_suspect"
@@ -184,11 +183,11 @@ object MediaCache {
     }
 
     private fun persistSuspects(context: Context, set: MutableSet<String>) {
-        val _ = runCatching {
+        runCatching {
             context.applicationContext
                 .getSharedPreferences(SUSPECT_PREFS, Context.MODE_PRIVATE)
                 .edit().putStringSet(SUSPECT_KEY, HashSet(set)).apply()
-        }
+        }.let {}
     }
 
     private fun cacheKeyOf(uri: String): String =
@@ -216,11 +215,11 @@ object MediaCache {
     private fun clearSuspects(context: Context) {
         synchronized(this) {
             suspectKeys = HashSet()
-            val _ = runCatching {
+            runCatching {
                 context.applicationContext
                     .getSharedPreferences(SUSPECT_PREFS, Context.MODE_PRIVATE)
                     .edit().clear().apply()
-            }
+            }.let {}
         }
     }
 
@@ -324,12 +323,12 @@ object MediaCache {
                         )
                     }.getOrDefault(C.LENGTH_UNSET.toLong())
                     if (indexed != C.LENGTH_UNSET.toLong() && indexed != total) {
-                        val _ = runCatching {
+                        runCatching {
                             val mutations = ContentMetadataMutations()
                             mutations.remove(ContentMetadata.KEY_CONTENT_LENGTH)
                             cache(HyperApp.instance)
                                 .applyContentMetadataMutations(cacheKey, mutations)
-                        }
+                        }.let {}
                         MediaCache.markSuspect(HyperApp.instance, cacheKey)
                     }
                 }

@@ -1,214 +1,27 @@
 package moe.megurine.music.music
-
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import androidx.compose.runtime.mutableStateMapOf
 import java.io.File
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
+import java.util.Collections
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import moe.megurine.music.HyperApp
 import org.json.JSONArray
 import org.json.JSONObject
-
-internal class MediaSource(
-    val url: String,
-    val size: Long,
-    val headers: Map<String, String>,
-)
-
-internal object SourceApi {
-    private val items = LruCacheMap<String, String>(3000)
-
-    private fun keyOf(pluginId: String, songId: String) = "$pluginId\u0001$songId"
-
-    fun textOf(item: JSONObject, vararg keys: String): String {
-        for (key in keys) {
-            when (val value = item.opt(key)) {
-                is String -> if (value.isNotBlank()) return SongText.decode(value)
-                is Number -> return value.toString()
-            }
-        }
-        return ""
-    }
-
-    fun asObject(raw: String?): JSONObject? =
-        raw?.takeIf { it.trimStart().startsWith("{") }
-            ?.let { runCatching { JSONObject(it) }.getOrNull() }
-
-    suspend fun call(plugin: MusicFreePlugin, method: String, vararg args: Any?): JSONObject? =
-        asObject(MusicFreeRuntime.call(plugin.id, method, *args))
-
-    suspend fun callArray(plugin: MusicFreePlugin, method: String, vararg args: Any?): JSONArray? {
-        val raw = MusicFreeRuntime.call(plugin.id, method, *args) ?: return null
-        return raw.takeIf { it.trimStart().startsWith("[") }
-            ?.let { runCatching { JSONArray(it) }.getOrNull() }
-    }
-
-    fun rememberItem(plugin: MusicFreePlugin, item: JSONObject) {
-        val id = textOf(item, "id")
-        if (id.isBlank()) return
-        items[keyOf(plugin.id, id)] = item.toString()
-    }
-
-    fun rememberRaw(plugin: MusicFreePlugin, raw: String) {
-        val item = asObject(raw) ?: return
-        rememberItem(plugin, item)
-    }
-
-    fun cachedItem(pluginId: String, songId: String): JSONObject? =
-        items[keyOf(pluginId, songId)]?.let { runCatching { JSONObject(it) }.getOrNull() }
-
-    fun itemFor(id: String, plugin: MusicFreePlugin, title: String = "", artist: String = ""): JSONObject {
-        val item = cachedItem(plugin.id, id) ?: JSONObject()
-        if (item.optString("id").isBlank()) item.put("id", id)
-        if (item.optString("title").isBlank() && title.isNotBlank()) item.put("title", title)
-        if (item.optString("artist").isBlank() && artist.isNotBlank()) item.put("artist", artist)
-        return item
-    }
-
-    fun clear() = items.clear()
-
-    fun enabled(pluginId: String): MusicFreePlugin? =
-        MusicFreePluginStore.enabledPlugins().firstOrNull { it.id == pluginId }
-
-    fun platformOf(source: String?): String =
-        MusicFreeRuntime.parseSource(source.orEmpty())?.first.orEmpty()
-
-    private fun durationOf(item: JSONObject): Long {
-        val raw = textOf(item, "duration")
-        if (raw.isBlank()) return 0L
-        if (raw.contains(":")) {
-            var ms = 0L
-            for (part in raw.split(":")) ms = ms * 60 + (part.toLongOrNull() ?: 0L)
-            return ms * 1000L
-        }
-        val value = raw.toLongOrNull() ?: return 0L
-        return if (value in 1..10_000) value * 1000L else value
-    }
-
-    fun songFrom(item: JSONObject, plugin: MusicFreePlugin): Song? {
-        val id = textOf(item, "id")
-        if (id.isBlank()) return null
-        val platform = MusicFreePlatforms.normalize(textOf(item, "platform").ifBlank { plugin.name })
-        val artist = textOf(item, "artist")
-        val artists = SongText.splitArtists(artist, platform)
-        val artwork = textOf(item, "artwork", "coverImg")
-        rememberItem(plugin, item)
-        return Song(
-            id = id,
-            name = textOf(item, "title").ifBlank { "未知歌曲" },
-            artists = artists.ifEmpty { listOf("未知艺术家") },
-            album = textOf(item, "album"),
-            picId = "",
-            lyricId = id,
-            durationMs = durationOf(item),
-            source = MusicFreeRuntime.sourceOf(plugin.id, platform),
-            cover = CoverUrls.fromSource(artwork),
-            artistIds = listOfNotNull(
-                textOf(item, "artistId", "singerId", "singerMID", "artistMid")
-                    .takeIf { it.isNotBlank() },
-            ),
-            popularity = textOf(item, "playCount").toIntOrNull() ?: 0,
-            albumId = textOf(item, "albumId", "albumid", "albumID", "albumMID"),
-            albumMid = textOf(item, "albumMid", "albummid", "albumMID"),
-            songMid = textOf(item, "songmid", "songMid", "mid"),
-        )
-    }
-
-    suspend fun search(plugin: MusicFreePlugin, keyword: String, type: String, page: Int): List<JSONObject> {
-        val kw = keyword.trim()
-        if (kw.isBlank()) return emptyList()
-        val obj = call(plugin, "search", kw, page, type) ?: return emptyList()
-        val arr = obj.optJSONArray("data") ?: return emptyList()
-        return (0 until arr.length()).mapNotNull { i ->
-            val item = arr.optJSONObject(i) ?: return@mapNotNull null
-            rememberItem(plugin, item)
-            item
-        }
-    }
-
-    suspend fun songs(plugin: MusicFreePlugin, keyword: String, page: Int): List<Song> =
-        search(plugin, keyword, "music", page).mapNotNull { songFrom(it, plugin) }.distinctBy { it.id }
-
-    suspend fun media(plugin: MusicFreePlugin, item: JSONObject, br: Int): MediaSource? {
-        val obj = call(plugin, "getMediaSource", item, qualityOf(br)) ?: return null
-        val url = textOf(obj, "url").trim()
-        if (!CoverUrls.isHttp(url)) return null
-        val headers = LinkedHashMap<String, String>()
-        obj.optJSONObject("headers")?.let { node ->
-            val names = node.names()
-            if (names != null) {
-                for (i in 0 until names.length()) {
-                    val key = names.optString(i)
-                    val value = node.optString(key)
-                    if (key.isNotBlank() && value.isNotBlank()) headers[key] = value
-                }
-            }
-        }
-        return MediaSource(url, textOf(obj, "size").toLongOrNull() ?: 0L, headers)
-    }
-
-    fun qualityOf(br: Int): String = when {
-        br <= 0 -> "high"
-        br <= 128 -> "low"
-        br <= 192 -> "standard"
-        br <= 320 -> "high"
-        else -> "super"
-    }
-
-    suspend fun lyric(plugin: MusicFreePlugin, item: JSONObject): LyricResult? {
-        val obj = call(plugin, "getLyric", item) ?: return null
-        val lyric = textOf(obj, "rawLrc")
-        if (lyric.isBlank()) return null
-        return LyricResult(
-            lyric = lyric,
-            translation = textOf(obj, "translation"),
-            roman = textOf(obj, "romanization"),
-        )
-    }
-
-    suspend fun comments(plugin: MusicFreePlugin, item: JSONObject, page: Int): CommentPage {
-        val obj = call(plugin, "getMusicComments", item, page) ?: return CommentPage(endReached = true)
-        val arr = obj.optJSONArray("data")
-            ?: obj.optJSONArray("comments")
-            ?: return CommentPage(endReached = true)
-        val out = ArrayList<SongComment>(arr.length())
-        for (i in 0 until arr.length()) {
-            val c = arr.optJSONObject(i) ?: continue
-            val content = textOf(c, "comment")
-            if (content.isBlank()) continue
-            val user = c.optJSONObject("user")
-            val time = normalizeTime(c.optLong("createAt", 0L))
-            out += SongComment(
-                userName = textOf(c, "nickName")
-                    .ifBlank { user?.let { textOf(it, "nickname") }.orEmpty() }
-                    .ifBlank { "匿名用户" },
-                content = content,
-                timeMs = time,
-                dateText = if (time <= 0L) "" else SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(Date(time)),
-                likedCount = c.optInt("like", 0),
-                commentId = textOf(c, "id").toLongOrNull() ?: 0L,
-                isHot = c.optBoolean("isHot", false),
-                location = textOf(c, "location"),
-            )
-        }
-        val end = obj.optBoolean("isEnd", out.isEmpty())
-        return CommentPage(comments = out, cursor = page.toLong(), endReached = end)
-    }
-
-    private fun normalizeTime(raw: Long): Long =
-        if (raw in 1..9_999_999_999L) raw * 1000L else raw
-}
 
 object StreamApi {
     const val NETEASE = "netease"
@@ -625,8 +438,8 @@ object StreamApi {
         } else {
             allTabs
         }
-        val pool = java.util.Collections.synchronizedMap(LinkedHashMap<String, TrendItem>())
-        val gates = kotlinx.coroutines.sync.Semaphore(4)
+        val pool = Collections.synchronizedMap(LinkedHashMap<String, TrendItem>())
+        val gates = Semaphore(4)
         coroutineScope {
             tabs.forEach { tab ->
                 launch {
@@ -954,9 +767,9 @@ object StreamApi {
     private val pinnedOrders = ConcurrentHashMap<String, List<String>>()
     private val preferredPlugins = ConcurrentHashMap<String, String>()
     private val misses = LruCacheMap<String, Boolean>(2048)
-    private val actualPlatforms = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    private val actualPlatforms = mutableStateMapOf<String, String>()
     private val streamPlugins = ConcurrentHashMap<String, String>()
-    private val streamItemIds = ConcurrentHashMap<String, String>()
+    internal val streamItemIds = ConcurrentHashMap<String, String>()
     private val sourceOverrides = ConcurrentHashMap<String, SourceOverride>()
 
     private const val PREFERRED_PREFS = "preferred_source"
@@ -981,7 +794,7 @@ object StreamApi {
         preferredPrefs = prefs
         val raw = prefs.getString(PREFERRED_KEY, null).orEmpty()
         if (raw.isBlank()) return
-        val _ = runCatching {
+        runCatching {
             val obj = JSONObject(raw)
             val names = obj.names() ?: return@runCatching
             for (i in 0 until names.length()) {
@@ -989,15 +802,15 @@ object StreamApi {
                 val pluginId = obj.optString(songId)
                 if (songId.isNotBlank() && pluginId.isNotBlank()) preferredPlugins[songId] = pluginId
             }
-        }
+        }.let {}
     }
 
     private fun persistPreferredSources() {
         val obj = JSONObject()
         preferredPlugins.forEach { (songId, pluginId) -> obj.put(songId, pluginId) }
-        val _ = runCatching {
+        runCatching {
             preferredPrefs().edit().putString(PREFERRED_KEY, obj.toString()).apply()
-        }
+        }.let {}
     }
 
     private class UrlEntry(val url: String, val at: Long)
@@ -1203,15 +1016,15 @@ object StreamApi {
         if (song == null || song.isLocal || song.isCloud || song.id.isBlank()) return
         if (song.isMusicFree) {
             if (cachedStreamUrl(song.id, br, song.source) == null) {
-                val _ = runCatching { resolveStreamUrl(song.id, br, song.source) }
+                runCatching { resolveStreamUrl(song.id, br, song.source) }.let {}
             }
             return
         }
         if (cachedStreamUrl(song.id, br, AUTO_SOURCE) == null) {
             val title = switchTitle(song)
-            val _ = runCatching {
+            runCatching {
                 resolveAutoStreamUrl(song.id, br, title, song.artistText, song.album, limit = 1)
-            }
+            }.let {}
         }
     }
 
@@ -1276,7 +1089,7 @@ object StreamApi {
     }
 
     private fun durationClose(left: Long, right: Long): Boolean =
-        left <= 0L || right <= 0L || kotlin.math.abs(left - right) <= MATCH_DURATION_TOLERANCE_MS
+        left <= 0L || right <= 0L || abs(left - right) <= MATCH_DURATION_TOLERANCE_MS
 
     private fun pickMatched(
         candidates: List<Song>,
@@ -1483,153 +1296,15 @@ object StreamApi {
         PlaybackController.refreshLiveLyric()
     }
 
-    private val lyricCache = LruCacheMap<String, LyricResult>(64)
-    private val lyricTags = LruCacheMap<String, String>(64)
-    private val lyricOverrides = ConcurrentHashMap<String, LyricResult>()
-    private val lyricOverrideScanned = ConcurrentHashMap.newKeySet<String>()
-
-    fun lyricTag(song: Song): String {
-        val base = if (song.isLocal || song.isCloud || song.isRadio) {
-            song.lyricId.ifBlank { song.id }
-        } else {
-            val plugin = streamPluginId(song).orEmpty()
-            val item = song.lyricId.ifBlank { song.id }
-            if (plugin.isBlank()) item else "$plugin@$item"
-        }
-        val override = lyricOverrides[lyricOverrideKey(song)] ?: return base
-        return base + "@lyrico" + override.lyric.hashCode()
-    }
-
-    fun cachedLyric(song: Song): LyricResult? = lyricOverrideOf(song) ?: lyricCache[lyricTag(song)]
-
-    fun setLyricOverride(song: Song, result: LyricResult) {
-        if (song.id.isBlank() || result.lyric.isBlank()) return
-        val key = lyricOverrideKey(song)
-        lyricOverrides[key] = result
-        lyricOverrideScanned.add(key)
-        val _ = runCatching {
-            val payload = JSONObject()
-                .put("lyric", result.lyric)
-                .put("translation", result.translation)
-                .put("roman", result.roman)
-            val file = lyricOverrideFile(song)
-            val temp = File(file.parentFile, "${file.name}.tmp")
-            temp.writeText(payload.toString())
-            if (!temp.renameTo(file)) {
-                file.delete()
-                temp.renameTo(file)
-            }
-        }
-    }
-
-    private fun lyricOverrideKey(song: Song): String = song.source + "@" + song.id
-
-    private fun lyricOverrideDir(): File =
-        File(HyperApp.instance.filesDir, "lyric_override").apply { if (!exists()) mkdirs() }
-
-    private fun lyricOverrideFile(song: Song): File {
-        val digest = MessageDigest.getInstance("MD5").digest(lyricOverrideKey(song).toByteArray())
-        val name = buildString {
-            digest.forEach { byte -> append(((byte.toInt() and 0xff) + 0x100).toString(16).substring(1)) }
-        }
-        return File(lyricOverrideDir(), name)
-    }
-
-    private fun lyricOverrideOf(song: Song): LyricResult? {
-        if (song.id.isBlank()) return null
-        val key = lyricOverrideKey(song)
-        lyricOverrides[key]?.let { return it }
-        if (!lyricOverrideScanned.add(key)) return null
-        val file = lyricOverrideFile(song)
-        if (!file.isFile) return null
-        val payload = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return null
-        val lyric = payload.optString("lyric")
-        if (lyric.isBlank()) return null
-        val result = LyricResult(lyric, payload.optString("translation"), payload.optString("roman"))
-        lyricOverrides[key] = result
-        return result
-    }
-
-    fun dropLyricCache(songId: String) {
-        if (songId.isBlank()) return
-        lyricTags.remove(songId)?.let { lyricCache.remove(it) }
-    }
-
-    fun cacheLyric(song: Song, result: LyricResult) = putLyricMemory(song, result)
-
-    suspend fun fullLyric(song: Song): LyricResult? = withContext(Dispatchers.IO) {
-        if (song.isLocal || song.isCloud || song.isRadio) return@withContext null
-        cachedLyric(song)?.let { return@withContext it }
-        readLyricDisk(song)?.let {
-            putLyricMemory(song, it)
-            return@withContext it
-        }
-        val pluginId = streamPluginId(song) ?: MusicFreeRuntime.parseSource(song.source)?.second
-            ?: return@withContext null
-        val target = SourceApi.enabled(pluginId) ?: return@withContext null
-        val item = SourceApi.itemFor(streamItemIds[song.id] ?: song.id, target, song.name, song.artistText)
-        val fetched = SourceApi.lyric(target, item) ?: return@withContext null
-        putLyricMemory(song, fetched)
-        writeLyricDisk(song, fetched)
-        fetched
-    }
-
-    private fun putLyricMemory(song: Song, result: LyricResult) {
-        lyricCache[lyricTag(song)] = result
-        lyricTags[song.id] = lyricTag(song)
-    }
-
-    private fun lyricDiskDir(): File =
-        File(HyperApp.instance.cacheDir, AppCache.LYRIC_DIR).apply { if (!exists()) mkdirs() }
-
-    private fun lyricDiskFile(song: Song): File {
-        val key = song.source + "@" + lyricTag(song)
-        val digest = MessageDigest.getInstance("MD5").digest(key.toByteArray())
-        val name = buildString {
-            digest.forEach { b -> append(((b.toInt() and 0xff) + 0x100).toString(16).substring(1)) }
-        }
-        return File(lyricDiskDir(), name)
-    }
-
-    private fun readLyricDisk(song: Song): LyricResult? {
-        val file = lyricDiskFile(song)
-        if (!file.isFile || file.length() <= 0L) return null
-        val obj = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return null
-        val lyric = obj.optString("lyric")
-        if (lyric.isBlank()) return null
-        val _ = runCatching { file.setLastModified(System.currentTimeMillis()) }
-        return LyricResult(lyric, obj.optString("translation"), obj.optString("roman"))
-    }
-
-    private fun writeLyricDisk(song: Song, result: LyricResult) {
-        val _ = runCatching {
-            val obj = JSONObject()
-                .put("lyric", result.lyric)
-                .put("translation", result.translation)
-                .put("roman", result.roman)
-            lyricDiskFile(song).writeText(obj.toString())
-        }
-    }
-
-    fun clearLyricCache() {
-        lyricCache.clear()
-        lyricTags.clear()
-        val _ = runCatching { AppCache.deleteDir(lyricDiskDir()) }
-    }
-
-    fun clearLyricOverrides() {
-        lyricOverrides.clear()
-        lyricOverrideScanned.clear()
-        val _ = runCatching { AppCache.deleteDir(lyricOverrideDir()) }
-    }
-
-    fun lyricOverrideBytes(): Long {
-        val dir = File(HyperApp.instance.filesDir, "lyric_override")
-        if (!dir.isDirectory) return 0L
-        return runCatching { dir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L }
-            .getOrDefault(0L)
-    }
-
+    fun lyricTag(song: Song): String = StreamLyricStore.lyricTag(song)
+    fun cachedLyric(song: Song): LyricResult? = StreamLyricStore.cachedLyric(song)
+    fun setLyricOverride(song: Song, result: LyricResult) = StreamLyricStore.setLyricOverride(song, result)
+    fun dropLyricCache(songId: String) = StreamLyricStore.dropLyricCache(songId)
+    fun cacheLyric(song: Song, result: LyricResult) = StreamLyricStore.cacheLyric(song, result)
+    suspend fun fullLyric(song: Song): LyricResult? = StreamLyricStore.fullLyric(song)
+    fun clearLyricCache() = StreamLyricStore.clearLyricCache()
+    fun clearLyricOverrides() = StreamLyricStore.clearLyricOverrides()
+    fun lyricOverrideBytes(): Long = StreamLyricStore.lyricOverrideBytes()
     private val commentPlugins = ConcurrentHashMap<String, String>()
     private val commentSeen = LruCacheMap<String, MutableSet<Long>>(64)
 
@@ -1690,8 +1365,8 @@ object StreamApi {
         rankingCache.clear()
         topListItems.clear()
         sheetRawCache.clear()
-        val _ = runCatching { boardCacheFile().delete() }
-        val _ = runCatching { rankingCacheFile().delete() }
+        runCatching { boardCacheFile().delete() }.let {}
+        runCatching { rankingCacheFile().delete() }.let {}
         clearLyricCache()
         clearHttpCache()
     }

@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore

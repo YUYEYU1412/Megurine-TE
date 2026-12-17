@@ -1,5 +1,5 @@
 package moe.megurine.music.music
-
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -32,9 +32,9 @@ object MeloxBridge {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             clipData = ClipData.newRawUri("audio", uri)
         }
-        val _ = runCatching {
+        runCatching {
             context.grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
+        }.let {}
         return runCatching {
             StrictMode.setVmPolicy(
                 StrictMode.VmPolicy.Builder().detectFileUriExposure().penaltyLog().build(),
@@ -42,7 +42,7 @@ object MeloxBridge {
             context.startActivity(intent)
             Result.Launched
         }.getOrElse {
-            if (it is android.content.ActivityNotFoundException) Result.NotInstalled else Result.Failed
+            if (it is ActivityNotFoundException) Result.NotInstalled else Result.Failed
         }
     }
 

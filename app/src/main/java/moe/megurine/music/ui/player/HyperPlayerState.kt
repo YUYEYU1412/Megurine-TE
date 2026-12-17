@@ -1,19 +1,18 @@
 package moe.megurine.music.ui.player
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlin.math.roundToLong
+import kotlinx.coroutines.CoroutineScope
 import moe.megurine.music.music.CoverResolver
 import moe.megurine.music.music.PlayMode
 import moe.megurine.music.music.PlaybackController
 import moe.megurine.music.music.PlaybackUiState
-import kotlin.math.roundToLong
-import kotlinx.coroutines.CoroutineScope
 
 data class PlayerTrack(
     val title: String,

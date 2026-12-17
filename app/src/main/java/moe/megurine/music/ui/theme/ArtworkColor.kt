@@ -1,6 +1,6 @@
 package moe.megurine.music.ui.theme
-
 import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
 import androidx.compose.ui.graphics.Color
 
 internal fun Bitmap.extractArtworkColor(): Color? {
@@ -18,10 +18,10 @@ internal fun Bitmap.extractArtworkColor(): Color? {
     for (y in stepY / 2 until height step stepY) {
         for (x in stepX / 2 until width step stepX) {
             val pixel = getPixel(x, y)
-            if (android.graphics.Color.alpha(pixel) < 128) continue
-            val red = android.graphics.Color.red(pixel) / 255.0
-            val green = android.graphics.Color.green(pixel) / 255.0
-            val blue = android.graphics.Color.blue(pixel) / 255.0
+            if (AndroidColor.alpha(pixel) < 128) continue
+            val red = AndroidColor.red(pixel) / 255.0
+            val green = AndroidColor.green(pixel) / 255.0
+            val blue = AndroidColor.blue(pixel) / 255.0
             opaqueRedTotal += red
             opaqueGreenTotal += green
             opaqueBlueTotal += blue

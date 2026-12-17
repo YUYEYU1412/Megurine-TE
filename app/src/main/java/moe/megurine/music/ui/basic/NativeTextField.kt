@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.basic
-
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -31,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Stable
@@ -78,7 +78,7 @@ class NativeTextFieldHandle {
     private fun moveCaretToEnd(view: EditText) {
         (view as? CaretEditText)?.let { it.caretEndUntil = Long.MAX_VALUE }
         val end = view.text?.length ?: 0
-        val _ = runCatching { view.setSelection(end) }
+        runCatching { view.setSelection(end) }.let {}
     }
 }
 
@@ -99,7 +99,7 @@ private class CaretEditText(context: Context) : EditText(context) {
         if (end == 0) {
             scrollTo(0, 0)
         } else if (selectionEnd == end) {
-            val _ = bringPointIntoView(end)
+            bringPointIntoView(end)
         }
     }
 
@@ -107,7 +107,7 @@ private class CaretEditText(context: Context) : EditText(context) {
         super.onSelectionChanged(selStart, selEnd)
         val end = text?.length ?: 0
         if (end > 0 && caretEndUntil > 0L && selStart == 0 && selEnd == 0) {
-            val _ = runCatching { setSelection(end) }
+            runCatching { setSelection(end) }.let {}
         }
     }
 }
@@ -121,7 +121,7 @@ fun AutoFocusImeEffect(
         if (!active) return@LaunchedEffect
         repeat(10) { attempt ->
             handle.requestFocusAndShowIme()
-            kotlinx.coroutines.delay(60)
+            delay(60)
             val field = handle.editText ?: return@LaunchedEffect
             if (attempt >= 3 && field.isFocused && field.hasWindowFocus()) return@LaunchedEffect
         }

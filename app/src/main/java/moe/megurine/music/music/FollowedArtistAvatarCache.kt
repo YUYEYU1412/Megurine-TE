@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.content.Context
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -32,17 +31,17 @@ internal object FollowedArtistAvatarCache {
             if (target.exists()) target.delete()
             temp.renameTo(target)
         } else {
-            val _ = runCatching { temp.delete() }
+            runCatching { temp.delete() }
         }
     }
 
     fun prune(context: Context, artists: List<FollowedArtist>) {
         val keep = artists.map { nameOf(it) }.toHashSet()
-        val _ = runCatching {
+        runCatching {
             dir(context).listFiles()?.forEach { file ->
                 if (file.name !in keep) file.delete()
             }
-        }
+        }.let {}
     }
 
     fun clear(context: Context) {

@@ -1,11 +1,10 @@
 package moe.megurine.music.music
-
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import moe.megurine.music.HyperApp
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 data class MusicFreePlugin(
     val id: String,
@@ -47,7 +46,7 @@ object MusicFreePluginStore {
     fun preloadAsync() {
         if (loaded) return
         Thread({
-            val _ = runCatching { load() }
+            runCatching { load() }.let {}
         }, "musicfree-plugin-preload").start()
     }
 
@@ -163,11 +162,11 @@ object MusicFreePluginStore {
             runCatching { File(dir, "${plugin.id}.js").writeText(plugin.code) }.isSuccess
         }
         if (!written) return
-        val _ = runCatching {
+        runCatching {
             dir.listFiles()?.forEach { file ->
                 if (file.name.endsWith(".js") && file.name !in codeFiles) file.delete()
             }
-        }
+        }.let {}
         if (!persist(null, null, restored)) return
         reload()
     }
@@ -213,7 +212,7 @@ object MusicFreePluginStore {
     fun remove(id: String) {
         load()
         if (!persist(null, null, _plugins.value.filter { it.id != id })) return
-        val _ = runCatching { File(dir, "$id.js").delete() }
+        runCatching { File(dir, "$id.js").delete() }.let {}
         _plugins.value = _plugins.value.filter { it.id != id }
     }
 
@@ -251,11 +250,11 @@ object MusicFreePluginStore {
     }
 
     fun clear() {
-        val _ = runCatching {
+        runCatching {
             dir.listFiles()?.forEach { file ->
                 if (file.name.endsWith(".js") || file.name == INDEX) file.delete()
             }
-        }
+        }.let {}
         loaded = false
         load()
     }

@@ -1,9 +1,9 @@
 package moe.megurine.music.music
-
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.result.contract.ActivityResultContract
 
 class SystemDirectoryPicker : ActivityResultContract<Unit, Uri?>() {
@@ -27,7 +27,7 @@ class SystemDirectoryPicker : ActivityResultContract<Unit, Uri?>() {
 }
 
 fun displayPathOfTreeUri(uri: Uri): String? {
-    val docId = runCatching { android.provider.DocumentsContract.getTreeDocumentId(uri) }
+    val docId = runCatching { DocumentsContract.getTreeDocumentId(uri) }
         .getOrNull() ?: return null
     if (!docId.startsWith("primary:")) return null
     val relative = docId.removePrefix("primary:")

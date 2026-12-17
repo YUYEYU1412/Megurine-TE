@@ -1,5 +1,4 @@
-﻿package moe.megurine.music.ui.components
-
+package moe.megurine.music.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -31,18 +30,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import moe.megurine.music.ui.GlassCapsule
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
-import moe.megurine.music.ui.utils.BottomDockInset
 import moe.megurine.music.ui.utils.BottomFloatingHeight
 import moe.megurine.music.ui.utils.BottomFloatingWidthFraction
+import moe.megurine.music.ui.utils.rememberBottomDockInset
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AccountsSync
+import top.yukonga.miuix.kmp.icon.symbol.InsuranceFinance
 import top.yukonga.miuix.kmp.icon.symbol.MultiSplitScreen
 import top.yukonga.miuix.kmp.icon.symbol.Recording
-import top.yukonga.miuix.kmp.icon.symbol.InsuranceFinance
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -208,6 +207,7 @@ internal fun HyperBottomBar(
 
     val advancedMaterial = LocalAdvancedMaterialEnabled.current
     val barBackdrop = if (advancedMaterial) hyperBackdrop else null
+    val bottomDockInset = rememberBottomDockInset()
 
     val tabIcons = remember {
         listOf(
@@ -252,7 +252,7 @@ internal fun HyperBottomBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = BottomDockInset)
+            .padding(bottom = bottomDockInset)
             .offset(x = offsetX)
             .graphicsLayer {
                 val shift = offsetY()

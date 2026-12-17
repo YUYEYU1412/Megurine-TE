@@ -1,5 +1,4 @@
 package moe.megurine.music
-
 import android.app.Application
 import moe.megurine.music.music.AudioFocusMonitor
 import moe.megurine.music.music.CoverOverrideStore

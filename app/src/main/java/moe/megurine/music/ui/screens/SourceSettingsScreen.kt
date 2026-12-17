@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.screens
-
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -54,6 +53,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.net.URLDecoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -82,10 +87,10 @@ import moe.megurine.music.ui.components.GlassMenuPopup
 import moe.megurine.music.ui.components.LoadingDialog
 import moe.megurine.music.ui.components.ReorderGeom
 import moe.megurine.music.ui.components.TopBarIcon
+import moe.megurine.music.ui.components.TopBarSlotGlassButton
 import moe.megurine.music.ui.components.dragReorderItem
 import moe.megurine.music.ui.components.dragReorderSurface
 import moe.megurine.music.ui.components.rememberDragReorderState
-import moe.megurine.music.ui.components.TopBarSlotGlassButton
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import moe.megurine.music.ui.effects.miuix.cardGlass
 import moe.megurine.music.ui.effects.miuix.cardGlassColors
@@ -120,7 +125,6 @@ import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.util.Locale
 
 @Composable
 fun SourceSettingsScreen(
@@ -171,7 +175,7 @@ fun SourceSettingsScreen(
                     toast("未找到可用音源")
                 }
             } catch (e: Throwable) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is CancellationException) throw e
                 toast(if (e is IllegalStateException) e.message ?: "未找到可用音源" else "未找到可用音源")
             } finally {
                 jsImporting = false
@@ -321,7 +325,7 @@ fun SourceSettingsScreen(
                             } else if (deleteAnchor >= 0) {
                                 tween<IntOffset>(
                                     durationMillis = 260,
-                                    delayMillis = (kotlin.math.abs(index - deleteAnchor) * 20).coerceAtMost(100),
+                                    delayMillis = (abs(index - deleteAnchor) * 20).coerceAtMost(100),
                                     easing = FastOutSlowInEasing,
                                 )
                             } else {
@@ -360,9 +364,9 @@ fun SourceSettingsScreen(
                                             type = "text/plain"
                                             putExtra(Intent.EXTRA_TEXT, url)
                                         }
-                                        val _ = runCatching {
+                                        runCatching {
                                             context.startActivity(Intent.createChooser(send, plugin.displayName))
-                                        }
+                                        }.let {}
                                     }
                                 },
                                 onRefresh = {
@@ -571,7 +575,7 @@ fun SourceSettingsScreen(
                                 }
                                 if (handled != true) tally.fail()
                             } catch (e: Throwable) {
-                                if (e is kotlinx.coroutines.CancellationException) throw e
+                                if (e is CancellationException) throw e
                                 tally.fail()
                             }
                         }
@@ -590,7 +594,7 @@ fun SourceSettingsScreen(
                             toast("未找到可用音源")
                         }
                     } catch (e: Throwable) {
-                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        if (e is CancellationException) throw e
                         toast("未找到可用音源")
                     } finally {
                         importing = false
@@ -950,8 +954,8 @@ private fun pluginMetaText(plugin: MusicFreePlugin): String {
 
 private fun formatPluginTime(time: Long): String {
     if (time <= 0L) return "未知"
-    val date = java.util.Date(time)
-    return java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(date)
+    val date = Date(time)
+    return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(date)
 }
 
 private class ImportTally {
@@ -1055,7 +1059,7 @@ private fun pluginNameFromUrl(url: String): String {
     val path = url.substringBefore('#').substringBefore('?').trimEnd('/')
     val last = path.substringAfterLast('/')
     if (last.isBlank()) return ""
-    val decoded = runCatching { java.net.URLDecoder.decode(last, "UTF-8") }.getOrDefault(last)
+    val decoded = runCatching { URLDecoder.decode(last, "UTF-8") }.getOrDefault(last)
     return decoded.removeSuffix(".js").substringBefore('_').trim()
 }
 

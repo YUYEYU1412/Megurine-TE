@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.content.Context
 import android.net.Uri
 import java.io.File
@@ -121,7 +120,7 @@ object CloudTags {
     }.getOrNull()
 
     private fun save(context: Context, path: String, info: CloudTagInfo) {
-        val _ = runCatching {
+        runCatching {
             val dir = dir(context)
             val json = JSONObject().apply {
                 put("title", info.title.orEmpty())
@@ -138,7 +137,7 @@ object CloudTags {
                 target.writeText(json.toString(), Charsets.UTF_8)
                 tmp.delete()
             }
-        }
+        }.let {}
     }
 
     private fun id3Cover(b: ByteArray): ByteArray? {

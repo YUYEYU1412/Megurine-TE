@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
@@ -11,7 +10,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import moe.megurine.music.HyperApp
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,6 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.megurine.music.HyperApp
 
 enum class PlayMode { ORDER, SHUFFLE, REPEAT_ONE }
 
@@ -1005,7 +1005,7 @@ object PlaybackController {
         if (removeIndexes.isEmpty()) return
 
         for (i in removeIndexes.sortedDescending()) {
-            val _ = runCatching { p.removeMediaItem(i) }
+            runCatching { p.removeMediaItem(i) }.let {}
         }
         queue = queue.filterNot(matched)
         if (queue.isEmpty()) {
@@ -1177,7 +1177,7 @@ object PlaybackController {
             song.cover.startsWith("file://") || song.cover.startsWith("content://") ->
                 runCatching { Uri.parse(song.cover) }.getOrNull()
             song.cover.startsWith("/") ->
-                runCatching { Uri.fromFile(java.io.File(song.cover)) }.getOrNull()
+                runCatching { Uri.fromFile(File(song.cover)) }.getOrNull()
             else -> ArtworkProvider.artworkUri(song, CoverSize.LARGE.request)
         }
         return MediaItem.Builder()

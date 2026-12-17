@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +17,7 @@ object HomeRecommendStore {
         synchronized(lock) {
             if (loaded) return
             loaded = true
-            val _ = runCatching {
+            runCatching {
                 val file = cacheFile()
                 if (file.isFile) {
                     val arr = JSONArray(file.readText())
@@ -26,7 +25,7 @@ object HomeRecommendStore {
                         arr.optJSONObject(index)?.let { songFromJson(it) }
                     }
                 }
-            }
+            }.let {}
         }
     }
 
@@ -34,7 +33,7 @@ object HomeRecommendStore {
         synchronized(lock) {
             loaded = true
             _songs.value = songs
-            val _ = runCatching {
+            runCatching {
                 val arr = JSONArray()
                 songs.forEach { arr.put(it.toJson()) }
                 val file = cacheFile()
@@ -44,7 +43,7 @@ object HomeRecommendStore {
                     file.delete()
                     temp.renameTo(file)
                 }
-            }
+            }.let {}
         }
     }
 
@@ -52,7 +51,7 @@ object HomeRecommendStore {
         synchronized(lock) {
             loaded = true
             _songs.value = emptyList()
-            val _ = runCatching { cacheFile().delete() }
+            runCatching { cacheFile().delete() }.let {}
         }
     }
 

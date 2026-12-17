@@ -1,8 +1,9 @@
 package moe.megurine.music.ui.screens
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,33 +16,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import moe.megurine.music.ui.components.EmptyState
-import moe.megurine.music.ui.effects.contentFade
-import moe.megurine.music.ui.effects.rememberContentFade
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -52,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.megurine.music.music.CoverSize
@@ -59,20 +55,24 @@ import moe.megurine.music.music.MusicLibrary
 import moe.megurine.music.music.NetCover
 import moe.megurine.music.music.Playlist
 import moe.megurine.music.music.StreamApi
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import moe.megurine.music.ui.components.SelectionAction
-import moe.megurine.music.ui.components.SelectionBarState
-import moe.megurine.music.ui.components.toTopBarVector
-import moe.megurine.music.ui.components.rememberPlaylistCoverPick
 import moe.megurine.music.ui.basic.chipBounce
 import moe.megurine.music.ui.basic.rememberChipBounce
-import moe.megurine.music.ui.utils.isAppDarkTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
-import moe.megurine.music.ui.utils.playlistColumns
+import moe.megurine.music.ui.components.EmptyState
+import moe.megurine.music.ui.components.SelectionAction
+import moe.megurine.music.ui.components.SelectionBarState
+import moe.megurine.music.ui.components.rememberPlaylistCoverPick
+import moe.megurine.music.ui.components.toTopBarVector
+import moe.megurine.music.ui.effects.contentFade
 import moe.megurine.music.ui.effects.miuix.cardGlass
 import moe.megurine.music.ui.effects.miuix.cardGlassColors
+import moe.megurine.music.ui.effects.rememberContentFade
+import moe.megurine.music.ui.utils.isAppDarkTheme
+import moe.megurine.music.ui.utils.playlistColumns
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyGridState
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -82,6 +82,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Rename
 import top.yukonga.miuix.kmp.icon.symbol.SelectAll
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
@@ -243,7 +244,7 @@ fun PlaylistScreen(
                     placementSpec = if (deleteAnchor >= 0) {
                         tween<IntOffset>(
                             durationMillis = 260,
-                            delayMillis = (kotlin.math.abs(index - deleteAnchor) * 20).coerceAtMost(100),
+                            delayMillis = (abs(index - deleteAnchor) * 20).coerceAtMost(100),
                             easing = FastOutSlowInEasing,
                         )
                     } else {
@@ -292,7 +293,7 @@ fun PlaylistScreen(
 
 @Composable
 internal fun LibraryEmptyState(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     text: String,
     modifier: Modifier = Modifier,
 ) {

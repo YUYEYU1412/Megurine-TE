@@ -1,7 +1,26 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun signingProperty(name: String): String? =
+    (findProperty(name) as String?) ?: System.getenv(name) ?: localProperties.getProperty(name)
+
+val releaseStoreFile = rootProject.file(signingProperty("megurine.storeFile") ?: "signing/megurine-release.jks")
+val releaseStorePassword = signingProperty("megurine.storePassword")
+val releaseKeyAlias = signingProperty("megurine.keyAlias")
+val releaseKeyPassword = signingProperty("megurine.keyPassword")
+val hasReleaseSigning = releaseStoreFile.isFile &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
 
 android {
     namespace = "moe.megurine.music"
@@ -24,26 +43,25 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            val keyFile = rootProject.file("signing/megurine-release.jks")
-            if (!keyFile.exists()) {
-                throw GradleException("缺少签名密钥：${keyFile.absolutePath}")
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = false
+                enableV4Signing = false
             }
-
-            storeFile = keyFile
-            storePassword = "hyper123"
-            keyAlias = "hyper"
-            keyPassword = "hyper123"
-            enableV1Signing = false
-            enableV2Signing = true
-            enableV3Signing = false
-            enableV4Signing = false
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

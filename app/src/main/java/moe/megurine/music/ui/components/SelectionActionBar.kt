@@ -1,7 +1,9 @@
 package moe.megurine.music.ui.components
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
+import android.os.Build
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,37 +20,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
-import moe.megurine.music.ui.utils.BottomDockInset
-import moe.megurine.music.ui.utils.BottomFloatingHeight
-import moe.megurine.music.ui.utils.BottomFloatingWidthFraction
-import top.yukonga.miuix.kmp.basic.Text
 import moe.megurine.music.ui.GlassCapsule
+import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
+import moe.megurine.music.ui.utils.BottomFloatingHeight
+import moe.megurine.music.ui.utils.BottomFloatingPadding
+import moe.megurine.music.ui.utils.BottomFloatingWidthFraction
+import moe.megurine.music.ui.utils.rememberBottomDockInset
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import moe.megurine.music.ui.utils.BottomFloatingPadding
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.width
-import android.os.Build
-
-private val SelectionBarBottomPadding = BottomDockInset - 0.5.dp
 
 data class SelectionAction(
     val label: String,
@@ -72,10 +69,11 @@ fun SelectionActionBar(
     modifier: Modifier = Modifier,
     widthFraction: Float = BottomFloatingWidthFraction,
 ) {
+    val bottomInset = (rememberBottomDockInset() - 0.5.dp).coerceAtLeast(0.dp)
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = SelectionBarBottomPadding),
+            .padding(bottom = bottomInset),
         contentAlignment = Alignment.Center,
     ) {
         val portraitWidth = LocalConfiguration.current.smallestScreenWidthDp.dp

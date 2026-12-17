@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.search
-
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.background
@@ -38,11 +37,6 @@ import moe.megurine.music.ui.screens.secondaryBottomInset
 import moe.megurine.music.ui.utils.searchTopInsets
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private fun Song.matchesPlaylistKeyword(keyword: String): Boolean =
-    name.contains(keyword, ignoreCase = true) ||
-        artists.any { it.contains(keyword, ignoreCase = true) } ||
-        album.contains(keyword, ignoreCase = true)
-
 @Composable
 fun ColumnScope.PlaylistSearchScreen(
     songs: List<Song>,
@@ -57,7 +51,7 @@ fun ColumnScope.PlaylistSearchScreen(
     val wallpaperState by WallpaperManager.state.collectAsState()
     val keyword = query.trim()
     val results = remember(songs, keyword) {
-        if (keyword.isEmpty()) emptyList() else songs.filter { it.matchesPlaylistKeyword(keyword) }
+        if (keyword.isEmpty()) emptyList() else songs.filter { it.matchesSearchKeyword(keyword) }
     }
     val listState = rememberLazyListState()
     val searchTopInset = with(density) { searchTopInsets().getTop(density).toDp() }
@@ -95,17 +89,7 @@ fun ColumnScope.PlaylistSearchScreen(
             }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
-                if (!wideScreen) {
-                    if (wallpaperState.showing) {
-                        WallpaperBackground()
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(MiuixTheme.colorScheme.surface),
-                        )
-                    }
-                }
+                SearchResultBackdrop(wideScreen, wallpaperState.showing)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

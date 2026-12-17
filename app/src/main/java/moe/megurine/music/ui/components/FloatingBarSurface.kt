@@ -1,5 +1,4 @@
-﻿package moe.megurine.music.ui.components
-
+package moe.megurine.music.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable

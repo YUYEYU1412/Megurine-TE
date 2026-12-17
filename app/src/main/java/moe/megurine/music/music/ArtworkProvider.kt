@@ -1,14 +1,14 @@
 package moe.megurine.music.music
-
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 class ArtworkProvider : ContentProvider() {
     internal companion object {
@@ -39,13 +39,13 @@ class ArtworkProvider : ContentProvider() {
             return artworkUri(override.ifBlank { song.cover.ifBlank { song.picId } }, size)
         }
 
-        private fun fileDir(context: android.content.Context): File =
+        private fun fileDir(context: Context): File =
             File(context.cacheDir, DIR).apply { if (!exists()) mkdirs() }
 
         private const val MAX_FILES = 400
         private const val MAX_BYTES = 120L * 1024 * 1024
 
-        private fun enforceBudget(context: android.content.Context) {
+        private fun enforceBudget(context: Context) {
             val dir = fileDir(context)
             val files = dir.listFiles()?.sortedBy { it.lastModified() } ?: return
             if (files.isEmpty()) return
@@ -74,7 +74,7 @@ class ArtworkProvider : ContentProvider() {
                 mapOf("User-Agent" to UA),
             )
 
-        private fun materialize(context: android.content.Context, url: String, size: Int): File? {
+        private fun materialize(context: Context, url: String, size: Int): File? {
             if (url.isBlank() || !url.startsWith("http", ignoreCase = true)) return null
 
             val key = cacheKey(url, size)

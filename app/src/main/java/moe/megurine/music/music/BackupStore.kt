@@ -1,5 +1,4 @@
-﻿package moe.megurine.music.music
-
+package moe.megurine.music.music
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -110,7 +109,7 @@ object BackupStore {
             resolver.update(uri, values, null, null)
         }.isSuccess
         if (!written) {
-            val _ = runCatching { resolver.delete(uri, null, null) }
+            runCatching { resolver.delete(uri, null, null) }.let {}
             return@withContext null
         }
         fileName

@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.os.IBinder
 import android.util.Log
 import java.util.concurrent.CountDownLatch

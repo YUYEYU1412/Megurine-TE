@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.content.Context
 import android.content.Intent
 import android.media.MediaRouter2
@@ -95,7 +94,7 @@ private object MiPlaySdkBridge {
         val clazz = managerClass
         manager = null
         if (clazz == null) return
-        val _ = runCatching { clazz.getMethod("release").invoke(instance) }
+        runCatching { clazz.getMethod("release").invoke(instance) }.let {}
     }
 
     private fun resolve(): Class<*>? {

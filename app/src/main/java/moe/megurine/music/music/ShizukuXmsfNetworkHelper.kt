@@ -1,18 +1,17 @@
 package moe.megurine.music.music
-
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
 import rikka.shizuku.SystemServiceHelper
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 internal object ShizukuXmsfNetworkHelper {
     private const val TAG = "XmsfNetwork"

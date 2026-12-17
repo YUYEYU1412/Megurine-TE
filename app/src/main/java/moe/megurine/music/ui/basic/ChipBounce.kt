@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.basic
-
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearOutSlowInEasing

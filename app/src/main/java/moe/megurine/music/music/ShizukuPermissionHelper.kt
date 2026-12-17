@@ -1,13 +1,12 @@
 package moe.megurine.music.music
-
 import android.content.pm.PackageManager
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
-import kotlin.coroutines.resume
 
 internal object ShizukuPermissionHelper {
     private val permissionMutex = Mutex()

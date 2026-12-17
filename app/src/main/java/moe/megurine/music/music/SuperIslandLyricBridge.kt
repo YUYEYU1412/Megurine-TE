@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,8 +6,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.SystemClock
@@ -132,10 +133,10 @@ internal class SuperIslandLyricBridge(
         }
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.BitmapShader(
+            shader = BitmapShader(
                 scaled,
-                android.graphics.Shader.TileMode.CLAMP,
-                android.graphics.Shader.TileMode.CLAMP,
+                Shader.TileMode.CLAMP,
+                Shader.TileMode.CLAMP,
             )
         }
         Canvas(output).drawRoundRect(0f, 0f, size.toFloat(), size.toFloat(), radius, radius, paint)

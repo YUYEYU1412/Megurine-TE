@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.components
-
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -44,11 +43,11 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import moe.megurine.music.music.LyricResult
 import moe.megurine.music.music.LyricoCandidate
 import moe.megurine.music.music.LyricoPlugin
 import moe.megurine.music.music.LyricoPlugins
 import moe.megurine.music.music.LyricoRuntime
-import moe.megurine.music.music.LyricResult
 import moe.megurine.music.music.Song
 import moe.megurine.music.ui.effects.ContentFadeMillis
 import top.yukonga.miuix.kmp.basic.BasicComponent

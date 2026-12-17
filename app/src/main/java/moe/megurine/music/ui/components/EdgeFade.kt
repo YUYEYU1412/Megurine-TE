@@ -1,5 +1,4 @@
-﻿package moe.megurine.music.ui.components
-
+package moe.megurine.music.ui.components
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent

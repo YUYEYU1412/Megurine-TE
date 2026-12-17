@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import org.json.JSONArray
 import org.json.JSONObject
 

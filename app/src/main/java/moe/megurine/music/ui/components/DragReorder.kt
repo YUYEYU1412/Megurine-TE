@@ -1,7 +1,4 @@
-﻿package moe.megurine.music.ui.components
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
+package moe.megurine.music.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -14,19 +11,22 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class ReorderGeom(
@@ -107,7 +107,7 @@ class DragReorderState internal constructor(
             val inX = g.width <= 0f || position.x in g.left..(g.left + g.width)
             inX && position.y in g.top..(g.top + g.height)
         }
-        val hit = exact ?: geoms.minByOrNull { g -> kotlin.math.abs(position.y - g.centerY) }
+        val hit = exact ?: geoms.minByOrNull { g -> abs(position.y - g.centerY) }
             ?: return false
 
         return start(hit.index, snapshot)
@@ -244,7 +244,7 @@ fun Modifier.dragReorderItem(
     val shift = state.offsetFor(index)
 
     val shiftSpec = remember(index, state.draggingIndex) {
-        val distance = kotlin.math.abs(index - state.draggingIndex)
+        val distance = abs(index - state.draggingIndex)
         tween<Float>(
             durationMillis = 230,
             delayMillis = (distance * 16).coerceAtMost(72),

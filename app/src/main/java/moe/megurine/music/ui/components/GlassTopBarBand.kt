@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.components
-
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween

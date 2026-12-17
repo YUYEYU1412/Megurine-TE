@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.screens
-
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -45,9 +44,9 @@ import moe.megurine.music.ui.components.TrackCoverSize
 import moe.megurine.music.ui.components.TrackRow
 import moe.megurine.music.ui.effects.ContentFadeMillis
 import moe.megurine.music.ui.effects.contentFade
-import moe.megurine.music.ui.effects.rememberContentFade
 import moe.megurine.music.ui.effects.miuix.cardGlass
 import moe.megurine.music.ui.effects.miuix.rememberSquircleShape
+import moe.megurine.music.ui.effects.rememberContentFade
 import moe.megurine.music.ui.utils.songColumns
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop

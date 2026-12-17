@@ -1,11 +1,9 @@
 package moe.megurine.music.music
-
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
-
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -311,7 +309,7 @@ object UpdateChecker {
             resolver.update(uri, values, null, null)
             target
         } catch (_: Throwable) {
-            target?.let { val _ = runCatching { context.contentResolver.delete(it, null, null) } }
+            target?.let { runCatching { context.contentResolver.delete(it, null, null) }.let {} }
             null
         }
     }

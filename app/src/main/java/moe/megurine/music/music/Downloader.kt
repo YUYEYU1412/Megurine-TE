@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -92,7 +91,7 @@ object Downloader {
             val display = MusicLibrary.settings.value.downloadPath
             Result.Success("已保存到 $display$fileName")
         } catch (t: Throwable) {
-            val _ = runCatching { doc.delete() }
+            runCatching { doc.delete() }.let {}
             Result.Failure(t.message ?: "下载失败")
         }
     }
@@ -132,7 +131,7 @@ object Downloader {
                 null,
             )
         } catch (t: Throwable) {
-            val _ = runCatching { resolver.delete(uri, null, null) }
+            runCatching { resolver.delete(uri, null, null) }.let {}
             return Result.Failure(t.message ?: "下载失败")
         }
         return Result.Success("已保存到 音乐/$fileName")

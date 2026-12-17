@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.player
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue

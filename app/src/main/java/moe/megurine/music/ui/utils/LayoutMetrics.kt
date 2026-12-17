@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.utils
-
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -170,7 +169,14 @@ val BottomFloatingHeight: Dp = 52.dp
 
 val BottomFloatingPadding: Dp = 3.dp
 
-val BottomDockInset: Dp = 24.dp
+@Composable
+fun rememberBottomDockInset(): Dp {
+    val density = LocalDensity.current
+    val inset = WindowInsets.navigationBarsIgnoringVisibility
+        .union(WindowInsets.displayCutout)
+        .getBottom(density)
+    return with(density) { inset.toDp() }
+}
 
 private const val LimitedTabRowWidthFraction = 2f / 3f
 

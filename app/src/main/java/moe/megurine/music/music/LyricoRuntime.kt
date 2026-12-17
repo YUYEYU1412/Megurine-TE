@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
@@ -8,6 +7,15 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.charset.Charset
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+import java.util.zip.Inflater
+import javax.crypto.Cipher
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -19,14 +27,6 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicLong
-import java.util.zip.Inflater
-import javax.crypto.Cipher
-import javax.crypto.spec.SecretKeySpec
 
 data class LyricoCandidate(
     val platform: String,
@@ -143,10 +143,10 @@ object LyricoRuntime {
         pageReady = CompletableDeferred()
         if (view != null) {
             mainHandler.post {
-                val _ = runCatching {
+                runCatching {
                     view.stopLoading()
                     view.destroy()
-                }
+                }.let {}
             }
         }
     }
@@ -169,7 +169,7 @@ object LyricoRuntime {
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(target: WebView?, loadedUrl: String?) {
                         val finish = {
-                            val _ = runCatching { if (pageReady.isActive) pageReady.complete(Unit) }
+                            runCatching { if (pageReady.isActive) pageReady.complete(Unit) }.let {}
                         }
                         if (shim.isNotBlank()) {
                             evaluateJavascript(shim, { finish() })
@@ -321,7 +321,7 @@ object LyricoRuntime {
         @JavascriptInterface
         fun resolve(callId: String, json: String?) {
             pending.remove(callId)?.let { deferred ->
-                val _ = runCatching { if (deferred.isActive) deferred.complete(json) }
+                runCatching { if (deferred.isActive) deferred.complete(json) }.let {}
             }
         }
 
@@ -468,7 +468,7 @@ object LyricoRuntime {
         val charset = CHARSET_PATTERN.find(contentType.orEmpty())
             ?.groupValues?.getOrNull(1)?.trim('"', ' ', ';')
             ?.takeIf { it.isNotBlank() }
-            ?.let { name -> runCatching { java.nio.charset.Charset.forName(name) }.getOrNull() }
+            ?.let { name -> runCatching { Charset.forName(name) }.getOrNull() }
             ?: Charsets.UTF_8
         return runCatching { String(bytes, charset) }.getOrDefault("")
     }

@@ -1,5 +1,4 @@
-﻿package moe.megurine.music.ui.components
-
+package moe.megurine.music.ui.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints

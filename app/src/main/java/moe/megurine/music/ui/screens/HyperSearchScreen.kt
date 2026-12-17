@@ -1,85 +1,86 @@
-﻿package moe.megurine.music.ui.screens
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
+package moe.megurine.music.ui.screens
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import moe.megurine.music.music.StreamApi.SearchAlbum
-import moe.megurine.music.music.StreamApi.SearchArtist
-import moe.megurine.music.music.StreamApi.SearchPlaylist
-import moe.megurine.music.music.SearchHistoryStore
-import moe.megurine.music.music.Song
-import moe.megurine.music.music.MusicLibrary
-import moe.megurine.music.music.LocalIsWideScreen
-import moe.megurine.music.music.WallpaperBackground
-import moe.megurine.music.music.WallpaperManager
-import moe.megurine.music.music.StreamApi
-import moe.megurine.music.ui.components.ConfirmDialog
-import moe.megurine.music.ui.effects.contentCrossfade
-import moe.megurine.music.ui.components.RefreshIndicator
-import moe.megurine.music.ui.effects.miuix.rememberPopupBackdrop
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import moe.megurine.music.ui.basic.SearchImeBridge
-import moe.megurine.music.ui.search.SearchBarBlockHeight
-import moe.megurine.music.ui.search.SearchTabRowGap
-import moe.megurine.music.ui.utils.globalTabRowWidth
-import moe.megurine.music.ui.utils.isTabRowWidthLimited
-import moe.megurine.music.ui.utils.searchTopInsets
-import moe.megurine.music.ui.utils.songColumns
-import moe.megurine.music.music.LocalRailContentInset
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import moe.megurine.music.music.LocalIsWideScreen
+import moe.megurine.music.music.LocalRailContentInset
+import moe.megurine.music.music.MusicFreePluginStore
+import moe.megurine.music.music.MusicLibrary
+import moe.megurine.music.music.SearchHistoryStore
+import moe.megurine.music.music.Song
+import moe.megurine.music.music.StreamApi
+import moe.megurine.music.music.StreamApi.SearchAlbum
+import moe.megurine.music.music.StreamApi.SearchArtist
+import moe.megurine.music.music.StreamApi.SearchPlaylist
+import moe.megurine.music.music.WallpaperBackground
+import moe.megurine.music.music.WallpaperManager
+import moe.megurine.music.ui.basic.SearchImeBridge
+import moe.megurine.music.ui.components.ConfirmDialog
+import moe.megurine.music.ui.components.RefreshIndicator
+import moe.megurine.music.ui.effects.contentCrossfade
+import moe.megurine.music.ui.effects.miuix.rememberPopupBackdrop
+import moe.megurine.music.ui.search.SearchResultBackdrop
+import moe.megurine.music.ui.search.SearchTabRowGap
+import moe.megurine.music.ui.search.rememberSearchLayout
+import moe.megurine.music.ui.utils.globalTabRowWidth
+import moe.megurine.music.ui.utils.isTabRowWidthLimited
+import moe.megurine.music.ui.utils.searchTopInsets
+import moe.megurine.music.ui.utils.songColumns
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.util.concurrent.atomic.AtomicInteger
 
 @Composable
 fun ColumnScope.HyperSearchScreen(
@@ -129,9 +130,9 @@ fun ColumnScope.HyperSearchScreen(
     val searched = searchedKeyword.isNotBlank()
     val searchHistory by SearchHistoryStore.items.collectAsState()
     val searchPluginId = MusicLibrary.settings.collectAsState().value.searchPluginId
-    val enabledPlugins by moe.megurine.music.music.MusicFreePluginStore.plugins.collectAsState()
+    val enabledPlugins by MusicFreePluginStore.plugins.collectAsState()
     val sourcePlugins = remember(enabledPlugins) {
-        moe.megurine.music.music.MusicFreePluginStore.enabledPlugins()
+        MusicFreePluginStore.enabledPlugins()
     }
     val sourceMissing = remember(searchPluginId, enabledPlugins) {
         enabledPlugins.none { it.enabled && it.id == searchPluginId }
@@ -139,30 +140,14 @@ fun ColumnScope.HyperSearchScreen(
     val wallpaperState by WallpaperManager.state.collectAsState()
 
     val density = LocalDensity.current
-    val wideScreen = LocalIsWideScreen.current
 
     val searchSongColumns = songColumns()
 
-    val railTopShift = if (wideScreen) {
-        val railProgress = (
-            LocalRailContentInset.current() /
-                (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth)
-            ).coerceIn(0f, 1f)
-        (GlassNavigationRailDefaults.CollapsedTop + GlassNavigationRailDefaults.CollapsedHeight + 4.dp) *
-            (1f - railProgress)
-    } else {
-        0.dp
-    }
-
-    val searchTopInset = with(density) { searchTopInsets().getTop(density).toDp() }
-
-    val searchBarBottom = searchTopInset + SearchBarBlockHeight + railTopShift
-
-    val searchCutout = WindowInsets.displayCutout.asPaddingValues()
-    val searchCutoutStart = searchCutout.calculateStartPadding(LayoutDirection.Ltr)
-    val searchCutoutEnd = searchCutout.calculateEndPadding(LayoutDirection.Ltr)
-    val contentStartPadding = LocalRailContentInset.current() + searchCutoutStart
-    val contentEndPadding = searchCutoutEnd
+    val layout = rememberSearchLayout()
+    val wideScreen = layout.wideScreen
+    val searchBarBottom = layout.searchBarBottom
+    val contentStartPadding = layout.contentStartPadding
+    val contentEndPadding = layout.contentEndPadding
 
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var clearingHistory by remember { mutableStateOf(false) }
@@ -442,13 +427,13 @@ fun ColumnScope.HyperSearchScreen(
             SearchLoadingView()
         }
         SearchStage.Results -> {
-            val tabTop = searchBarBottom + SearchTabRowGap
+            val tabTop = layout.tabTop
             val sourceRowHeight = if (sourcePlugins.isNotEmpty()) {
                 GlassTabRowDefaults.Height + SearchTabRowGap
             } else {
                 0.dp
             }
-            val listTop = tabTop + GlassTabRowDefaults.Height + SearchTabRowGap + sourceRowHeight
+            val listTop = layout.listTop + sourceRowHeight
 
             val rampPx = with(density) { 48.dp.toPx() }
             val scrolled by remember(pagerState, listStates) {
@@ -481,17 +466,7 @@ fun ColumnScope.HyperSearchScreen(
                     }
                 }
                 Box(modifier = Modifier.fillMaxSize()) {
-                    if (!wideScreen) {
-                        if (wallpaperState.showing) {
-                            WallpaperBackground()
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .background(MiuixTheme.colorScheme.surface),
-                            )
-                        }
-                    }
+                    SearchResultBackdrop(wideScreen, wallpaperState.showing)
                     HorizontalPager(
                         state = pagerState,
 

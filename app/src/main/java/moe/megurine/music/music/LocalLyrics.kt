@@ -1,5 +1,4 @@
 package moe.megurine.music.music
-
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri

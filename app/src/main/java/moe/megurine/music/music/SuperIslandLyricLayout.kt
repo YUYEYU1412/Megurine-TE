@@ -1,4 +1,5 @@
 package moe.megurine.music.music
+import kotlin.math.abs
 
 internal object SuperIslandLyricLayout {
     data class Split(val left: String, val right: String)
@@ -39,7 +40,7 @@ internal object SuperIslandLyricLayout {
                 if (leftWeight > leftMaxWeight || rightWeight > rightMaxWeight) continue
                 val leftVisualWeight =
                     (leftWeight * leftVisualNumerator + leftVisualDenominator / 2) / leftVisualDenominator
-                val score = kotlin.math.abs(leftVisualWeight - rightWeight) * 10 +
+                val score = abs(leftVisualWeight - rightWeight) * 10 +
                     (leftMaxWeight + rightMaxWeight - leftWeight - rightWeight) +
                     if (endIndex == characters.size) 0 else (characters.size - endIndex) * 30
                 if (best == null || score < best.score) {

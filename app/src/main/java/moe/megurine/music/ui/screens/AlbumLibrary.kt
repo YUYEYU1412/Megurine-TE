@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.screens
-
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable

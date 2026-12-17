@@ -1,13 +1,14 @@
 package moe.megurine.music.music
-
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -22,7 +23,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.megurine.music.R
 import moe.megurine.music.ui.activities.MainActivity
-import androidx.compose.ui.graphics.asAndroidBitmap
 
 private data class LyricNotificationInput(
     val settings: MusicSettings,
@@ -117,8 +117,8 @@ object LiveLyricNotifier {
         val secondary = translation.takeIf { showTranslation && it.isNotBlank() }
         val displayTitle = if (secondary == null) title else primary
         val displayText = secondary ?: primary
-        val openIntent = android.content.Intent(context, MainActivity::class.java).apply {
-            flags = android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pendingIntent = PendingIntent.getActivity(
             context,

@@ -1,5 +1,4 @@
-﻿package moe.megurine.music.music
-
+package moe.megurine.music.music
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor

@@ -1,11 +1,11 @@
 package moe.megurine.music.music
-
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -35,8 +35,8 @@ import androidx.media3.extractor.flac.FlacExtractor
 import androidx.media3.extractor.mp3.Mp3Extractor
 import androidx.media3.extractor.mp4.FragmentedMp4Extractor
 import androidx.media3.extractor.mp4.Mp4Extractor
-import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ogg.OggExtractor
+import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.Ac3Extractor
 import androidx.media3.extractor.ts.AdtsExtractor
 import androidx.media3.extractor.wav.WavExtractor
@@ -48,17 +48,17 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import moe.megurine.music.R
-import moe.megurine.music.ui.activities.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import moe.megurine.music.R
+import moe.megurine.music.ui.activities.MainActivity
 
 class PlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
@@ -353,7 +353,7 @@ class PlaybackService : MediaSessionService() {
                 ACTION_CLOSE_APP -> {
                     PlaybackController.saveSession()
                     stopSelf()
-                    android.os.Process.killProcess(android.os.Process.myPid())
+                    Process.killProcess(Process.myPid())
                 }
             }
             updateCustomLayout()
@@ -393,7 +393,7 @@ class PlaybackService : MediaSessionService() {
             val service = instance ?: return
             val session = service.session ?: return
             service.mainHandler.post {
-                val _ = service.onUpdateNotificationAsync(session, false)
+                service.onUpdateNotificationAsync(session, false)
             }
         }
 
