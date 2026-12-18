@@ -106,8 +106,6 @@ object MusicLibrary {
     private const val KEY_SESSION_MODE = "session_mode"
     private const val KEY_RADIO_SESSION = "radio_session_station"
 
-    private const val MAX_HISTORY = 200
-
     private const val SETTINGS_THEME_PREFS = ThemePrefsFile
     private const val SETTINGS_WALLPAPER_PREFS = WallpaperManager.PREFS_FILE
     private const val SETTINGS_SEARCH_HISTORY_PREFS = SearchHistoryStore.PREFS_FILE
@@ -873,9 +871,20 @@ object MusicLibrary {
         if (current.any { it.id == song.id }) return
         val list = current.toMutableList()
         list.add(song)
-        while (list.size > MAX_HISTORY) list.removeAt(0)
+        val limit = AppCache.maxHistoryCount(appContext)
+        while (list.size > limit) list.removeAt(0)
         setHistory(list)
         prefs.edit().putString(KEY_HISTORY, encodeSongs(list)).apply()
+    }
+
+    fun trimHistory() {
+        if (!::appContext.isInitialized) return
+        val limit = AppCache.maxHistoryCount(appContext)
+        val current = _history.value
+        if (current.size <= limit) return
+        val trimmed = current.takeLast(limit)
+        setHistory(trimmed)
+        prefs.edit().putString(KEY_HISTORY, encodeSongs(trimmed)).apply()
     }
 
     fun removeHistory(songId: String) {
@@ -937,7 +946,7 @@ object MusicLibrary {
         favorites: List<Song>,
         history: List<Song>,
     ) {
-        val trimmed = history.take(MAX_HISTORY)
+        val trimmed = history.takeLast(AppCache.maxHistoryCount(appContext))
         setPlaylists(playlists)
         setFavorites(favorites)
         setHistory(trimmed)

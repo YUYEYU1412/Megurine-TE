@@ -94,6 +94,7 @@ fun DataSettingsScreen(
     var cacheBytes by remember { mutableLongStateOf(0L) }
     var matchedDataBytes by remember { mutableLongStateOf(0L) }
     var maxCacheMb by remember { mutableStateOf(AppCache.maxCacheMb(context)) }
+    var maxHistoryCount by remember { mutableStateOf(AppCache.maxHistoryCount(context)) }
     var cloudCacheBytes by remember { mutableLongStateOf(0L) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
     var showClearMatchedDataDialog by remember { mutableStateOf(false) }
@@ -289,6 +290,23 @@ fun DataSettingsScreen(
                         keyPoints = cacheOptions.indices.map { it.toFloat() },
                         showKeyPoints = true,
                     )
+                    val historyOptions = AppCache.MAX_HISTORY_OPTIONS
+                    SliderPreference(
+                        title = "历史记录储存数量",
+                        value = historyOptions.indexOf(maxHistoryCount).coerceAtLeast(0).toFloat(),
+                        onValueChange = { index ->
+                            val target = historyOptions[index.toInt().coerceIn(historyOptions.indices)]
+                            if (target != maxHistoryCount) {
+                                maxHistoryCount = target
+                                AppCache.setMaxHistoryCount(context, target)
+                            }
+                        },
+                        valueText = "$maxHistoryCount 首",
+                        valueRange = 0f..(historyOptions.lastIndex).toFloat(),
+                        steps = (historyOptions.size - 2).coerceAtLeast(0),
+                        keyPoints = historyOptions.indices.map { it.toFloat() },
+                        showKeyPoints = true,
+                    )
                 }
                 SettingsSection(title = "备份与恢复") {
                     ArrowPreference(
@@ -458,6 +476,7 @@ fun DataSettingsScreen(
                 MusicFreePluginStore.importJson(payload.musicFreePlugins)
                 AppCache.importSettingsJson(context, payload.cacheSettings)
                 maxCacheMb = AppCache.maxCacheMb(context)
+                maxHistoryCount = AppCache.maxHistoryCount(context)
                 MusicLibrary.replaceAll(payload.playlists, payload.favorites, payload.history)
                 payload.settings?.let { json ->
                     MusicLibrary.importSettingsJson(json)

@@ -6,10 +6,13 @@ import org.json.JSONObject
 object AppCache {
     private const val PREFS = "cache_prefs"
     private const val KEY_MAX_CACHE_MB = "max_cache_mb"
+    private const val KEY_MAX_HISTORY_COUNT = "max_history_count"
 
     const val DEFAULT_MAX_CACHE_MB = 512
+    const val DEFAULT_MAX_HISTORY_COUNT = 200
 
     val MAX_CACHE_OPTIONS_MB = listOf(256, 512, 1024, 2048, 4096)
+    val MAX_HISTORY_OPTIONS = listOf(100, 200, 500, 1000, 2000)
 
     fun maxCacheMb(context: Context): Int {
         val stored = context.applicationContext
@@ -30,13 +33,39 @@ object AppCache {
 
     fun maxBytes(context: Context): Long = maxCacheMb(context) * 1024L * 1024L
 
-    fun exportSettingsJson(context: Context): JSONObject =
-        JSONObject().put(KEY_MAX_CACHE_MB, maxCacheMb(context))
+    fun maxHistoryCount(context: Context): Int {
+        val stored = context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_MAX_HISTORY_COUNT, DEFAULT_MAX_HISTORY_COUNT)
+        return if (stored in MAX_HISTORY_OPTIONS) stored else DEFAULT_MAX_HISTORY_COUNT
+    }
+
+    fun setMaxHistoryCount(context: Context, count: Int) {
+        val value = if (count in MAX_HISTORY_OPTIONS) count else DEFAULT_MAX_HISTORY_COUNT
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_MAX_HISTORY_COUNT, value)
+            .apply()
+        MusicLibrary.trimHistory()
+    }
+
+    fun exportSettingsJson(context: Context): JSONObject = JSONObject()
+        .put(KEY_MAX_CACHE_MB, maxCacheMb(context))
+        .put(KEY_MAX_HISTORY_COUNT, maxHistoryCount(context))
 
     fun importSettingsJson(context: Context, json: JSONObject?) {
-        if (json == null || !json.has(KEY_MAX_CACHE_MB)) return
-        setMaxCacheMb(context, json.optInt(KEY_MAX_CACHE_MB, DEFAULT_MAX_CACHE_MB))
-        MediaCache.reloadForNewLimit(context)
+        if (json == null) return
+        if (json.has(KEY_MAX_CACHE_MB)) {
+            setMaxCacheMb(context, json.optInt(KEY_MAX_CACHE_MB, DEFAULT_MAX_CACHE_MB))
+            MediaCache.reloadForNewLimit(context)
+        }
+        if (json.has(KEY_MAX_HISTORY_COUNT)) {
+            setMaxHistoryCount(
+                context,
+                json.optInt(KEY_MAX_HISTORY_COUNT, DEFAULT_MAX_HISTORY_COUNT),
+            )
+        }
     }
 
     internal const val MEDIA_DIR = "hyper_media_cache"
