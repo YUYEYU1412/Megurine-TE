@@ -56,8 +56,6 @@ import moe.megurine.music.music.CoverSize
 import moe.megurine.music.music.FavoriteAlbum
 import moe.megurine.music.music.NetCover
 import moe.megurine.music.music.StreamApi
-import moe.megurine.music.ui.components.SharedViewDestination
-import moe.megurine.music.ui.components.sharedViewSource
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -328,19 +326,6 @@ private fun AlbumFanCard(
             .zIndex(10f - distance)
             .clip(AlbumFanCardShape)
             .background(MiuixTheme.colorScheme.surfaceContainer)
-            .sharedViewSource(
-                destination = SharedViewDestination.Album(
-                    name = album.name,
-                    artist = album.artist,
-                    albumId = album.id,
-                    pluginId = album.pluginId,
-                    albumMid = album.mid,
-                    cover = coverUrl.orEmpty(),
-                ),
-                sourceKey = "album:${album.stableKey}",
-                cornerRadius = 14.dp,
-                previewCover = coverUrl,
-            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

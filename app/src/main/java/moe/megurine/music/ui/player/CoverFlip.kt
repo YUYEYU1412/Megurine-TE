@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.player
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -36,6 +37,7 @@ import moe.megurine.music.ui.components.MusicCoverPlaceholder
 private const val FlipDurationMs = 400
 private const val FlipOvershoot = 1.04f
 private const val BlurEdgeFraction = 0.08f
+private const val CoverFadeMs = 400
 private const val CoverPlaceholderIconFraction = 0.46f
 
 internal data class CoverFlipFrame(
@@ -230,13 +232,40 @@ private fun FadingCover(
     maxSize: Int,
     modifier: Modifier,
 ) {
-    NetCover(
-        url = url,
-        modifier = modifier,
-        corner = corner,
-        contentDescription = contentDescription,
-        maxSize = maxSize,
-    )
+    var readyUrl by remember { mutableStateOf(url) }
+    val desiredUrl by rememberUpdatedState(url)
+    LaunchedEffect(url) {
+        if (url == null) {
+            readyUrl = null
+            return@LaunchedEffect
+        }
+        val decoded = CoverLoader.cached(url, maxSize)
+            ?: CoverLoader.cachedBest(url)
+            ?: CoverLoader.load(url, maxSize, foreground = true)
+        if (decoded != null && desiredUrl == url) readyUrl = url
+    }
+    Crossfade(
+        targetState = readyUrl,
+        animationSpec = tween(durationMillis = CoverFadeMs, easing = FastOutSlowInEasing),
+        label = "coverCrossfade",
+    ) { target ->
+        if (target == null) {
+            CoverPlaceholderFace(
+                corner = corner,
+                iconFraction = CoverPlaceholderIconFraction,
+                modifier = modifier,
+            )
+        } else {
+            NetCover(
+                url = target,
+                modifier = modifier,
+                corner = corner,
+                contentDescription = contentDescription,
+                maxSize = maxSize,
+                fadeIn = false,
+            )
+        }
+    }
 }
 
 @Composable

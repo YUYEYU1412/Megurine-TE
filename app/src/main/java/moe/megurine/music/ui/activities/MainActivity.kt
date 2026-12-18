@@ -158,12 +158,6 @@ import moe.megurine.music.ui.components.PlaylistLinkImportDialog
 import moe.megurine.music.ui.components.PlaylistPickerSheet
 import moe.megurine.music.ui.components.SelectionActionBar
 import moe.megurine.music.ui.components.SelectionBarState
-import moe.megurine.music.ui.components.SharedViewDestination
-import moe.megurine.music.ui.components.SharedViewExpansion
-import moe.megurine.music.ui.components.SharedViewKey
-import moe.megurine.music.ui.components.SharedViewRouteFactory
-import moe.megurine.music.ui.components.LocalSharedViewPreviewCover
-import moe.megurine.music.ui.components.LocalSharedViewRoutes
 import moe.megurine.music.ui.components.SleepTimerSheet
 import moe.megurine.music.ui.components.SourceSwitchSheet
 import moe.megurine.music.ui.components.StableTopAppBarInset
@@ -262,10 +256,8 @@ import top.yukonga.miuix.kmp.icon.symbol.NotInterested
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Tune
-import top.yukonga.miuix.kmp.nav.core.LocalNavTransitionScope
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
-import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
@@ -514,71 +506,36 @@ fun HyperApp() {
     var suppressDimNavId by remember { mutableStateOf(-1L) }
 
     val route = navBackStack.lastOrNull() as? MusicRoute
-    fun stampRoute(target: MusicRoute): MusicRoute = when (target) {
-        is MusicRoute.Artist -> target.copy(navId = ++routeSeq)
-        is MusicRoute.Album -> target.copy(navId = ++routeSeq)
-        is MusicRoute.PlaylistDetail -> target.copy(navId = ++routeSeq)
-        is MusicRoute.FolderSongs -> target.copy(navId = ++routeSeq)
-        is MusicRoute.Playlists -> target.copy(navId = ++routeSeq)
-        is MusicRoute.SettingsHome -> target.copy(navId = ++routeSeq)
-        is MusicRoute.OnlinePlaylist -> target.copy(navId = ++routeSeq)
-        is MusicRoute.Favorites -> target.copy(navId = ++routeSeq)
-        is MusicRoute.FollowedArtists -> target.copy(navId = ++routeSeq)
-        is MusicRoute.HiddenSongs -> target.copy(navId = ++routeSeq)
-        is MusicRoute.HiddenFolders -> target.copy(navId = ++routeSeq)
-        is MusicRoute.Wallpaper -> target.copy(navId = ++routeSeq)
-        is MusicRoute.PlayerSettings -> target.copy(navId = ++routeSeq)
-        is MusicRoute.PlayInterfaceSettings -> target.copy(navId = ++routeSeq)
-        is MusicRoute.LyricsSettings -> target.copy(navId = ++routeSeq)
-        is MusicRoute.PlaybackSettings -> target.copy(navId = ++routeSeq)
-        is MusicRoute.Equalizer -> target.copy(navId = ++routeSeq)
-        is MusicRoute.SourceSettings -> target.copy(navId = ++routeSeq)
-        is MusicRoute.DownloadSettings -> target.copy(navId = ++routeSeq)
-        is MusicRoute.DataSettings -> target.copy(navId = ++routeSeq)
-        is MusicRoute.LabSettings -> target.copy(navId = ++routeSeq)
-        is MusicRoute.ScanMusic -> target.copy(navId = ++routeSeq)
-        is MusicRoute.CloudServerSettings -> target.copy(navId = ++routeSeq)
-        is MusicRoute.AboutApp -> target.copy(navId = ++routeSeq)
-        is MusicRoute.CheckUpdate -> target.copy(navId = ++routeSeq)
-    }
-    val sharedViewRoutes = remember { mutableMapOf<Pair<NavKey, SharedViewKey>, MusicRoute>() }
-    val sharedViewPreviewCovers = remember { mutableMapOf<NavKey, String>() }
-    val sharedViewRouteFactory: SharedViewRouteFactory = remember(sharedViewRoutes, sharedViewPreviewCovers, routeSeq) {
-        { origin, destination, previewCover ->
-            val prepared = sharedViewRoutes.getOrPut(origin to destination.bindingKey) {
-                stampRoute(when (destination) {
-                    is SharedViewDestination.Album -> MusicRoute.Album(
-                        name = destination.name, artist = destination.artist, albumId = destination.albumId,
-                        pluginId = destination.pluginId, albumMid = destination.albumMid,
-                    )
-                    is SharedViewDestination.Playlist -> MusicRoute.PlaylistDetail(destination.id)
-                    is SharedViewDestination.OnlinePlaylist -> MusicRoute.OnlinePlaylist(
-                        destination.id, destination.name,
-                    )
-                    SharedViewDestination.Favorites -> MusicRoute.Favorites()
-                })
-            }
-            if (!previewCover.isNullOrBlank()) sharedViewPreviewCovers[prepared] = previewCover
-            prepared
-        }
-    }
-    fun MusicRoute.sharedViewDestination(): SharedViewDestination? = when (this) {
-        is MusicRoute.Album -> SharedViewDestination.Album(name, artist, albumId, pluginId, albumMid)
-        is MusicRoute.PlaylistDetail -> SharedViewDestination.Playlist(playlistId)
-        is MusicRoute.OnlinePlaylist -> SharedViewDestination.OnlinePlaylist(playlistId, playlistName)
-        is MusicRoute.Favorites -> SharedViewDestination.Favorites
-        else -> null
-    }
     fun pushRoute(target: MusicRoute) {
-        val bound = target.sharedViewDestination()?.let { sharedViewRoutes[navBackStack.last() to it.bindingKey] }
+        val stamped = when (target) {
+            is MusicRoute.Artist -> target.copy(navId = ++routeSeq)
+            is MusicRoute.Album -> target.copy(navId = ++routeSeq)
+            is MusicRoute.PlaylistDetail -> target.copy(navId = ++routeSeq)
+            is MusicRoute.FolderSongs -> target.copy(navId = ++routeSeq)
+            is MusicRoute.Playlists -> target.copy(navId = ++routeSeq)
+            is MusicRoute.SettingsHome -> target.copy(navId = ++routeSeq)
+            is MusicRoute.OnlinePlaylist -> target.copy(navId = ++routeSeq)
+            is MusicRoute.Favorites -> target.copy(navId = ++routeSeq)
+            is MusicRoute.FollowedArtists -> target.copy(navId = ++routeSeq)
+            is MusicRoute.HiddenSongs -> target.copy(navId = ++routeSeq)
+            is MusicRoute.HiddenFolders -> target.copy(navId = ++routeSeq)
+            is MusicRoute.Wallpaper -> target.copy(navId = ++routeSeq)
+            is MusicRoute.PlayerSettings -> target.copy(navId = ++routeSeq)
+            is MusicRoute.PlayInterfaceSettings -> target.copy(navId = ++routeSeq)
+            is MusicRoute.LyricsSettings -> target.copy(navId = ++routeSeq)
+            is MusicRoute.PlaybackSettings -> target.copy(navId = ++routeSeq)
+            is MusicRoute.Equalizer -> target.copy(navId = ++routeSeq)
+            is MusicRoute.SourceSettings -> target.copy(navId = ++routeSeq)
+            is MusicRoute.DownloadSettings -> target.copy(navId = ++routeSeq)
+            is MusicRoute.DataSettings -> target.copy(navId = ++routeSeq)
+            is MusicRoute.LabSettings -> target.copy(navId = ++routeSeq)
+            is MusicRoute.ScanMusic -> target.copy(navId = ++routeSeq)
+            is MusicRoute.CloudServerSettings -> target.copy(navId = ++routeSeq)
+            is MusicRoute.AboutApp -> target.copy(navId = ++routeSeq)
+            is MusicRoute.CheckUpdate -> target.copy(navId = ++routeSeq)
+        }
         AnimationBooster.elevated()
-        navBackStack.add(bound ?: stampRoute(target))
-    }
-    LaunchedEffect(navBackStack.toList()) {
-        val origins = navBackStack.toSet()
-        sharedViewRoutes.keys.removeAll { it.first !in origins }
-        val retained = sharedViewRoutes.values.toSet() + origins
-        sharedViewPreviewCovers.keys.retainAll(retained)
+        navBackStack.add(stamped)
     }
 
     val navigateFromPlayer: (MusicRoute) -> Unit = { route ->
@@ -1145,13 +1102,10 @@ fun HyperApp() {
     ) {
         val pageSurface = MiuixTheme.colorScheme.surface
         val pageLayer = rememberLayerBackdrop(backgroundColor = pageSurface)
-        val previewCover = sharedViewPreviewCovers[LocalNavTransitionScope.current.entryKey]
-        CompositionLocalProvider(LocalSharedViewPreviewCover provides previewCover) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                content(pageLayer)
-                if (scrim) {
-                    BottomScrim(modifier = Modifier.align(Alignment.BottomCenter))
-                }
+        Box(modifier = Modifier.fillMaxSize()) {
+            content(pageLayer)
+            if (scrim) {
+                BottomScrim(modifier = Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -1591,6 +1545,7 @@ fun HyperApp() {
                                             MusicRoute.OnlinePlaylist(
                                                 playlistId = item.id,
                                                 playlistName = item.name,
+                                                initialCover = item.cover,
                                             )
                                         )
                                     },
@@ -1614,12 +1569,13 @@ fun HyperApp() {
                                 )
                             }
 
-                            1 -> RankingScreen(
+                                1 -> RankingScreen(
                                 onOpenBoard = { item ->
                                     navigateFromPlayer(
                                         MusicRoute.OnlinePlaylist(
                                             playlistId = item.id,
                                             playlistName = item.name,
+                                            initialCover = item.cover,
                                         )
                                     )
                                 },
@@ -1694,6 +1650,7 @@ fun HyperApp() {
                                             albumId = album.id,
                                             pluginId = album.pluginId,
                                             albumMid = album.mid,
+                                            initialCover = album.cover,
                                         ),
                                     )
                                 },
@@ -1707,6 +1664,7 @@ fun HyperApp() {
                                             name = artist.name,
                                             id = artist.id,
                                             pluginId = artist.pluginId,
+                                            initialCover = artist.avatar,
                                         ),
                                     )
                                 },
@@ -1842,6 +1800,7 @@ fun HyperApp() {
                         artistName = current.name,
                         artistId = current.id,
                         pluginId = current.pluginId,
+                        initialCover = current.initialCover,
                         onBack = { popRoute() },
                         backdrop = pageBackdrop,
                         onPlay = { list, index -> playList(list, index, preferFirstSource = true) },
@@ -1867,7 +1826,7 @@ fun HyperApp() {
                     )
                 }
             }
-            entry<MusicRoute.Album>(transition = SharedViewExpansion) { current ->
+            entry<MusicRoute.Album> { current ->
                 NavPage(scrim = false) { pageBackdrop ->
                     AlbumScreen(
                         albumName = current.name,
@@ -1875,6 +1834,7 @@ fun HyperApp() {
                         albumId = current.albumId,
                         pluginId = current.pluginId,
                         albumMid = current.albumMid,
+                        initialCover = current.initialCover,
                         onBack = { popRoute() },
                         backdrop = pageBackdrop,
                         onPlay = { list, index -> playList(list, index, preferFirstSource = true) },
@@ -1883,7 +1843,7 @@ fun HyperApp() {
                     )
                 }
             }
-            entry<MusicRoute.PlaylistDetail>(transition = SharedViewExpansion) { current ->
+            entry<MusicRoute.PlaylistDetail> { current ->
                 NavPage { pageBackdrop ->
                     PlaylistDetailScreen(
                         playlistId = current.playlistId,
@@ -1971,11 +1931,12 @@ fun HyperApp() {
                     )
                 }
             }
-            entry<MusicRoute.OnlinePlaylist>(transition = SharedViewExpansion) { current ->
+            entry<MusicRoute.OnlinePlaylist> { current ->
                 NavPage { pageBackdrop ->
                     OnlinePlaylistScreen(
                         playlistId = current.playlistId,
                         playlistName = current.playlistName,
+                        initialCover = current.initialCover,
                         onBack = { popRoute() },
                         backdrop = pageBackdrop,
                         onPlay = { list, index -> playList(list, index, preferFirstSource = true) },
@@ -2109,6 +2070,7 @@ fun HyperApp() {
                                     name = artist.name,
                                     id = artist.id,
                                     pluginId = artist.pluginId,
+                                    initialCover = artist.avatar,
                                 ),
                             )
                         },
@@ -2117,7 +2079,7 @@ fun HyperApp() {
                     )
                 }
             }
-            entry<MusicRoute.Favorites>(transition = SharedViewExpansion) {
+            entry<MusicRoute.Favorites> {
                 NavPage { pageBackdrop ->
                     FavoritesScreen(
                         onBack = { popRoute() },
@@ -2182,9 +2144,7 @@ fun HyperApp() {
         }
 
         key(isAppDarkTheme()) {
-            CompositionLocalProvider(LocalSharedViewRoutes provides sharedViewRouteFactory) {
-                navDisplay(Modifier.fillMaxSize())
-            }
+            navDisplay(Modifier.fillMaxSize())
         }
         }
         }
@@ -2332,6 +2292,7 @@ fun HyperApp() {
                         MusicRoute.OnlinePlaylist(
                             playlistId = playlist.id,
                             playlistName = playlist.name,
+                            initialCover = playlist.cover,
                         )
                     )
                 },

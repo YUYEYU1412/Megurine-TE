@@ -96,8 +96,6 @@ android {
 
             excludes += "META-INF/services/d8"
             excludes += "META-INF/services/t80"
-
-            excludes += "okhttp3/internal/publicsuffix/**"
         }
     }
     compileOptions {

@@ -15,6 +15,7 @@ internal sealed interface MusicRoute : NavKey {
         val name: String,
         val id: String = "",
         val pluginId: String = "",
+        val initialCover: String = "",
         override val navId: Long = 0L,
     ) : MusicRoute
     data class Album(
@@ -23,6 +24,7 @@ internal sealed interface MusicRoute : NavKey {
         val albumId: String = "",
         val pluginId: String = "",
         val albumMid: String = "",
+        val initialCover: String = "",
         override val navId: Long = 0L,
     ) : MusicRoute
     data class PlaylistDetail(val playlistId: String, override val navId: Long = 0L) : MusicRoute
@@ -38,6 +40,7 @@ internal sealed interface MusicRoute : NavKey {
     data class OnlinePlaylist(
         val playlistId: String,
         val playlistName: String,
+        val initialCover: String = "",
         override val navId: Long = 0L,
     ) : MusicRoute
     data class Favorites(override val navId: Long = 0L) : MusicRoute

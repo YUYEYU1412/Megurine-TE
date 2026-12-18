@@ -1,27 +1,15 @@
 package moe.megurine.music.ui.screens
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.megurine.music.music.CoverLoader
@@ -37,6 +25,11 @@ internal data class AlbumArtwork(
     val bitmap: ImageBitmap,
     val palette: AlbumPalette?,
 )
+
+internal fun musicArtworkSurface(dominant: Color): Color {
+    val dark = dominant.luminance() < 0.38f
+    return lerp(dominant, if (dark) Color.Black else Color.White, if (dark) 0.38f else 0.36f)
+}
 
 @Composable
 internal fun rememberAlbumArtwork(cover: String?): AlbumArtwork? {
@@ -61,51 +54,6 @@ internal fun rememberAlbumArtwork(cover: String?): AlbumArtwork? {
     return artwork
 }
 
-
-
-
-
-@Composable
-internal fun AlbumBlurBackdrop(
-    artwork: AlbumArtwork?,
-    modifier: Modifier = Modifier,
-) {
-    val palette = artwork?.palette
-    val dominant = palette?.dominant ?: Color(0xFF2B2930)
-    val base = remember(dominant) { lerp(dominant, Color.Black, 0.72f) }
-    val topWash = remember(dominant) { lerp(dominant, Color.Black, 0.35f).copy(alpha = 0.46f) }
-    val bottomWash = Color.Black.copy(alpha = 0.72f)
-    val blurPx = with(LocalDensity.current) { 32.dp.toPx() }
-
-    Box(modifier = modifier.fillMaxSize().background(base)) {
-        val bitmap = artwork?.bitmap
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = 1.12f
-                        scaleY = 1.12f
-                        renderEffect = BlurEffect(blurPx, blurPx, TileMode.Clamp)
-                    },
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to topWash,
-                        0.45f to Color.Transparent,
-                        1f to bottomWash,
-                    ),
-                ),
-        )
-    }
-}
 
 
 

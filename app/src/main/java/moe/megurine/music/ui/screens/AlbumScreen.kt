@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +37,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
@@ -53,7 +58,6 @@ import moe.megurine.music.music.SongText
 import moe.megurine.music.music.StreamApi
 import moe.megurine.music.music.matchesAlbum
 import moe.megurine.music.ui.components.EmptyHint
-import moe.megurine.music.ui.components.LocalSharedViewPreviewCover
 import moe.megurine.music.ui.components.PickerSheet
 import moe.megurine.music.ui.components.LocalTrackNumberBadgeColors
 import moe.megurine.music.ui.components.LocalTrackNumberBadgeStyle
@@ -69,6 +73,7 @@ import moe.megurine.music.ui.effects.miuix.cardGlass
 import moe.megurine.music.ui.effects.rememberLoadingAlpha
 import moe.megurine.music.ui.player.ShuffleIcon
 import moe.megurine.music.ui.player.smoothstep
+import moe.megurine.music.ui.theme.lerpColors
 import moe.megurine.music.ui.theme.miuixLocalColors
 import moe.megurine.music.ui.utils.isAppDarkTheme
 import moe.megurine.music.ui.utils.songColumns
@@ -90,6 +95,7 @@ fun AlbumScreen(
     albumId: String = "",
     pluginId: String = "",
     albumMid: String = "",
+    initialCover: String = "",
     onBack: () -> Unit,
     backdrop: LayerBackdrop,
     onPlay: (List<Song>, Int) -> Unit,
@@ -99,7 +105,11 @@ fun AlbumScreen(
     val columns = songColumns()
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
-    var cover by remember { mutableStateOf<String?>(null) }
+    var cover by remember {
+        mutableStateOf(
+            CoverResolver.forUrl(initialCover, CoverResolver.DETAIL).ifBlank { null },
+        )
+    }
     var albumTitle by remember { mutableStateOf(albumName) }
     var albumArtist by remember { mutableStateOf(artistName) }
     var publishDate by remember { mutableStateOf("") }
@@ -114,13 +124,30 @@ fun AlbumScreen(
     val contentFade = remember { ContentFadeState(emptyList<Unit>(), initialAlpha = 0f) }
     LaunchedEffect(loading) { if (!loading) contentFade.blink() }
 
-    val darkTheme = isAppDarkTheme()
+    val appDark = isAppDarkTheme()
     val albumArtwork = rememberAlbumArtwork(cover)
-    val albumScheme = remember(albumArtwork?.palette, darkTheme) {
-        albumControlColors(albumArtwork?.palette, darkTheme)
+    val dominant = albumArtwork?.palette?.dominant
+    val albumDark = dominant?.let { it.luminance() < 0.38f } ?: appDark
+    val targetScheme = remember(albumArtwork?.palette, albumDark) {
+        val base = albumControlColors(albumArtwork?.palette, albumDark)
+        val surface = dominant?.let(::musicArtworkSurface) ?: base.surface
+        base.copy(
+            background = surface,
+            surface = surface,
+            surfaceContainer = lerp(surface, if (albumDark) Color.White else Color.Black, 0.08f),
+            dividerLine = base.onSurface.copy(alpha = 0.12f),
+        )
+    }
+    var albumScheme by remember { mutableStateOf(targetScheme) }
+    LaunchedEffect(targetScheme) {
+        val start = albumScheme
+        if (start == targetScheme) return@LaunchedEffect
+        Animatable(0f).animateTo(1f, tween(450, easing = FastOutSlowInEasing)) {
+            albumScheme = lerpColors(start, targetScheme, value)
+        }
     }
     val albumCardStyle = rememberUpdatedState(
-        remember(darkTheme) { albumControlCardStyle(darkTheme) },
+        remember(albumDark) { albumControlCardStyle(albumDark) },
     )
     val albumListScheme = remember(albumArtwork?.palette) {
         albumControlColors(albumArtwork?.palette, dark = true)
@@ -128,7 +155,7 @@ fun AlbumScreen(
     val albumListCardStyle = rememberUpdatedState(
         remember { albumControlCardStyle(dark = true) },
     )
-    val albumBackdrop = rememberLayerBackdrop()
+    val albumBackdrop = rememberLayerBackdrop(backgroundColor = albumScheme.surface)
 
     LaunchedEffect(albumId, albumMid, pluginId, albumName, artistName) {
         loading = true
@@ -146,7 +173,8 @@ fun AlbumScreen(
             songs = info.songs
             albumTitle = info.name.ifBlank { albumName }
             rawCover = info.cover
-            cover = CoverResolver.forUrl(info.cover, CoverResolver.DETAIL).ifBlank { null }
+            val resolved = CoverResolver.forUrl(info.cover, CoverResolver.DETAIL)
+            cover = resolved.ifBlank { cover.orEmpty() }.ifBlank { null }
             albumArtist = info.artist.ifBlank { artistName }
             publishDate = info.publishDate
             albumWiki = info.description
@@ -237,11 +265,9 @@ fun AlbumScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(albumBackdrop),
+                        .layerBackdrop(albumBackdrop)
+                        .background(albumScheme.surface),
                 ) {
-                    AlbumBlurBackdrop(
-                        artwork = albumArtwork,
-                    )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -413,7 +439,6 @@ internal fun AlbumHeroCover(
                 modifier = Modifier.fillMaxSize(),
                 corner = 0.dp,
                 maxSize = CoverSize.LARGE.decode,
-                fallbackUrl = LocalSharedViewPreviewCover.current,
             )
         } else {
             Box(

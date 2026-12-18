@@ -85,7 +85,6 @@ import moe.megurine.music.music.WallpaperManager
 import moe.megurine.music.ui.components.EmptyHint
 import moe.megurine.music.ui.components.GlassTopBarBandDefaults
 import moe.megurine.music.ui.components.GlassTopBarBandHost
-import moe.megurine.music.ui.components.LocalSharedViewPreviewCover
 import moe.megurine.music.ui.components.RefreshIndicator
 import moe.megurine.music.ui.components.SongPairRow
 import moe.megurine.music.ui.components.StableTopAppBarInset
@@ -721,6 +720,7 @@ internal suspend fun addOnlinePlaylistToLibrary(
 fun OnlinePlaylistScreen(
     playlistId: String,
     playlistName: String,
+    initialCover: String = "",
     onBack: () -> Unit,
     backdrop: LayerBackdrop,
     onPlay: (List<Song>, Int) -> Unit,
@@ -735,7 +735,9 @@ fun OnlinePlaylistScreen(
 
     var name by remember(playlistId) { mutableStateOf(playlistName) }
     var songs by remember(playlistId) { mutableStateOf<List<Song>>(emptyList()) }
-    var cover by remember(playlistId) { mutableStateOf("") }
+    var cover by remember(playlistId) {
+        mutableStateOf(StreamApi.sizedCover(initialCover, CoverSize.MEDIUM.request))
+    }
     var loading by remember(playlistId) { mutableStateOf(true) }
     var adding by remember(playlistId) { mutableStateOf(false) }
     val columns = songColumns()
@@ -745,7 +747,7 @@ fun OnlinePlaylistScreen(
         val info = runCatching { StreamApi.playlistTracks(playlistId) }
             .getOrDefault(StreamApi.OnlinePlaylistInfo("", "", emptyList()))
         if (info.name.isNotBlank()) name = info.name
-        cover = info.cover
+        cover = info.cover.ifBlank { cover }
         songs = info.songs
         loading = false
     }
@@ -793,7 +795,6 @@ fun OnlinePlaylistScreen(
                     modifier = Modifier.size(96.dp),
                     corner = 18.dp,
                     maxSize = CoverSize.MEDIUM.decode,
-                    fallbackUrl = LocalSharedViewPreviewCover.current,
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(

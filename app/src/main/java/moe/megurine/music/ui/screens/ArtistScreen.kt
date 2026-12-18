@@ -138,6 +138,7 @@ fun ArtistScreen(
     artistName: String,
     artistId: String = "",
     pluginId: String = "",
+    initialCover: String = "",
     onBack: () -> Unit,
     backdrop: LayerBackdrop,
     onPlay: (List<Song>, Int) -> Unit,
@@ -157,7 +158,7 @@ fun ArtistScreen(
 
     val contentFade = remember { ContentFadeState(emptyList<Unit>()) }
     LaunchedEffect(loading) { if (!loading) contentFade.blink() }
-    var artistPic by remember { mutableStateOf("") }
+    var artistPic by remember { mutableStateOf(initialCover) }
     var resolvedId by remember { mutableStateOf(artistId) }
     var songPage by remember { mutableIntStateOf(1) }
     var songTotal by remember { mutableIntStateOf(0) }
@@ -203,7 +204,7 @@ fun ArtistScreen(
         val info = runCatching { StreamApi.artistInfo(artistId, artistName, pluginId) }.getOrNull()
         val id = info?.id ?: artistId
         resolvedId = id
-        artistPic = info?.avatar.orEmpty()
+        artistPic = info?.avatar?.ifBlank { artistPic } ?: artistPic
         val hot = info?.hotSongs.orEmpty()
         songs = hot
         songTotal = info?.songCount ?: hot.size
