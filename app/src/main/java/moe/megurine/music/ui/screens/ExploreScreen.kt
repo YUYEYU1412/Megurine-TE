@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -83,6 +84,7 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 internal val PlayBarTopReserve = 133.dp
 
@@ -229,7 +231,8 @@ fun ExploreScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(if (pinContent) Modifier.cancelRefreshPush(fullHeightPx) else Modifier)
-                        .overScrollVertical(onOffsetChanged = { offset -> scrollBehavior?.state?.overscrollOffset = offset }),
+                        .overScrollVertical(onOffsetChanged = { offset -> scrollBehavior?.state?.overscrollOffset = offset })
+                        .scrollEndHaptic(hapticFeedbackType = HapticFeedbackType.TextHandleMove),
                     contentPadding = PaddingValues(
                         start = contentStartInset,
                         end = contentEndInset,
@@ -380,7 +383,8 @@ fun ExploreScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (pinContent) Modifier.cancelRefreshPush(fullHeightPx) else Modifier)
-                    .overScrollVertical(onOffsetChanged = { offset -> scrollBehavior?.state?.overscrollOffset = offset }),
+                    .overScrollVertical(onOffsetChanged = { offset -> scrollBehavior?.state?.overscrollOffset = offset })
+                    .scrollEndHaptic(hapticFeedbackType = HapticFeedbackType.TextHandleMove),
                 contentPadding = PaddingValues(
                     start = contentStartInset,
                     end = contentEndInset,

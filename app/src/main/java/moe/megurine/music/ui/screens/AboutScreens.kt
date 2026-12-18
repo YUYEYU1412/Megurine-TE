@@ -272,7 +272,7 @@ fun AboutAppScreen(onBack: () -> Unit, backdrop: LayerBackdrop) {
                             },
                         )
                         ArrowPreference(
-                            title = "bdfun",
+                            title = "bdFun",
                             summary = "专辑库设计方案参考",
                             onClick = {
                                 openUrl(context, "https://github.com/QxTeak/bdFun")

@@ -140,7 +140,7 @@ fun ProfileScreen(
                 .overScrollVertical(onOffsetChanged = { offset ->
                     scrollBehavior?.state?.overscrollOffset = offset
                 })
-
+                .scrollEndHaptic(hapticFeedbackType = HapticFeedbackType.TextHandleMove)
                 .then(
                     scrollBehavior?.let {
                         Modifier.nestedScroll(it.nestedScrollConnection)

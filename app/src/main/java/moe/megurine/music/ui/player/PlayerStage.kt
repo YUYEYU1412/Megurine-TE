@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -498,7 +499,12 @@ internal fun PlayerLyricLayer(
                 )
             }
         } else {
-            NoLyricsHint(onBack = onDismiss, loading = lyricsLoading)
+            NoLyricsHint(
+                onBack = onDismiss,
+                loading = lyricsLoading,
+                topInset = viewportTopInset,
+                bottomInset = viewportBottomInset,
+            )
         }
     }
 }
@@ -679,8 +685,13 @@ private fun CoverActionButton(
 }
 
 @Composable
-private fun NoLyricsHint(onBack: (() -> Unit)? = null, loading: Boolean = false) {
-    Column(
+private fun NoLyricsHint(
+    onBack: (() -> Unit)? = null,
+    loading: Boolean = false,
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
+) {
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .then(
@@ -694,21 +705,28 @@ private fun NoLyricsHint(onBack: (() -> Unit)? = null, loading: Boolean = false)
                     Modifier
                 }
             ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
-        Image(
-            imageVector = MiuixIcons.Symbol.AfterSalesPolicy.toImageVector(SymbolWeights.Demibold),
-            contentDescription = null,
-            modifier = Modifier.size(56.dp),
-            colorFilter = ColorFilter.tint(PlayerPagePalette.primary.copy(alpha = 0.42f)),
-        )
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = if (loading) "加载歌词中..." else "没有歌词",
-            color = PlayerPagePalette.secondary,
-            fontSize = 17.sp,
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = topInset, bottom = bottomInset),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Image(
+                imageVector = MiuixIcons.Symbol.AfterSalesPolicy.toImageVector(SymbolWeights.Demibold),
+                contentDescription = null,
+                modifier = Modifier.size(56.dp),
+                colorFilter = ColorFilter.tint(PlayerPagePalette.primary.copy(alpha = 0.42f)),
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = if (loading) "加载歌词中..." else "没有歌词",
+                color = PlayerPagePalette.secondary,
+                fontSize = 17.sp,
+            )
+        }
     }
 }
 
