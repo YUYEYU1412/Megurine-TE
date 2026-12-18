@@ -85,6 +85,7 @@ import moe.megurine.music.music.WallpaperManager
 import moe.megurine.music.ui.components.EmptyHint
 import moe.megurine.music.ui.components.GlassTopBarBandDefaults
 import moe.megurine.music.ui.components.GlassTopBarBandHost
+import moe.megurine.music.ui.components.LocalSharedViewPreviewCover
 import moe.megurine.music.ui.components.RefreshIndicator
 import moe.megurine.music.ui.components.SongPairRow
 import moe.megurine.music.ui.components.StableTopAppBarInset
@@ -792,6 +793,7 @@ fun OnlinePlaylistScreen(
                     modifier = Modifier.size(96.dp),
                     corner = 18.dp,
                     maxSize = CoverSize.MEDIUM.decode,
+                    fallbackUrl = LocalSharedViewPreviewCover.current,
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(

@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.player
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -37,7 +36,6 @@ import moe.megurine.music.ui.components.MusicCoverPlaceholder
 private const val FlipDurationMs = 400
 private const val FlipOvershoot = 1.04f
 private const val BlurEdgeFraction = 0.08f
-private const val CoverFadeMs = 400
 private const val CoverPlaceholderIconFraction = 0.46f
 
 internal data class CoverFlipFrame(
@@ -215,7 +213,6 @@ internal fun FlippingCover(
             corner = corner,
             contentDescription = contentDescription,
             maxSize = maxSize,
-            placeholderIconFraction = placeholderIconFraction,
             modifier = if (spin) {
                 modifier.graphicsLayer { rotationZ = CoverSpinClock.angle }
             } else {
@@ -231,30 +228,15 @@ private fun FadingCover(
     corner: Dp,
     contentDescription: String?,
     maxSize: Int,
-    placeholderIconFraction: Float,
     modifier: Modifier,
 ) {
-    Crossfade(
-        targetState = url,
-        animationSpec = tween(durationMillis = CoverFadeMs, easing = FastOutSlowInEasing),
-        label = "coverCrossfade",
-    ) { target ->
-        if (target == null) {
-            CoverPlaceholderFace(
-                corner = corner,
-                iconFraction = placeholderIconFraction,
-                modifier = modifier,
-            )
-        } else {
-            NetCover(
-                url = target,
-                modifier = modifier,
-                corner = corner,
-                contentDescription = contentDescription,
-                maxSize = maxSize,
-            )
-        }
-    }
+    NetCover(
+        url = url,
+        modifier = modifier,
+        corner = corner,
+        contentDescription = contentDescription,
+        maxSize = maxSize,
+    )
 }
 
 @Composable
@@ -296,7 +278,9 @@ private fun FlipCover(
 
     LaunchedEffect(key) {
         if (url == null) {
-            flip.transitionTo(CoverFace.Placeholder, PlaceholderCoverKey, latestDirection)
+            if (flip.visibleValue is CoverFace.Placeholder) {
+                flip.transitionTo(CoverFace.Placeholder, PlaceholderCoverKey, latestDirection)
+            }
             return@LaunchedEffect
         }
         val target = CoverLoader.cached(url, maxSize) ?: CoverLoader.load(url, maxSize, foreground = true)

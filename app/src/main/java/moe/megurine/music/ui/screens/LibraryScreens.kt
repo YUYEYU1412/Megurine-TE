@@ -59,6 +59,8 @@ import moe.megurine.music.ui.components.EmptyState
 import moe.megurine.music.ui.components.MusicCoverPlaceholder
 import moe.megurine.music.ui.components.SelectionAction
 import moe.megurine.music.ui.components.SelectionBarState
+import moe.megurine.music.ui.components.SharedViewDestination
+import moe.megurine.music.ui.components.sharedViewSource
 import moe.megurine.music.ui.components.rememberPlaylistCoverPick
 import moe.megurine.music.ui.components.toTopBarVector
 import moe.megurine.music.ui.effects.contentFade
@@ -326,6 +328,14 @@ internal fun PlaylistCard(
     val cardModifier = dragModifier
         .fillMaxWidth()
         .then(if (selectionMode) Modifier else Modifier.chipBounce(bounce))
+        .sharedViewSource(
+            destination = SharedViewDestination.Playlist(playlist.id),
+            sourceKey = "playlist:${playlist.id}",
+            cornerRadius = 20.dp,
+            shape = cardShape,
+            enabled = !selectionMode,
+            previewCover = cover,
+        )
         .cardGlass(cardShape)
         .combinedClickable(
             interactionSource = interaction,

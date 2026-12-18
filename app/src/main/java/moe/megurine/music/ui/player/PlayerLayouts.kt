@@ -1373,7 +1373,7 @@ internal fun SystemBarsVisibilityEffect(
 
     val windowFocused = WindowFocusState.focused
     LaunchedEffect(controller, hidden, navigationBarHidden, windowFocused) {
-        if (windowFocused) applyHiddenState(hidden, navigationBarHidden)
+        applyHiddenState(hidden, navigationBarHidden)
     }
 
     val lifecycleOwner = activity as? LifecycleOwner

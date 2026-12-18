@@ -132,6 +132,13 @@ object CoverLoader {
     fun cached(url: String, maxSize: Int = 720, pinned: Boolean = false): ImageBitmap? =
         if (pinned) pinnedCache.get(key(url, maxSize)) else memory.get(key(url, maxSize))
 
+    fun cachedBest(url: String): ImageBitmap? {
+        for (size in intArrayOf(CoverSize.LARGE.decode, CoverSize.MEDIUM.decode, 720, CoverSize.SMALL.decode)) {
+            (pinnedCache.get(key(url, size)) ?: memory.get(key(url, size)))?.let { return it }
+        }
+        return null
+    }
+
     suspend fun load(
         url: String,
         maxSize: Int = 720,
@@ -305,6 +312,8 @@ fun NetCover(
 
     active: Boolean = true,
     placeholder: Boolean = true,
+    fallbackUrl: String? = null,
+    fadeIn: Boolean = true,
 ) {
     val radius = corner ?: rememberSetting { it.coverCornerRadius }.dp
 
@@ -312,18 +321,43 @@ fun NetCover(
         url?.let { CoverLoader.cached(it, maxSize, pinned) }
     }
     var image by remember(url, maxSize, pinned) { mutableStateOf(cachedInitial) }
-    val fadeFromCache = cachedInitial != null
-    val coverAlpha = remember(url, maxSize, pinned) { Animatable(if (fadeFromCache) 1f else 0f) }
+    var retained by remember { mutableStateOf<ImageBitmap?>(null) }
+    var retainedUrl by remember { mutableStateOf<String?>(null) }
+    val sourcePreview = remember(fallbackUrl) { fallbackUrl?.let(CoverLoader::cachedBest) }
+    val cachedAlternative = remember(url, fadeIn) {
+        if (!fadeIn) url?.let(CoverLoader::cachedBest) else null
+    }
+    val fallback = sourcePreview ?: cachedAlternative ?: retained.takeIf { retainedUrl != null }
+    val visibleImage = image ?: fallback
+    val fadeFromCache = cachedInitial != null || fallback != null
+    val coverAlpha = remember(url, maxSize, pinned, fadeFromCache, fadeIn) {
+        Animatable(if (fadeFromCache || !fadeIn) 1f else 0f)
+    }
     val activeState = rememberUpdatedState(active)
-    LaunchedEffect(image) {
-        if (image != null && coverAlpha.value < 1f) {
-            coverAlpha.animateTo(1f, tween(350, easing = FastOutSlowInEasing))
+    LaunchedEffect(visibleImage, coverAlpha, fadeIn) {
+        if (visibleImage != null) {
+            if (fadeIn) coverAlpha.animateTo(1f, tween(350, easing = FastOutSlowInEasing))
+            else coverAlpha.snapTo(1f)
         }
     }
-    LaunchedEffect(url, maxSize, pinned, active) {
-        if (!active) return@LaunchedEffect
-        if (image != null || url == null) return@LaunchedEffect
-
+    LaunchedEffect(url, maxSize, pinned, active, sourcePreview, cachedAlternative) {
+        if (!activeState.value) return@LaunchedEffect
+        if (url == null) {
+            retained = null
+            retainedUrl = null
+            return@LaunchedEffect
+        }
+        val cached = CoverLoader.cached(url, maxSize, pinned)
+        if (cached != null) {
+            image = cached
+            retained = cached
+            retainedUrl = url
+            return@LaunchedEffect
+        }
+        if (retained == null) {
+            retained = sourcePreview ?: cachedAlternative
+            retainedUrl = fallbackUrl ?: url
+        }
         if (!pinned) delay(LIST_SETTLE_MS)
         if (!activeState.value) return@LaunchedEffect
 
@@ -333,9 +367,13 @@ fun NetCover(
                 ?: CoverLoader.load(url, maxSize, pinned, foreground = pinned)
             if (loaded != null) {
                 image = loaded
+                retained = loaded
+                retainedUrl = url
                 return@LaunchedEffect
             }
         }
+        retained = null
+        retainedUrl = null
     }
 
     Box(
@@ -350,7 +388,7 @@ fun NetCover(
                 corner = radius,
             )
         }
-        image?.let {
+        visibleImage?.let {
             Image(
                 bitmap = it,
                 contentDescription = contentDescription,

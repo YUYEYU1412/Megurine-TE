@@ -53,6 +53,7 @@ import moe.megurine.music.music.SongText
 import moe.megurine.music.music.StreamApi
 import moe.megurine.music.music.matchesAlbum
 import moe.megurine.music.ui.components.EmptyHint
+import moe.megurine.music.ui.components.LocalSharedViewPreviewCover
 import moe.megurine.music.ui.components.PickerSheet
 import moe.megurine.music.ui.components.LocalTrackNumberBadgeColors
 import moe.megurine.music.ui.components.LocalTrackNumberBadgeStyle
@@ -412,6 +413,7 @@ internal fun AlbumHeroCover(
                 modifier = Modifier.fillMaxSize(),
                 corner = 0.dp,
                 maxSize = CoverSize.LARGE.decode,
+                fallbackUrl = LocalSharedViewPreviewCover.current,
             )
         } else {
             Box(

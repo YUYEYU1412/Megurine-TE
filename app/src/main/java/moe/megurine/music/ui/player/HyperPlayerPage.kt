@@ -157,11 +157,14 @@ fun HyperPlayerPageContent(
         else -> isAppDarkTheme()
     }
     SideEffect { PlayerPagePalette.setLight(flowMode && !flowDark) }
-    val lightSystemBars = flowMode && !flowDark
-    DisposableEffect(lightSystemBars) {
-        val activity = context as? Activity
-        if (lightSystemBars) activity?.applyThemeAwareSystemBars(false)
-        onDispose { if (lightSystemBars) activity?.applyThemeAwareSystemBars() }
+    val appDark = isAppDarkTheme()
+    val statusBarDark = if (state.isExpanded) {
+        if (flowMode) flowDark else true
+    } else {
+        appDark
+    }
+    LaunchedEffect(statusBarDark) {
+        (context as? Activity)?.applyThemeAwareSystemBars(statusBarDark)
     }
 
     val circular = settings.coverCircular && !settings.immersiveCover

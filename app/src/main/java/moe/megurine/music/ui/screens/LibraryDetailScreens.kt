@@ -55,6 +55,7 @@ import moe.megurine.music.ui.components.ConfirmDialog
 import moe.megurine.music.ui.components.GlassMenuOption
 import moe.megurine.music.ui.components.GlassMenuSection
 import moe.megurine.music.ui.components.GlassMenuSectionsPopup
+import moe.megurine.music.ui.components.LocalSharedViewPreviewCover
 import moe.megurine.music.ui.components.SelectionAction
 import moe.megurine.music.ui.components.SelectionBarState
 import moe.megurine.music.ui.components.SongPairRow
@@ -281,6 +282,7 @@ fun PlaylistDetailScreen(
                             modifier = Modifier.size(96.dp),
                             corner = 20.dp,
                             maxSize = CoverSize.SMALL.decode,
+                            fallbackUrl = LocalSharedViewPreviewCover.current,
                         )
                     }
                 }

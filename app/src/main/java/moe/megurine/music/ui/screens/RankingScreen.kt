@@ -41,6 +41,8 @@ import moe.megurine.music.ui.basic.chipBounce
 import moe.megurine.music.ui.basic.rememberChipBounce
 import moe.megurine.music.ui.components.EmptyHint
 import moe.megurine.music.ui.components.RefreshIndicator
+import moe.megurine.music.ui.components.SharedViewDestination
+import moe.megurine.music.ui.components.sharedViewSource
 import moe.megurine.music.ui.utils.artistAlbumColumns
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
@@ -159,6 +161,12 @@ private fun RankingCard(
         modifier = modifier
             .fillMaxWidth()
             .chipBounce(bounce)
+            .sharedViewSource(
+                destination = SharedViewDestination.OnlinePlaylist(item.id, item.name, item.cover),
+                sourceKey = "ranking:${item.id}",
+                cornerRadius = 18.dp,
+                previewCover = cover,
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
