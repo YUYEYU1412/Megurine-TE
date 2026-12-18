@@ -47,10 +47,12 @@ class HyperPlayerState(
 
     var onPickCover: (() -> Unit)? = null
 
+    var coverActionsVisible: Boolean by mutableStateOf(false)
+
     val canPickCover: Boolean
         get() {
             val song = playback.song ?: return false
-            return (song.isMusicFree || song.isAutoSource) && track.coverUrl == null
+            return !playback.radio && song.isOnline
         }
 
     val track: PlayerTrack
@@ -92,9 +94,15 @@ class HyperPlayerState(
 
     val playMode: PlayMode get() = playback.mode
 
-    fun expand() = sheet.open()
+    fun expand() {
+        coverActionsVisible = false
+        sheet.open()
+    }
 
-    fun collapse() = sheet.close()
+    fun collapse() {
+        coverActionsVisible = false
+        sheet.close()
+    }
 }
 
 @Composable
@@ -107,6 +115,7 @@ fun rememberHyperPlayerState(): HyperPlayerState {
 
     val currentSong = playback.song
     LaunchedEffect(currentSong?.id) {
+        state.coverActionsVisible = false
         if (currentSong != null) CoverResolver.warm(currentSong)
     }
 

@@ -1,8 +1,12 @@
 package moe.megurine.music.ui.player
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -16,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -31,31 +36,42 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import moe.megurine.music.music.CoverSize
 import moe.megurine.music.music.LyricLine
+import moe.megurine.music.ui.utils.CoverSaver
 import moe.megurine.music.ui.utils.rememberSetting
 import moe.megurine.music.ui.utils.saveCoverOnLongPress
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AfterSalesPolicy
+import top.yukonga.miuix.kmp.icon.symbol.FileDownloads
+import top.yukonga.miuix.kmp.icon.symbol.Photos
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -74,6 +90,12 @@ internal class ArtworkOverride(val bounds: Rect, val corner: Float)
 private const val CoverPage = 0
 private const val LyricPage = 1
 private const val PagerSnapThreshold = 0.15f
+private const val CoverActionFadeMs = 220
+private const val CoverActionScrimAlpha = 0.4f
+private const val CoverActionEnterScale = 0.92f
+internal val CoverActionButtonSize = 62.dp
+internal val CoverActionButtonGap = 30.dp
+private val CoverActionIconSize = 28.dp
 
 @Composable
 internal fun PlayerStage(
@@ -229,7 +251,7 @@ private fun SwipeSwitchStage(
         modifier = modifier.clipToBounds(),
         flingBehavior = flingBehavior,
         beyondViewportPageCount = 1,
-        userScrollEnabled = track.hasSong && allowLyricSwitch,
+        userScrollEnabled = track.hasSong && allowLyricSwitch && !state.coverActionsVisible,
         key = { it },
     ) { page ->
         if (page == CoverPage) {
@@ -291,6 +313,7 @@ internal fun PlayerCoverLayer(
     pageFadeWeight: () -> Float = { 0f },
     flipEnabled: Boolean = false,
     flipDirection: Int = 1,
+    showActionButtons: Boolean = true,
 ) {
     BoxWithConstraints(
         modifier = modifier
@@ -400,13 +423,14 @@ internal fun PlayerCoverLayer(
             contentAlignment = Alignment.Center,
         ) {
             CoverArt(
+                state = state,
                 track = track,
                 pageCorner = pageCorner,
                 circular = circular,
                 flipEnabled = flipEnabled,
                 flipDirection = flipDirection,
                 onTap = onTap,
-                onPickCover = state.onPickCover?.takeIf { state.canPickCover },
+                showActionButtons = showActionButtons,
             )
         }
     }
@@ -470,6 +494,7 @@ internal fun PlayerLyricLayer(
                     viewportCenterOffset = viewportCenterOffset,
                     viewportImmersiveAlpha = viewportImmersiveAlpha,
                     onDismiss = onDismiss,
+                    gesturesEnabled = !state.coverActionsVisible,
                 )
             }
         } else {
@@ -480,23 +505,38 @@ internal fun PlayerLyricLayer(
 
 @Composable
 private fun CoverArt(
+    state: HyperPlayerState,
     track: PlayerTrack,
     pageCorner: Dp,
     circular: Boolean,
     flipEnabled: Boolean,
     flipDirection: Int,
     onTap: (() -> Unit)?,
-    onPickCover: (() -> Unit)? = null,
+    showActionButtons: Boolean,
 ) {
     val spin = circular && rememberSetting { it.coverRotate } && !rememberSetting { it.immersiveCover }
+    val coverActionsEnabled = state.canPickCover
+    LaunchedEffect(coverActionsEnabled) {
+        if (!coverActionsEnabled) state.coverActionsVisible = false
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .saveCoverOnLongPress(
                 url = track.coverUrl,
                 name = track.title,
-                onTap = onTap,
-                onLongPress = onPickCover,
+                onTap = {
+                    if (coverActionsEnabled && state.coverActionsVisible) {
+                        state.coverActionsVisible = false
+                    } else {
+                        onTap?.invoke()
+                    }
+                },
+                onLongPress = if (coverActionsEnabled) {
+                    { state.coverActionsVisible = true }
+                } else {
+                    null
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -516,6 +556,125 @@ private fun CoverArt(
                 spinKey = track.coverKey,
             )
         }
+        if (coverActionsEnabled) {
+            CoverActionOverlay(
+                state = state,
+                track = track,
+                visible = state.coverActionsVisible,
+                showScrim = true,
+                showButtons = showActionButtons,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun CoverActionOverlay(
+    state: HyperPlayerState,
+    track: PlayerTrack,
+    visible: Boolean,
+    showScrim: Boolean,
+    showButtons: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val transition = updateTransition(targetState = visible, label = "coverActions")
+    val progress = transition.animateFloat(
+        transitionSpec = { tween(CoverActionFadeMs, easing = FastOutSlowInEasing) },
+        label = "coverActionsProgress",
+    ) { if (it) 1f else 0f }
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val scheme = MiuixTheme.colorScheme
+    if (!transition.currentState && !transition.targetState) return
+    Box(modifier = modifier) {
+        if (showScrim) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = progress.value }
+                    .background(Color.Black.copy(alpha = CoverActionScrimAlpha))
+                    .clickable(
+                        enabled = visible,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { state.coverActionsVisible = false },
+                    ),
+            )
+        }
+        if (showButtons) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .graphicsLayer {
+                        val p = progress.value
+                        alpha = p
+                        val s = CoverActionEnterScale + (1f - CoverActionEnterScale) * p
+                        scaleX = s
+                        scaleY = s
+                    },
+                horizontalArrangement = Arrangement.spacedBy(CoverActionButtonGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CoverActionButton(
+                    onClick = {
+                        if (visible) {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            state.coverActionsVisible = false
+                            scope.launch {
+                                val ok = CoverSaver.save(context, track.coverUrl, track.title)
+                                Toast.makeText(
+                                    context,
+                                    if (ok) "已保存封面到 Pictures/Megurine" else "封面保存失败",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    },
+                    icon = MiuixIcons.Symbol.FileDownloads.toImageVector(SymbolWeights.Demibold),
+                    description = "下载封面",
+                    tint = scheme.onSurface,
+                )
+                CoverActionButton(
+                    onClick = {
+                        if (visible) {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            state.coverActionsVisible = false
+                            state.onPickCover?.invoke()
+                        }
+                    },
+                    icon = MiuixIcons.Symbol.Photos.toImageVector(SymbolWeights.Demibold),
+                    description = "更换封面",
+                    tint = scheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverActionButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    description: String,
+    tint: Color,
+) {
+    val fill = MiuixTheme.colorScheme.surfaceContainerHigh
+    Box(
+        modifier = Modifier
+            .size(CoverActionButtonSize)
+            .clip(CircleShape)
+            .background(fill, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier.size(CoverActionIconSize),
+            tint = tint,
+        )
     }
 }
 

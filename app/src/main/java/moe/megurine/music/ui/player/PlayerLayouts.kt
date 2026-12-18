@@ -557,6 +557,7 @@ internal fun ImmersivePortraitPlayerUi(
                     val p = lyricProgress.coerceIn(0f, 1f)
                     ArtworkOverride(artworkRectAt(p), thumbCornerPx * p)
                 },
+                showActionButtons = false,
             )
         }
 
@@ -567,20 +568,58 @@ internal fun ImmersivePortraitPlayerUi(
                 .clipToBounds(),
             flingBehavior = flingBehavior,
             beyondViewportPageCount = 1,
-            userScrollEnabled = track.hasSong && !radioMode,
+            userScrollEnabled = track.hasSong && !radioMode && !state.coverActionsVisible,
             key = { it },
         ) { page ->
             if (page == 0) {
+                val coverPageInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .saveCoverOnLongPress(
-                            url = track.coverUrl,
-                            name = track.title,
-                            onTap = coverTap,
-                            onLongPress = state.onPickCover?.takeIf { canPickCover },
+                        .then(
+                            if (state.coverActionsVisible) {
+                                Modifier.clickable(
+                                    interactionSource = coverPageInteraction,
+                                    indication = null,
+                                    onClick = { state.coverActionsVisible = false },
+                                )
+                            } else {
+                                Modifier.saveCoverOnLongPress(
+                                    url = track.coverUrl,
+                                    name = track.title,
+                                    onTap = coverTap,
+                                    onLongPress = if (canPickCover) {
+                                        { state.coverActionsVisible = true }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
                         ),
-                )
+                ) {
+                    if (canPickCover) {
+                        CoverActionOverlay(
+                            state = state,
+                            track = track,
+                            visible = state.coverActionsVisible,
+                            showScrim = false,
+                            showButtons = true,
+                            modifier = Modifier
+                                .wrapContentSize(Alignment.TopStart, unbounded = true)
+                                .requiredSize(coverSide)
+                                .graphicsLayer {
+                                    val p = lyricProgress.coerceIn(0f, 1f)
+                                    val rect = artworkRectAt(p)
+                                    val s = (rect.width / coverSidePx).coerceAtLeast(0.001f)
+                                    transformOrigin = TransformOrigin(0f, 0f)
+                                    scaleX = s
+                                    scaleY = s
+                                    translationX = rect.left
+                                    translationY = rect.top
+                                },
+                        )
+                    }
+                }
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Spacer(Modifier.height(headerReserve))

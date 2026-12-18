@@ -39,6 +39,7 @@ import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.defaultTextStyles
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 private const val THEME_COLOR_KEY = "theme_color"
@@ -300,11 +301,17 @@ fun HyperTheme(
         }
     }
 
+    val baseTextStyles = remember { defaultTextStyles() }
+    val textStyles = remember(baseTextStyles) {
+        baseTextStyles.copy(
+            title3 = baseTextStyles.title3.copy(fontSize = baseTextStyles.title4.fontSize),
+        )
+    }
     val animatedColors = miuixLocalColors
     val themedContent: @Composable () -> Unit = {
         CompositionLocalProvider(animatedColors provides displayColors, content = content)
     }
-    MiuixTheme(controller = themeController, content = themedContent)
+    MiuixTheme(controller = themeController, textStyles = textStyles, content = themedContent)
 }
 
 @Composable

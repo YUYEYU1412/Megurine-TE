@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.view.RoundedCorner
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -37,6 +39,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -71,8 +74,15 @@ fun HyperPlayerLayer(
 
     queueExpand: () -> Float = { 1f },
 ) {
-    BackHandler(enabled = state.isExpanded) {
-        state.collapse()
+    BackHandler(enabled = state.isExpanded || state.coverActionsVisible) {
+        if (state.coverActionsVisible) {
+            state.coverActionsVisible = false
+        } else {
+            state.collapse()
+        }
+    }
+    LaunchedEffect(state.isExpanded) {
+        state.coverActionsVisible = false
     }
 
     val sheet = state.sheet
@@ -97,7 +107,19 @@ fun HyperPlayerLayer(
 
     if (!mounted) return
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .then(
+                if (state.coverActionsVisible) {
+                    Modifier.pointerInput(Unit) {
+                        detectTapGestures { state.coverActionsVisible = false }
+                    }
+                } else {
+                    Modifier
+                }
+            ),
+    ) {
         val density = LocalDensity.current
         val windowWidth = constraints.maxWidth
         val windowHeight = constraints.maxHeight
@@ -224,7 +246,13 @@ fun HyperPlayerLayer(
                                 Modifier
                             }
                         )
-                        .playerSheetDrag(sheet),
+                        .then(
+                            if (state.coverActionsVisible) {
+                                Modifier
+                            } else {
+                                Modifier.playerSheetDrag(sheet)
+                            }
+                        ),
                 ) {
                     HyperPlayerPageContent(
                         state = state,

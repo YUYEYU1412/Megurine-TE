@@ -186,6 +186,7 @@ fun HyperLyricsView(
     viewportCenterOffset: Dp = 0.dp,
     viewportImmersiveAlpha: State<Float>? = null,
     onDismiss: (() -> Unit)? = null,
+    gesturesEnabled: Boolean = true,
 ) {
     val settings by MusicLibrary.settings.collectAsState()
     val playback by PlaybackController.state.collectAsState()
@@ -304,7 +305,8 @@ fun HyperLyricsView(
     }
     var appliedResumeTick by remember { mutableIntStateOf(0) }
 
-    val browsingModifier = Modifier.pointerInput(lines) {
+    val browsingModifier = Modifier.pointerInput(lines, gesturesEnabled) {
+        if (!gesturesEnabled) return@pointerInput
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
             var movement = Offset.Zero
@@ -603,6 +605,7 @@ fun HyperLyricsView(
                         translationY = centerOffsetPx * (1f - immersiveAlpha.value)
                     }
                     .lyricRetentionLayout { keepAliveZonePx + retainedTravelPx.roundToInt() },
+                userScrollEnabled = gesturesEnabled,
                 contentPadding = listContentPadding,
                 horizontalAlignment = if (centered) {
                     Alignment.CenterHorizontally
@@ -634,7 +637,7 @@ fun HyperLyricsView(
                                 outgoingSeekPositionMs = outgoingSeekPositions[i] ?: 0f,
                             )
                         },
-                        seekEnabled = { viewportTapAllowed.value },
+                        seekEnabled = { gesturesEnabled && viewportTapAllowed.value },
                         onSeek = { time ->
                             val leavingTime = displayedWordPositionMs()
                             outgoingSeekPositions = (outgoingSeekPositions +

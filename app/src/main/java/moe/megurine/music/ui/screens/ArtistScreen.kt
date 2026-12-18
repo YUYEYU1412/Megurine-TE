@@ -654,7 +654,7 @@ private fun ArtistHeader(
             Text(
                 text = artistName,
                 color = scheme.onSurface,
-                style = MiuixTheme.textStyles.title3,
+                style = MiuixTheme.textStyles.title3.copy(fontSize = 20.sp),
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
