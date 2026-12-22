@@ -30,7 +30,7 @@
     </queries>
 
     <application
-        android:name=".HyperApp"
+        android:name=".MegurineApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -96,14 +96,14 @@
         </activity>
 
         <provider
-            android:name=".music.ArtworkProvider"
-            android:authorities="moe.megurine.music.artwork"
+            android:name=".music.playback.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
             android:exported="true"
             android:grantUriPermissions="true" />
 
         <provider
-            android:name=".music.LocalAudioProvider"
-            android:authorities="moe.megurine.music.localaudio"
+            android:name=".music.playback.LocalAudioProvider"
+            android:authorities="${applicationId}.localaudio"
             android:exported="false"
             android:grantUriPermissions="true" />
 
@@ -118,7 +118,7 @@
         </provider>
 
         <service
-            android:name=".music.PlaybackService"
+            android:name=".music.playback.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
@@ -128,7 +128,7 @@
         </service>
 
         <service
-            android:name=".music.SuperIslandLyricService"
+            android:name=".music.superisland.SuperIslandLyricService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property

@@ -1,4 +1,6 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.AppActions
+import moe.megurine.music.ui.actions.LocalAppActions
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -20,7 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,12 +43,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.HiddenLibrary
-import moe.megurine.music.music.LocalLibrary
-import moe.megurine.music.music.MusicLibrary
+import moe.megurine.music.music.store.HiddenLibrary
 import moe.megurine.music.music.MusicSettings
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.WebDavApi
+import moe.megurine.music.music.api.WebDavApi
 import moe.megurine.music.ui.components.AlphabetSideBar
 import moe.megurine.music.ui.components.AlphabetSideBarWidth
 import moe.megurine.music.ui.components.ConfirmDialog
@@ -64,6 +64,7 @@ import moe.megurine.music.ui.utils.AlphabetSections
 import moe.megurine.music.ui.utils.LibrarySortKey
 import moe.megurine.music.ui.utils.hasAlphabetSections
 import moe.megurine.music.ui.utils.songColumns
+import moe.megurine.music.ui.utils.MemoCache
 import moe.megurine.music.ui.utils.sortedForLibraryIndexed
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -78,7 +79,9 @@ import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.FileDownloads
 import top.yukonga.miuix.kmp.icon.symbol.FolderFill
+import top.yukonga.miuix.kmp.icon.symbol.SelectAll
 import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Music1
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -87,16 +90,14 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 private val LibraryBottomGap = 12.dp
 
-private var cloudBootScanKey: String? = null
-
-internal fun downloadFolderPath(): String {
-    val configured = MusicLibrary.settings.value.downloadPath.trim()
+internal fun downloadFolderPath(actions: AppActions): String {
+    val configured = actions.library.settings.value.downloadPath.trim()
     val raw = configured.ifBlank { MusicSettings.DEFAULT_DOWNLOAD_PATH }
     return raw.trimEnd('/').ifBlank { "/storage/emulated/0/Music" }
 }
 
-internal fun isDownloadFolder(path: String): Boolean =
-    path.trimEnd('/').equals(downloadFolderPath(), ignoreCase = true)
+internal fun isDownloadFolder(path: String, actions: AppActions): Boolean =
+    path.trimEnd('/').equals(downloadFolderPath(actions), ignoreCase = true)
 
 data class LocalFolder(
     val path: String,
@@ -116,7 +117,7 @@ data class LocalFolder(
 
 internal fun localFoldersOf(
     songs: List<Song>,
-    downloadPath: String = downloadFolderPath(),
+    downloadPath: String,
     extraFolders: List<String> = emptyList(),
 ): List<LocalFolder> {
     val target = downloadPath.trimEnd('/').ifBlank { "/storage/emulated/0/Music" }
@@ -147,7 +148,6 @@ fun LibraryScreen(
     cloudSortKey: LibrarySortKey = LibrarySortKey.TITLE,
     cloudSortDescending: Boolean = false,
     topInset: Dp = 0.dp,
-    active: Boolean = true,
     onPlay: (List<Song>, Int) -> Unit,
     onMore: (Song) -> Unit,
     onSelectionChange: (SelectionBarState?) -> Unit = {},
@@ -163,27 +163,35 @@ fun LibraryScreen(
     contentStartInset: Dp = 0.dp,
     contentEndInset: Dp = 0.dp,
     scrollBehavior: ScrollBehavior? = null,
+    // 每个页签独立折叠状态：切换时顶栏直接读目标页签自己的折叠量，
+    // 瞬间到位、不渐变、不打架。由 MainActivity 按 libraryTab 选择传给顶栏。
+    pageScrollBehaviors: List<ScrollBehavior>? = null,
+    // 顶栏专用 behavior：由本页 pager 的连续滑动位置插值驱动，避免 MainActivity
+    // 用独立 Animatable 做二次动画与翻页/拖拽打架造成切换栏回弹抽搐。
+    topBarScrollBehavior: ScrollBehavior? = null,
+    // 外部（顶栏「多选」按钮）触发进入多选的令牌：数值变化时进入多选态。
+    enterSelectionRequest: Int = 0,
 ) {
+    val appActions = LocalAppActions.current
     val context = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     val haptic = LocalHapticFeedback.current
 
     var tab by remember { mutableIntStateOf(selectedTab) }
 
-    val localSongs by LocalLibrary.songs.collectAsState()
-    var cloudSongs by remember { mutableStateOf(emptyList<Song>()) }
-    var cloudLoading by remember { mutableStateOf(true) }
-    var cloudSignal by remember { mutableIntStateOf(0) }
+    val localSongs by appActions.local.songs.collectAsStateWithLifecycle()
+    val cloudSongs by WebDavApi.songs.collectAsStateWithLifecycle()
+    var cloudLoading by remember { mutableStateOf(false) }
 
-    val settings by MusicLibrary.settings.collectAsState()
-    val downloadPath = remember(settings.downloadPath) { downloadFolderPath() }
+    val settings by appActions.library.settings.collectAsStateWithLifecycle()
+    val downloadPath = remember(settings.downloadPath) { downloadFolderPath(appActions) }
 
-    val hiddenSongIds by HiddenLibrary.songIds.collectAsState()
-    val hiddenFolderPaths by HiddenLibrary.folders.collectAsState()
-    val visibleLocalSongs = remember(localSongs, hiddenSongIds, hiddenFolderPaths) {
+    val hiddenSongIds by HiddenLibrary.songIds.collectAsStateWithLifecycle()
+    val hiddenFolderPaths by HiddenLibrary.folders.collectAsStateWithLifecycle()
+    val visibleLocalSongs = MemoCache.get("lib.visibleLocal", arrayOf(localSongs, hiddenSongIds, hiddenFolderPaths)) {
         HiddenLibrary.visibleSongs(localSongs, hiddenSongIds, hiddenFolderPaths)
     }
-    val visibleCloudSongs = remember(cloudSongs, hiddenFolderPaths) {
+    val visibleCloudSongs = MemoCache.get("lib.visibleCloud", arrayOf(cloudSongs, hiddenFolderPaths)) {
         cloudSongs.filterNot { HiddenLibrary.isFolderHidden(it.folderPath, hiddenFolderPaths) }
     }
 
@@ -195,12 +203,10 @@ fun LibraryScreen(
                 .takeIf { it.startsWith("/") }
         }
     }
-    val folders = remember(
-        visibleLocalSongs,
-        downloadPath,
-        hiddenFolderPaths,
-        customFolderPaths,
-        visibleCloudSongs,
+    val folders = MemoCache.get(
+        tag = "lib.folders",
+        refs = arrayOf(visibleLocalSongs, hiddenFolderPaths, visibleCloudSongs),
+        equalsKeys = arrayOf<Any?>(downloadPath, customFolderPaths),
     ) {
         val local = localFoldersOf(visibleLocalSongs, downloadPath, customFolderPaths)
             .filterNot { HiddenLibrary.isFolderHidden(it.path, hiddenFolderPaths) }
@@ -230,45 +236,39 @@ fun LibraryScreen(
             pagerState.animateScrollToPage(selectedTab)
         }
     }
-
-    LaunchedEffect(active, cloudSignal, WebDavApi.configured(), settings.webdavFullScan) {
-        if (!active) return@LaunchedEffect
-        if (!WebDavApi.configured()) {
-            cloudSongs = emptyList()
-            cloudLoading = false
-            cloudBootScanKey = null
-            return@LaunchedEffect
-        }
-        val scanKey = settings.webdavFullScan.toString()
-        if (cloudSignal == 0 && cloudBootScanKey == scanKey) {
-            cloudLoading = false
-            return@LaunchedEffect
-        }
-        cloudBootScanKey = scanKey
-        cloudLoading = true
-        val result = WebDavApi.listSongs()
-        val loaded = result.getOrNull()
-        if (loaded != null) {
-            cloudSongs = loaded
-        } else {
-            cloudSongs = emptyList()
-            if (cloudSignal > 0) {
-                Toast.makeText(
-                    context,
-                    result.exceptionOrNull()?.message ?: "云端歌曲读取失败",
-                    Toast.LENGTH_SHORT,
-                ).show()
+    // 顶栏折叠量由 pager 连续滑动位置 + 各页折叠量插值直接驱动：
+    // 拖动时切换栏跟随手指，松手后随 pager 自身动画无缝到位，无二次动画回弹。
+    if (topBarScrollBehavior != null && pageScrollBehaviors != null) {
+        LaunchedEffect(pagerState, topBarScrollBehavior, pageScrollBehaviors) {
+            val behaviors = pageScrollBehaviors
+            snapshotFlow {
+                val last = behaviors.lastIndex
+                val pos = (pagerState.currentPage.toFloat() + pagerState.currentPageOffsetFraction)
+                    .coerceIn(0f, last.toFloat())
+                val from = pos.toInt().coerceIn(0, last)
+                val to = (from + 1).coerceIn(0, last)
+                val frac = (pos - from).coerceIn(0f, 1f)
+                val fromOffset = behaviors[from].state.heightOffset
+                val toOffset = behaviors[to].state.heightOffset
+                fromOffset + (toOffset - fromOffset) * frac
+            }.collect { offset ->
+                topBarScrollBehavior.state.heightOffset = offset
             }
         }
-        cloudLoading = false
-
-        if (loaded != null) WebDavApi.enrichSongs(loaded) { cloudSongs = it }
     }
 
-    val localIndex = remember(visibleLocalSongs, localSortKey, localSortDescending) {
+    val localIndex = MemoCache.get(
+        tag = "lib.localIndex",
+        refs = arrayOf(visibleLocalSongs),
+        equalsKeys = arrayOf<Any?>(localSortKey, localSortDescending),
+    ) {
         visibleLocalSongs.sortedForLibraryIndexed(localSortKey, localSortDescending)
     }
-    val cloudIndex = remember(visibleCloudSongs, cloudSortKey, cloudSortDescending) {
+    val cloudIndex = MemoCache.get(
+        tag = "lib.cloudIndex",
+        refs = arrayOf(visibleCloudSongs),
+        equalsKeys = arrayOf<Any?>(cloudSortKey, cloudSortDescending),
+    ) {
         visibleCloudSongs.sortedForLibraryIndexed(cloudSortKey, cloudSortDescending)
     }
     val sortedLocalSongs = localIndex.songs
@@ -288,6 +288,15 @@ fun LibraryScreen(
         selectedIds = emptySet()
     }
     BackHandler(enabled = multiSelect) { exitSelect() }
+    // 顶栏「多选」入口：仅在令牌「增大」时进入多选态。
+    // 记住已处理值，避免本页重建（导航返回）时因令牌仍 >0 而误入多选。
+    val lastHandledSelectionRequest = remember { mutableIntStateOf(enterSelectionRequest) }
+    LaunchedEffect(enterSelectionRequest) {
+        if (enterSelectionRequest > lastHandledSelectionRequest.intValue) {
+            lastHandledSelectionRequest.intValue = enterSelectionRequest
+            if (tab != 2) selecting = true
+        }
+    }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmHideSongs by remember { mutableStateOf(false) }
     var hideFolderTarget by remember { mutableStateOf<LocalFolder?>(null) }
@@ -338,6 +347,13 @@ fun LibraryScreen(
                             enabled = hasPicked,
                         ) { confirmDelete = true },
                     )
+                },
+                selectAllAction = SelectionAction(
+                    label = if (selectedIds.size >= songs.size && songs.isNotEmpty()) "取消全选" else "全选",
+                    icon = MiuixIcons.Symbol.SelectAll.toImageVector(),
+                    enabled = songs.isNotEmpty(),
+                ) {
+                    selectedIds = if (selectedIds.size >= songs.size) emptySet() else songs.map { it.id }.toSet()
                 },
                 onExit = { exitSelect() },
             ),
@@ -396,8 +412,23 @@ fun LibraryScreen(
         backdrop = rememberPopupBackdrop(),
     )
 
-    val ownScrollBehavior = MiuixScrollBehavior()
-    val resolvedScrollBehavior = scrollBehavior ?: ownScrollBehavior
+    val fallbackBehavior0 = MiuixScrollBehavior()
+    val fallbackBehavior1 = MiuixScrollBehavior()
+    val fallbackBehavior2 = MiuixScrollBehavior()
+    val fallbackBehaviors = listOf(fallbackBehavior0, fallbackBehavior1, fallbackBehavior2)
+    // 每个页签用自己的折叠状态，切换时顶栏读目标页签的折叠量，瞬间到位、互不干扰。
+    val pageBehaviors = pageScrollBehaviors ?: fallbackBehaviors
+
+    // dock 折叠仍监听外层 scrollBehavior 的 contentOffset，把当前页签的滚动量
+    // 镜像过去，避免底部导航栏在曲库页上滑不收起。
+    if (pageScrollBehaviors != null) {
+        LaunchedEffect(tab) {
+            val active = pageBehaviors[tab.coerceIn(0, pageBehaviors.lastIndex)]
+            snapshotFlow { active.state.contentOffset }.collect { offset ->
+                scrollBehavior?.state?.contentOffset = offset
+            }
+        }
+    }
 
     val pageFade = rememberContentFade(emptyList<Song>())
     LaunchedEffect(tab) {
@@ -415,7 +446,7 @@ fun LibraryScreen(
                             val customFolders = (settings.scanFolders + settings.downloadTreeUri)
                                 .filter { it.isNotBlank() }
                                 .distinct()
-                            LocalLibrary.scan(
+                            appActions.local.scan(
                                 context = context,
                                 skipShortAudio = settings.skipShortAudio,
                                 customFolders = customFolders,
@@ -424,7 +455,20 @@ fun LibraryScreen(
                             localRefreshing = false
                         }
                     }
-                    1 -> cloudSignal++
+                    1 -> {
+                        cloudLoading = true
+                        refreshScope.launch {
+                            val result = WebDavApi.refresh()
+                            cloudLoading = false
+                            result.exceptionOrNull()?.let { error ->
+                                Toast.makeText(
+                                    context,
+                                    error.message ?: "云端歌曲读取失败",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    }
                 }
             },
             pullToRefreshState = pullState,
@@ -443,6 +487,7 @@ fun LibraryScreen(
 
             userScrollEnabled = false,
         ) { page ->
+            val pageBehavior = pageBehaviors[page.coerceIn(0, pageBehaviors.lastIndex)]
             val pageSongs = when (page) {
                 0 -> sortedLocalSongs
                 1 -> sortedCloudSongs
@@ -482,8 +527,8 @@ fun LibraryScreen(
             SideEffect {
                 if (appliedSignature != listSignature) {
                     appliedSignature = listSignature
-                    resolvedScrollBehavior.state.contentOffset = 0f
-                    resolvedScrollBehavior.state.heightOffset = 0f
+                    pageBehavior.state.contentOffset = 0f
+                    pageBehavior.state.heightOffset = 0f
                 }
             }
             Box(modifier = Modifier.fillMaxSize().contentFade(listFade)) {
@@ -495,9 +540,9 @@ fun LibraryScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .overScrollVertical(onOffsetChanged = { offset ->
-                                    resolvedScrollBehavior.state.overscrollOffset = offset
+                                    pageBehavior.state.overscrollOffset = offset
                                 })
-                                .nestedScroll(resolvedScrollBehavior.nestedScrollConnection)
+                                .nestedScroll(pageBehavior.nestedScrollConnection)
                                 .scrollEndHaptic(hapticFeedbackType = HapticFeedbackType.TextHandleMove),
                             contentPadding = PaddingValues(
                                 top = topInset,
@@ -549,7 +594,7 @@ fun LibraryScreen(
                                         pageListState.firstVisibleItemScrollOffset == 0
                                 },
                                 scrollToItem = { target -> pageListState.scrollToItem(target) },
-                                scrollBehavior = resolvedScrollBehavior,
+                                scrollBehavior = pageBehavior,
                                 sections = alphabetSections,
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)

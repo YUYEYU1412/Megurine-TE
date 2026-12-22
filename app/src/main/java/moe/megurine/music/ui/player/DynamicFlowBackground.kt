@@ -48,6 +48,7 @@ import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import moe.megurine.music.ui.theme.AppColors
 
 private const val FLOW_FRAME_INTERVAL_NANOS = 1_000_000_000L / 30
 private const val FLOW_DEFAULT_SPEED_TENTHS = 10
@@ -66,8 +67,8 @@ private const val FLOW_CHANNEL_MASK = 0xffffL
 private const val FLOW_ARTWORK_SATURATION = 2.5f
 private const val FLOW_BACKGROUND_DARKEN_AMOUNT = 0.25f
 private const val FLOW_TRANSITION_DURATION_MILLIS = 400
-private val FlowFallbackColor = Color(0xFF242424)
-private val FlowLightFallbackColor = Color(0xFFF2F2F2)
+private val FlowFallbackColor = AppColors.FlowFallbackDark
+private val FlowLightFallbackColor = AppColors.FlowFallbackLight
 
 @Stable
 internal class DynamicFlowBackgroundState {
@@ -196,7 +197,7 @@ internal fun DynamicFlowBackground(
     val currentDensityDpi by rememberUpdatedState(densityDpi)
     val frameBufferPool = remember { DynamicFlowFrameBufferPool() }
     val scrim = remember(dark) {
-        val color = if (dark) Color.Black else Color.White
+        val color = if (dark) AppColors.Black else AppColors.White
         Brush.verticalGradient(
             colors = listOf(
                 color.copy(alpha = 0.18f),
@@ -963,7 +964,7 @@ private fun argbPixel(pixel: Long): Int {
         channel(0)
 }
 
-private fun defaultFlowBackgroundColor(): Color = Color(0xFF0B0B0D)
+private fun defaultFlowBackgroundColor(): Color = AppColors.FlowBackgroundDark
 
 internal fun flowBackgroundColor(bitmap: Bitmap?, dark: Boolean = true): Color {
     val representative = representativeFlowAccent(bitmap)
@@ -981,13 +982,13 @@ internal fun flowBackgroundColor(bitmap: Bitmap?, dark: Boolean = true): Color {
 
 internal fun flowPrimaryWashColor(backgroundColor: Color, dark: Boolean): Color =
     if (dark) {
-        blendFlowColors(backgroundColor, Color.Black, 0.24f).copy(alpha = 0.24f)
+        blendFlowColors(backgroundColor, AppColors.Black, 0.24f).copy(alpha = 0.24f)
     } else {
-        Color.White.copy(alpha = 0.48f)
+        AppColors.White.copy(alpha = 0.48f)
     }
 
 internal fun flowSecondaryWashColor(dark: Boolean): Color =
-    if (dark) Color(0xFF121316).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.16f)
+    if (dark) AppColors.FlowShadowDark.copy(alpha = 0.16f) else AppColors.White.copy(alpha = 0.16f)
 
 private fun representativeFlowAccent(bitmap: Bitmap?): Color? {
     if (bitmap == null || bitmap.width <= 0 || bitmap.height <= 0) return null
@@ -1075,7 +1076,7 @@ private fun Color.toFlowAccent(): Color {
         (blue * 255f).toInt().coerceIn(0, 255),
         hsv,
     )
-    if (hsv[1] < 0.12f) return Color(0xFF4D72B8)
+    if (hsv[1] < 0.12f) return AppColors.FlowFallbackBlue
     hsv[1] = hsv[1].coerceAtLeast(0.34f)
     hsv[2] = hsv[2].coerceIn(0.46f, 0.88f)
     return Color(AndroidColor.HSVToColor(hsv))

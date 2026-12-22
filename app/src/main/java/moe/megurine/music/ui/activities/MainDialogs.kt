@@ -26,8 +26,8 @@ import moe.megurine.music.ui.basic.rememberNativeTextFieldHandle
 import moe.megurine.music.ui.components.GlassDialog
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import moe.megurine.music.ui.effects.miuix.glassSurfaceMaterial
-import moe.megurine.music.ui.player.HyperPlayerState
 import moe.megurine.music.ui.player.PlayerArtwork
+import moe.megurine.music.ui.player.PlayerState
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -37,7 +37,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun PlayerCoverPrefetch(state: HyperPlayerState) {
+internal fun PlayerCoverPrefetch(state: PlayerState) {
     val url = state.track.coverUrl
     LaunchedEffect(url) {
         if (!url.isNullOrBlank()) PlayerArtwork.prefetch(url)

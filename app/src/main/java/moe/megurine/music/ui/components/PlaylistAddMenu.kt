@@ -56,67 +56,12 @@ internal fun PlaylistAddMenuPopup(
     onImportJson: () -> Unit,
     onCreate: () -> Unit,
 ) {
-    val mounted = rememberPopupMounted(expanded)
-    if (!mounted.value) return
-
-    val advanced = LocalAdvancedMaterialEnabled.current
-
-    PopupLayout(
-        visible = mounted,
-        enableWindowDim = false,
-        enableBackHandler = false,
-        enterTransition = EnterTransition.None,
-        exitTransition = ExitTransition.None,
-        renderInRootScaffold = true,
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            PlaylistAddTransformContent(
-                expanded = expanded,
-                anchor = anchor,
-                anchorContent = anchorContent,
-                backdrop = backdrop?.takeIf { advanced },
-                onDismiss = onDismiss,
-                onImportLink = onImportLink,
-                onImportJson = onImportJson,
-                onCreate = onCreate,
-            )
-        }
-    }
-}
-
-@Composable
-private fun BoxScope.PlaylistAddTransformContent(
-    expanded: Boolean,
-    anchor: GlassPopupAnchor,
-    anchorContent: @Composable () -> Unit,
-    backdrop: Backdrop?,
-    onDismiss: () -> Unit,
-    onImportLink: () -> Unit,
-    onImportJson: () -> Unit,
-    onCreate: () -> Unit,
-) {
-    val haptic = LocalHapticFeedback.current
-    val show = remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        show.value = true
-    }
-    LaunchedEffect(expanded) {
-        if (!expanded) show.value = false
-    }
-
-    GlassTransformPopup(
-        show = show.value,
-        onDismissRequest = onDismiss,
-        anchor = anchor,
-        backdrop = backdrop,
-        anchorContent = anchorContent,
-    ) {
+    GlassPopupHost(expanded, anchor, anchorContent, backdrop, onDismiss) { onItemClick ->
         GlassPopupItem(
             text = "链接导入",
             icon = MiuixIcons.Symbol.Link.toImageVector(),
             onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                onDismiss()
+                onItemClick()
                 onImportLink()
             },
         )
@@ -124,8 +69,7 @@ private fun BoxScope.PlaylistAddTransformContent(
             text = "JSON 导入",
             icon = MiuixIcons.Symbol.Install.toImageVector(),
             onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                onDismiss()
+                onItemClick()
                 onImportJson()
             },
         )
@@ -133,8 +77,7 @@ private fun BoxScope.PlaylistAddTransformContent(
             text = "手动创建",
             icon = MiuixIcons.Symbol.Edit.toImageVector(),
             onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                onDismiss()
+                onItemClick()
                 onCreate()
             },
         )

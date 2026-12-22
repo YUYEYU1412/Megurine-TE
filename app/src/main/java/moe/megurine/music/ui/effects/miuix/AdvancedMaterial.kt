@@ -29,8 +29,8 @@ fun rememberPopupBackdrop(): Backdrop? =
 val GlassSurfaceBlurRadius = 12.dp
 
 @Composable
-fun glassSurfaceMaterial(): GlassMaterial {
-    val isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f
+fun glassSurfaceMaterial(dark: Boolean? = null): GlassMaterial {
+    val isDark = dark ?: (MiuixTheme.colorScheme.background.luminance() < 0.5f)
     return remember(isDark) {
         GlassMaterials.dialogGlass(isDark).copy(blurRadius = GlassSurfaceBlurRadius)
     }

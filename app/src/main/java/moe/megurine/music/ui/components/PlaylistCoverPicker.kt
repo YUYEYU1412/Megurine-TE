@@ -11,11 +11,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.MusicLibrary
-import moe.megurine.music.music.PlaylistCoverStore
+import moe.megurine.music.ui.actions.LocalAppActions
+import moe.megurine.music.music.store.PlaylistCoverStore
 
 @Composable
 fun rememberPlaylistCoverPick(): (String) -> Unit {
+    val appActions = LocalAppActions.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var targetId by remember { mutableStateOf("") }
@@ -28,8 +29,8 @@ fun rememberPlaylistCoverPick(): (String) -> Unit {
         scope.launch {
             val path = PlaylistCoverStore.importFromUri(id, uri)
             if (path != null) {
-                val old = MusicLibrary.playlist(id)?.cover.orEmpty()
-                MusicLibrary.setPlaylistCover(id, path)
+                val old = appActions.library.playlist(id)?.cover.orEmpty()
+                appActions.library.setPlaylistCover(id, path)
                 PlaylistCoverStore.delete(old)
                 Toast.makeText(context, "已更换歌单封面", Toast.LENGTH_SHORT).show()
             } else {

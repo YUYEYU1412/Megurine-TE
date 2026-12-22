@@ -20,7 +20,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,13 +42,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.LyricResult
-import moe.megurine.music.music.LyricoCandidate
-import moe.megurine.music.music.LyricoPlugin
-import moe.megurine.music.music.LyricoPlugins
-import moe.megurine.music.music.LyricoRuntime
+import kotlinx.coroutines.withContext
+import moe.megurine.music.music.lyrics.LyricResult
+import moe.megurine.music.music.lyrics.LyricoCandidate
+import moe.megurine.music.music.lyrics.LyricoPlugin
+import moe.megurine.music.music.lyrics.LyricoPlugins
+import moe.megurine.music.music.lyrics.LyricoRuntime
 import moe.megurine.music.music.Song
+import moe.megurine.music.ui.actions.LocalAppActions
 import moe.megurine.music.ui.effects.ContentFadeMillis
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
@@ -57,8 +60,10 @@ import top.yukonga.miuix.kmp.glass.GlassScrollableTabRow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.NotesFill
+import top.yukonga.miuix.kmp.icon.symbol.Reset
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.utils.navigationBarsBottomPadding
 
 private val PickerRowStart = 20.dp
 private val PickerRowEnd = 16.dp
@@ -72,11 +77,13 @@ fun LyricPickerSheet(
     onDismiss: () -> Unit,
     onPicked: (LyricResult) -> Unit,
 ) {
-    val plugins = LyricoPlugins.state.collectAsState().value.plugins
+    val appActions = LocalAppActions.current
+    val plugins = LyricoPlugins.state.collectAsStateWithLifecycle().value.plugins
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     var selectedTab by remember { mutableIntStateOf(0) }
     var fetching by remember { mutableStateOf(false) }
+    var hasOverride by remember(song?.id) { mutableStateOf(false) }
     val results = remember(song?.id) { mutableStateMapOf<String, List<LyricoCandidate>>() }
     val pending = remember(song?.id) { mutableStateMapOf<String, Boolean>() }
     val reveals = remember(song?.id) { mutableMapOf<String, Animatable<Float, *>>() }
@@ -84,14 +91,23 @@ fun LyricPickerSheet(
     val pagerState = rememberPagerState(pageCount = { plugins.size.coerceAtLeast(1) })
 
     val maxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.75f
-    val listBottomPadding =
-        WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding() + 12.dp
+    val listBottomPadding = navigationBarsBottomPadding() + 12.dp
 
     LaunchedEffect(visible) {
         if (visible) {
             selectedTab = 0
             fetching = false
             pagerState.scrollToPage(0)
+        }
+    }
+
+    LaunchedEffect(song?.id, visible) {
+        hasOverride = if (!visible || song == null) {
+            false
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching { appActions.stream.hasLyricOverride(song) }.getOrDefault(false)
+            }
         }
     }
 
@@ -116,7 +132,7 @@ fun LyricPickerSheet(
         }
     }
 
-    HyperSheet(
+    AppSheet(
         visible = visible,
         onDismiss = onDismiss,
         backdrop = backdrop,
@@ -132,6 +148,28 @@ fun LyricPickerSheet(
                 onClick = onDismiss,
                 modifier = Modifier.padding(start = 12.dp),
             )
+        },
+        endAction = {
+            Box(modifier = Modifier.padding(end = 12.dp)) {
+                TopBarGlassAction(
+                    imageVector = MiuixIcons.Symbol.Reset.toTopBarVector(),
+                    description = "重置歌词",
+                    enabled = hasOverride && !fetching,
+                    onClick = {
+                        val target = song
+                        if (hasOverride && !fetching && target != null) {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    appActions.stream.clearLyricOverride(target)
+                                }
+                                hasOverride = false
+                                appActions.playback.refreshLiveLyric()
+                            }
+                        }
+                    },
+                )
+            }
         },
         headerBottomContent = {
             if (plugins.isNotEmpty()) {

@@ -1,5 +1,5 @@
 package moe.megurine.music.ui.screens
-import androidx.compose.foundation.background
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -15,32 +15,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import moe.megurine.music.music.CoverSize
-import moe.megurine.music.music.MusicFreePluginStore
-import moe.megurine.music.music.NetCover
-import moe.megurine.music.music.StreamApi
+import moe.megurine.music.music.store.CoverSize
+import moe.megurine.music.music.plugin.MusicFreePluginStore
+import moe.megurine.music.music.store.NetCover
 import moe.megurine.music.ui.basic.chipBounce
 import moe.megurine.music.ui.basic.rememberChipBounce
-import moe.megurine.music.ui.components.EmptyHint
+import moe.megurine.music.ui.components.EmptyStateOverlay
 import moe.megurine.music.ui.components.RefreshIndicator
+import moe.megurine.music.ui.utils.PlayBarTopReserve
 import moe.megurine.music.ui.utils.artistAlbumColumns
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
@@ -50,12 +47,11 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-
-private const val RankingLimit = 50
+import moe.megurine.music.music.api.StreamApi.RankingItem
 
 @Composable
 fun RankingScreen(
-    onOpenBoard: (StreamApi.TrendItem) -> Unit,
+    onOpenBoard: (RankingItem) -> Unit,
     modifier: Modifier = Modifier,
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
@@ -64,23 +60,22 @@ fun RankingScreen(
     contentStartInset: Dp = 0.dp,
     contentEndInset: Dp = 0.dp,
 ) {
-    val plugins by MusicFreePluginStore.plugins.collectAsState()
+    val appActions = LocalAppActions.current
+    val plugins by MusicFreePluginStore.plugins.collectAsStateWithLifecycle()
     val primaryId = remember(plugins) {
         plugins.filter { it.enabled }.minByOrNull { it.order }?.id.orEmpty()
     }
 
-    var items by remember { mutableStateOf<List<StreamApi.TrendItem>>(emptyList()) }
+    var items by remember { mutableStateOf<List<RankingItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
 
     LaunchedEffect(primaryId, active) {
         if (!active) return@LaunchedEffect
         loading = items.isEmpty()
-        val boards = runCatching { StreamApi.rankingBoards(RankingLimit) }.getOrDefault(emptyList())
+        val boards = runCatching { appActions.stream.rankingBoards() }.getOrDefault(emptyList())
         items = boards
         loading = false
     }
-
-    val gridState = rememberLazyGridState()
 
     Box(modifier = modifier.fillMaxSize()) {
         val columns = artistAlbumColumns()
@@ -108,14 +103,13 @@ fun RankingScreen(
                     .padding(top = topInset, bottom = bottomInset + 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                EmptyHint(
-                    text = "暂无榜单",
+                EmptyStateOverlay(
                     icon = MiuixIcons.Symbol.InsuranceFinance.toImageVector(),
+                    text = "暂无榜单",
                 )
             }
 
             else -> LazyVerticalGrid(
-                state = gridState,
                 columns = GridCells.Fixed(columns),
                 modifier = Modifier
                     .fillMaxSize()
@@ -143,16 +137,17 @@ fun RankingScreen(
 
 @Composable
 private fun RankingCard(
-    item: StreamApi.TrendItem,
+    item: RankingItem,
     active: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val appActions2 = LocalAppActions.current
     val scheme = MiuixTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     val bounce = rememberChipBounce(interactionSource)
     val cover = remember(item.cover) {
-        StreamApi.sizedCover(item.cover, CoverSize.MEDIUM.request).ifBlank { null }
+        appActions2.stream.sizedCover(item.cover, CoverSize.MEDIUM.request).ifBlank { null }
     }
 
     Column(
@@ -165,24 +160,17 @@ private fun RankingCard(
                 onClick = onClick,
             ),
     ) {
-        Box(
+        NetCover(
+            url = cover,
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(scheme.surfaceContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            NetCover(
-                url = cover,
-                modifier = Modifier.fillMaxSize(),
-                corner = 18.dp,
-                maxSize = CoverSize.MEDIUM.decode,
-                contentDescription = item.name,
-                active = active,
-                placeholder = false,
-            )
-        }
+                .aspectRatio(1f),
+            corner = 18.dp,
+            maxSize = CoverSize.MEDIUM.decode,
+            contentDescription = item.name,
+            active = active,
+            placeholder = false,
+        )
         Spacer(Modifier.height(6.dp))
         Text(
             text = item.name,

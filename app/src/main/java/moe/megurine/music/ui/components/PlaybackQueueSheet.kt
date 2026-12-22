@@ -1,4 +1,6 @@
 package moe.megurine.music.ui.components
+import moe.megurine.music.ui.actions.AppActions
+import moe.megurine.music.ui.actions.LocalAppActions
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
@@ -30,7 +32,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,16 +60,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.CoverSize
-import moe.megurine.music.music.ListenMoeController
-import moe.megurine.music.music.ListenMoeSong
-import moe.megurine.music.music.ListenMoeState
-import moe.megurine.music.music.ListenMoeStation
-import moe.megurine.music.music.MusicLibrary
-import moe.megurine.music.music.NetCover
-import moe.megurine.music.music.PlaybackController
+import moe.megurine.music.music.store.CoverSize
+import moe.megurine.music.music.api.ListenMoeController
+import moe.megurine.music.music.api.ListenMoeSong
+import moe.megurine.music.music.api.ListenMoeState
+import moe.megurine.music.music.api.ListenMoeStation
+import moe.megurine.music.music.store.NetCover
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.StreamApi
 import moe.megurine.music.ui.effects.contentFade
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import moe.megurine.music.ui.effects.rememberContentFade
@@ -89,6 +88,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Undo
 import top.yukonga.miuix.kmp.icon.symbol.WorldClock
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.utils.navigationBarsBottomPadding
 
 private val QueueArtworkSize = 48.dp
 private val QueueRowHorizontalEndPadding = 12.dp
@@ -137,9 +137,10 @@ fun PlaybackQueueSheet(
 
     backdrop: Backdrop,
 ) {
-    val state by PlaybackController.state.collectAsState()
-    val radio by ListenMoeController.state.collectAsState()
-    val history by MusicLibrary.history.collectAsState()
+    val appActions = LocalAppActions.current
+    val state by appActions.playback.state.collectAsStateWithLifecycle()
+    val radio by ListenMoeController.state.collectAsStateWithLifecycle()
+    val history by appActions.library.history.collectAsStateWithLifecycle()
 
     val uiState = state
     val radioState = radio
@@ -232,7 +233,7 @@ fun PlaybackQueueSheet(
         )
     }
 
-    HyperSheet(
+    AppSheet(
         visible = visible,
         onDismiss = onDismiss,
         backdrop = backdrop,
@@ -330,7 +331,7 @@ fun PlaybackQueueSheet(
                             switchingId = item.id
                             scope.launch {
                                 try {
-                                    switchRadioToOnline(context, item, radioState.song?.id, onDismiss)
+                                    switchRadioToOnline(context, item, radioState.song?.id, onDismiss, appActions)
                                 } finally {
                                     switchingId = null
                                 }
@@ -384,18 +385,18 @@ fun PlaybackQueueSheet(
                                     },
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                        PlaybackController.playAt(index)
+                                        appActions.playback.playAt(index)
                                     },
                                     onMove = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         val target = if (index > uiState.index) index - 1 else index + 1
-                                        PlaybackController.moveInQueue(index, target)
+                                        appActions.playback.moveInQueue(index, target)
                                     },
                                     onRemove = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         settleRemovals = true
                                         settleTick++
-                                        PlaybackController.removeFromQueue(song.id)
+                                        appActions.playback.removeFromQueue(song.id)
                                     },
                                 )
                             }
@@ -442,17 +443,17 @@ fun PlaybackQueueSheet(
                                     removeDescription = "从历史记录中删除",
                                     enqueueAction = {
                                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                        PlaybackController.addToQueue(song)
+                                        appActions.playback.addToQueue(song)
                                     },
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                        PlaybackController.playSongs(history, index)
+                                        appActions.playback.playSongs(history, index)
                                     },
                                     onRemove = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         settleRemovals = true
                                         settleTick++
-                                        MusicLibrary.removeHistory(song.id)
+                                        appActions.library.removeHistory(song.id)
                                     },
                                 )
                             }
@@ -470,7 +471,7 @@ fun PlaybackQueueSheet(
         confirmText = "清空",
         onConfirm = {
             confirmClear = false
-            PlaybackController.clearQueue()
+            appActions.playback.clearQueue()
             onDismiss()
         },
         onDismiss = { confirmClear = false },
@@ -483,7 +484,7 @@ fun PlaybackQueueSheet(
         confirmText = "清空",
         onConfirm = {
             confirmClearHistory = false
-            MusicLibrary.clearHistory()
+            appActions.library.clearHistory()
         },
         onDismiss = { confirmClearHistory = false },
         backdrop = backdrop,
@@ -495,6 +496,7 @@ private suspend fun switchRadioToOnline(
     item: ListenMoeSong,
     currentSongId: String?,
     onDismiss: () -> Unit,
+    actions: AppActions,
 ) {
     val match = runCatching { ListenMoeController.findSourceMatch(item) }.getOrNull()
     if (match == null) {
@@ -502,7 +504,7 @@ private suspend fun switchRadioToOnline(
         return
     }
     val startAt = if (item.id == currentSongId) ListenMoeController.positionMs() else 0L
-    PlaybackController.playSongs(listOf(match), 0, startAt)
+    actions.playback.playSongs(listOf(match), 0, startAt)
     onDismiss()
 }
 
@@ -588,7 +590,7 @@ private fun RadioQueuePage(
 private val QueueListVerticalPadding = 4.dp
 
 private val QueueListBottomPadding
-    @Composable get() = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding() + 12.dp
+    @Composable get() = navigationBarsBottomPadding() + 12.dp
 
 private enum class QueueMoveAction { Up, Down }
 
@@ -617,6 +619,7 @@ private fun QueueRow(
     enqueueAction: (() -> Unit)? = null,
     showCurrentMarker: Boolean = false,
 ) {
+    val appActions2 = LocalAppActions.current
     val scheme = MiuixTheme.colorScheme
 
     BasicComponent(
@@ -625,7 +628,7 @@ private fun QueueRow(
         startAction = {
             Box(modifier = Modifier.padding(end = QueueCoverTextGapExtra)) {
                 NetCover(
-                    url = StreamApi.coverUrl(song, CoverSize.SMALL.request).ifBlank { null },
+                    url = appActions2.stream.coverUrl(song, CoverSize.SMALL.request).ifBlank { null },
                     modifier = Modifier.size(QueueArtworkSize),
                     corner = 100.dp,
                     maxSize = CoverSize.SMALL.decode,

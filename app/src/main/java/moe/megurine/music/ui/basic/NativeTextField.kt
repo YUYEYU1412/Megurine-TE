@@ -214,13 +214,17 @@ fun NativeTextField(
                 }
                 inputType = if (password) {
                     InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                } else if (!singleLine) {
+                    // 多行框必须带 MULTI_LINE 标志，否则 EditText 仍按单行测量（歌词框只显示一条）
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                        InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 } else {
                     InputType.TYPE_CLASS_TEXT
                 }
                 if (maxLength < Int.MAX_VALUE) {
                     filters = arrayOf(InputFilter.LengthFilter(maxLength))
                 }
-                imeOptions = EditorInfo.IME_ACTION_DONE
+                imeOptions = if (singleLine) EditorInfo.IME_ACTION_DONE else EditorInfo.IME_ACTION_NONE
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
                 typeface = Typeface.create(Typeface.SANS_SERIF, weight, false)
                 setText(value)

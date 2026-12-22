@@ -41,7 +41,8 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.flow.first
-import moe.megurine.music.music.LyricWord
+import moe.megurine.music.music.lyrics.LyricWord
+import moe.megurine.music.ui.theme.AppColors
 
 internal const val LyricFloatMaxOffsetPx = 4f
 
@@ -430,8 +431,8 @@ internal fun inlineFadeBrush(
     val width = canvasWidth.coerceAtLeast(1f)
     val startStop = (fade.startX / width).coerceIn(0f, 1f)
     val endStop = (fade.endX / width).coerceIn(startStop, 1f)
-    val active = Color.White.copy(alpha = activeAlpha.coerceIn(0f, 1f))
-    val inactive = Color.White.copy(alpha = inactiveAlpha.coerceIn(0f, 1f))
+    val active = AppColors.White.copy(alpha = activeAlpha.coerceIn(0f, 1f))
+    val inactive = AppColors.White.copy(alpha = inactiveAlpha.coerceIn(0f, 1f))
     return Brush.horizontalGradient(
         0f to active,
         startStop to active,

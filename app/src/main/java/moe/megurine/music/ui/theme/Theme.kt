@@ -1,5 +1,13 @@
 package moe.megurine.music.ui.theme
+import moe.megurine.music.ui.actions.AppActions
+import moe.megurine.music.ui.actions.LocalAppActions
+import android.content.ContentResolver
+import android.content.Context
 import android.content.SharedPreferences
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -8,27 +16,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
-import moe.megurine.music.music.CoverSize
-import moe.megurine.music.music.MusicLibrary
+import moe.megurine.music.music.store.CoverSize
 import moe.megurine.music.music.MusicSettings
-import moe.megurine.music.music.PlaybackController
-import moe.megurine.music.music.StreamApi
-import moe.megurine.music.music.WallpaperManager
 import moe.megurine.music.ui.player.PlayerArtwork
 import moe.megurine.music.ui.utils.ThemeModeKey
 import moe.megurine.music.ui.utils.resolveDarkTheme
@@ -48,13 +49,9 @@ private const val SEED_ARTWORK_URL_KEY = "dynamic_seed_artwork_url"
 
 private const val SEED_ARTWORK_COLOR_KEY = "dynamic_seed_artwork_color"
 
-private const val SEED_WALLPAPER_VERSION_KEY = "dynamic_seed_wallpaper_version"
-
-private const val SEED_WALLPAPER_COLOR_KEY = "dynamic_seed_wallpaper_color"
-
 private const val THEME_COLOR_MIKU = "miku"
 
-private const val THEME_COLOR_HYPEROS = "hyperos"
+private const val THEME_COLOR_DEFAULT = "default"
 
 private const val THEME_COLOR_LUKA = "luka"
 
@@ -64,7 +61,7 @@ private const val THEME_COLOR_ACCENT_RED = "red"
 
 private const val ThemeSeedTransitionDelayMs = 420L
 
-private fun hyperOsLightColors(): Colors = lightColorScheme(
+private fun defaultLightColors(): Colors = lightColorScheme(
     primary = Color(0xFF3482FF),
     primaryVariant = Color(0xFF3482FF),
     disabledPrimary = Color(0xFFC2D9FF),
@@ -79,7 +76,7 @@ private fun hyperOsLightColors(): Colors = lightColorScheme(
     sliderKeyPointForeground = Color(0xFF6EB5FF),
 )
 
-private fun hyperOsDarkColors(): Colors = darkColorScheme(
+private fun defaultDarkColors(): Colors = darkColorScheme(
     primary = Color(0xFF277AF7),
     primaryVariant = Color(0xFF0073DD),
     disabledPrimary = Color(0xFF253E64),
@@ -179,28 +176,15 @@ private fun SharedPreferences.putArtworkSeedColor(url: String, color: Color) {
         .apply()
 }
 
-private fun SharedPreferences.wallpaperSeedColor(version: Int): Color? {
-    if (getInt(SEED_WALLPAPER_VERSION_KEY, -1) != version) return null
-    val argb = getInt(SEED_WALLPAPER_COLOR_KEY, 0)
-    return if (argb == 0) null else Color(argb)
-}
-
-private fun SharedPreferences.putWallpaperSeedColor(version: Int, color: Color) {
-    edit()
-        .putInt(SEED_WALLPAPER_VERSION_KEY, version)
-        .putInt(SEED_WALLPAPER_COLOR_KEY, color.toArgb())
-        .apply()
-}
-
 @Composable
-fun HyperTheme(
+fun MegurineTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember(context) { context.themePreferences() }
     val themeMode = remember { mutableStateOf(prefs.savedThemeMode()) }
     val themeColor = remember {
-        mutableStateOf(prefs.getString(THEME_COLOR_KEY, THEME_COLOR_HYPEROS) ?: THEME_COLOR_HYPEROS)
+        mutableStateOf(prefs.getString(THEME_COLOR_KEY, THEME_COLOR_DEFAULT) ?: THEME_COLOR_DEFAULT)
     }
 
     DisposableEffect(prefs) {
@@ -210,8 +194,8 @@ fun HyperTheme(
                     themeMode.value = prefs.savedThemeMode()
                 }
                 THEME_COLOR_KEY -> {
-                    themeColor.value = prefs.getString(THEME_COLOR_KEY, THEME_COLOR_HYPEROS)
-                        ?: THEME_COLOR_HYPEROS
+                    themeColor.value = prefs.getString(THEME_COLOR_KEY, THEME_COLOR_DEFAULT)
+                        ?: THEME_COLOR_DEFAULT
                 }
             }
         }
@@ -238,20 +222,20 @@ fun HyperTheme(
                 val accent = Color(THEME_COLOR_ACCENT_RED_BASE)
                 if (dark) accentDarkColors(accent) else accentLightColors(accent)
             }
-            else -> if (dark) hyperOsDarkColors() else hyperOsLightColors()
+            else -> if (dark) defaultDarkColors() else defaultLightColors()
         }
     }
 
     val dynamicColor = rememberDynamicColorConfig()
     val useArtworkSeed = dynamicColor.enabled &&
         dynamicColor.source == MusicSettings.DYNAMIC_COLOR_SOURCE_ARTWORK
-    val useWallpaperSeed = dynamicColor.enabled &&
+    val useDesktopSeed = dynamicColor.enabled &&
         dynamicColor.source == MusicSettings.DYNAMIC_COLOR_SOURCE_DESKTOP
     val artworkSeed = rememberArtworkSeedColor(enabled = useArtworkSeed, prefs = prefs)
-    val wallpaperSeed = rememberWallpaperSeedColor(enabled = useWallpaperSeed, prefs = prefs)
+    val desktopSeed = rememberDesktopWallpaperSeedColor(enabled = useDesktopSeed)
     val keyColor = when {
         useArtworkSeed -> artworkSeed
-        useWallpaperSeed -> wallpaperSeed
+        useDesktopSeed -> desktopSeed
         else -> null
     }
     val useMonetColors = dynamicColor.enabled && keyColor != null
@@ -266,31 +250,24 @@ fun HyperTheme(
     }
     val targetColors = if (useMonetColors) themeController.currentColors() else presetColors
 
-    val paletteKey = "${themeMode.value}|${themeColor.value}|$dark|${dynamicColor.enabled}|" +
-        "${dynamicColor.source}"
-    val themeKey = "$paletteKey|${targetColors.primary.toArgb()}|${keyColor?.toArgb() ?: 0}"
+    val seedArgb = keyColor?.toArgb()
+    val colorCategory = if (useMonetColors) {
+        "monet|$dark|${dynamicColor.source}|$controllerMode"
+    } else {
+        "preset|$dark|${themeColor.value}"
+    }
     var displayColors by remember { mutableStateOf(targetColors) }
-    var lastPaletteKey by remember { mutableStateOf(paletteKey) }
-    var themeEffectArmed by remember { mutableStateOf(false) }
-    LaunchedEffect(themeKey) {
-        if (!themeEffectArmed) {
-            themeEffectArmed = true
-            lastPaletteKey = paletteKey
-            displayColors = targetColors
-            return@LaunchedEffect
-        }
-
-        val seedOnlyChange = lastPaletteKey == paletteKey
-        lastPaletteKey = paletteKey
+    var lastCategory by remember { mutableStateOf(colorCategory) }
+    var lastSeedArgb by remember { mutableStateOf(seedArgb) }
+    LaunchedEffect(colorCategory, seedArgb) {
+        val categoryChanged = lastCategory != colorCategory
+        val seedChanged = lastSeedArgb != seedArgb
+        lastCategory = colorCategory
+        lastSeedArgb = seedArgb
         val start = displayColors
         val target = targetColors
         if (start == target) return@LaunchedEffect
-        if (seedOnlyChange) {
-            
-            
-            
-            
-            
+        if (!categoryChanged && seedChanged && useMonetColors) {
             delay(ThemeSeedTransitionDelayMs)
             displayColors = target
             return@LaunchedEffect
@@ -316,10 +293,11 @@ fun HyperTheme(
 
 @Composable
 internal fun rememberDynamicColorEnabled(): Boolean {
-    val flow = remember {
-        MusicLibrary.settings.map { it.dynamicColor }.distinctUntilChanged()
+    val appActions = LocalAppActions.current
+    val flow = remember(appActions) {
+        appActions.library.settings.map { it.dynamicColor }.distinctUntilChanged()
     }
-    val enabled by flow.collectAsState(MusicLibrary.settings.value.dynamicColor)
+    val enabled by flow.collectAsStateWithLifecycle(appActions.library.settings.value.dynamicColor)
     return enabled
 }
 
@@ -330,40 +308,89 @@ private data class DynamicColorConfig(
 
 @Composable
 private fun rememberDynamicColorConfig(): DynamicColorConfig {
-    val flow = remember {
-        MusicLibrary.settings
+    val appActions = LocalAppActions.current
+    val flow = remember(appActions) {
+        appActions.library.settings
             .map { DynamicColorConfig(it.dynamicColor, it.dynamicColorSource) }
             .distinctUntilChanged()
     }
-    val initial = MusicLibrary.settings.value
-    val config by flow.collectAsState(DynamicColorConfig(initial.dynamicColor, initial.dynamicColorSource))
+    val initial = appActions.library.settings.value
+    val config by flow.collectAsStateWithLifecycle(DynamicColorConfig(initial.dynamicColor, initial.dynamicColorSource))
     return config
 }
 
-private fun currentPlayingCoverUrl(): String? =
-    PlaybackController.state.value.song?.let {
-        StreamApi.coverUrl(it, CoverSize.LARGE.request).ifBlank { null }
+private fun currentPlayingCoverUrl(actions: AppActions): String? =
+    actions.playback.state.value.song?.let {
+        actions.stream.coverUrl(it, CoverSize.LARGE.request).ifBlank { null }
     }
 
 @Composable
 private fun rememberPlayingCoverUrl(): String? {
-    val initial = remember { currentPlayingCoverUrl() }
-    val flow = remember {
-        PlaybackController.state
+    val appActions = LocalAppActions.current
+    val initial = remember(appActions) { currentPlayingCoverUrl(appActions) }
+    val flow = remember(appActions) {
+        appActions.playback.state
             .map { state -> state.song }
             .distinctUntilChanged()
             .map { song ->
-                song?.let { StreamApi.coverUrl(it, CoverSize.LARGE.request).ifBlank { null } }
+                song?.let { appActions.stream.coverUrl(it, CoverSize.LARGE.request).ifBlank { null } }
             }
             .distinctUntilChanged()
     }
-    val url by flow.collectAsState(initial)
+    val url by flow.collectAsStateWithLifecycle(initial)
     return url
+}
+
+private const val SystemPaletteSetting = "theme_customization_overlay_packages"
+private const val SystemPaletteKey = "android.theme.customization.system_palette"
+private const val SystemAccentColorRes = 17170494
+
+private fun readSystemPaletteSetting(resolver: ContentResolver): String? = try {
+    Settings.Secure.getString(resolver, SystemPaletteSetting)
+} catch (_: SecurityException) {
+    null
+}
+
+private fun systemPaletteSeedColor(context: Context, raw: String?): Color {
+    val palette = if (raw.isNullOrBlank()) {
+        ""
+    } else {
+        runCatching { org.json.JSONObject(raw).optString(SystemPaletteKey, "") }.getOrDefault("")
+    }
+    val argb = if (palette.isBlank()) {
+        context.resources.getColor(SystemAccentColorRes, context.theme)
+    } else {
+        val hex = if (palette.startsWith("#")) palette else "#$palette"
+        android.graphics.Color.parseColor(hex)
+    }
+    return Color(argb)
+}
+
+@Composable
+private fun rememberDesktopWallpaperSeedColor(enabled: Boolean): Color? {
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    var setting by remember { mutableStateOf(readSystemPaletteSetting(resolver)) }
+    DisposableEffect(enabled, resolver) {
+        if (!enabled) return@DisposableEffect onDispose { }
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                setting = readSystemPaletteSetting(resolver)
+            }
+        }
+        resolver.registerContentObserver(
+            Settings.Secure.getUriFor(SystemPaletteSetting),
+            false,
+            observer,
+        )
+        setting = readSystemPaletteSetting(resolver)
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return remember(enabled, setting) { if (enabled) systemPaletteSeedColor(context, setting) else null }
 }
 
 @Composable
 private fun rememberArtworkSeedColor(enabled: Boolean, prefs: SharedPreferences): Color? {
-    if (!enabled) return null
     val url = rememberPlayingCoverUrl()
     var seed by remember {
         mutableStateOf(prefs.lastArtworkSeedColor())
@@ -386,44 +413,7 @@ private fun rememberArtworkSeedColor(enabled: Boolean, prefs: SharedPreferences)
             seed = null
         }
     }
-    return seed
-}
-
-@Composable
-private fun rememberWallpaperSeedColor(enabled: Boolean, prefs: SharedPreferences): Color? {
-    val state by WallpaperManager.state.collectAsState()
-    val initialState = remember { WallpaperManager.state.value }
-    var seed by remember {
-        mutableStateOf(
-            if (initialState.showing) prefs.wallpaperSeedColor(initialState.version) else null,
-        )
-    }
-    LaunchedEffect(enabled, state.showing, state.version) {
-        if (!enabled || !state.showing) {
-            seed = null
-            return@LaunchedEffect
-        }
-        val cached = prefs.wallpaperSeedColor(state.version)
-        if (cached != null) {
-            seed = cached
-            return@LaunchedEffect
-        }
-        val bitmap = withContext(Dispatchers.IO) { WallpaperManager.loadBitmap() }
-        val loaded = if (bitmap == null) {
-            null
-        } else {
-            withContext(Dispatchers.Default) {
-                runCatching { bitmap.asAndroidBitmap().extractArtworkColor() }.getOrNull()
-            }
-        }
-        if (loaded != null) {
-            seed = loaded
-            prefs.putWallpaperSeedColor(state.version, loaded)
-        } else {
-            seed = null
-        }
-    }
-    return seed
+    return if (enabled) seed else null
 }
 
 internal fun lerpColors(from: Colors, to: Colors, fraction: Float): Colors {

@@ -79,6 +79,7 @@ internal class PlayerSheetState(private val scope: CoroutineScope) {
     var barArtworkBounds by mutableStateOf(Rect.Zero)
     var pageArtworkBounds by mutableStateOf(Rect.Zero)
     var pageArtworkCorner by mutableFloatStateOf(0f)
+    var pageArtworkScale by mutableFloatStateOf(1f)
 
     var pageArtworkAnchored by mutableStateOf(false)
 
@@ -203,6 +204,8 @@ internal fun Modifier.playerSheetDrag(
     val tracker = VelocityTracker()
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        // 子节点（标题/歌手名点击区、按钮等）已经接管 down 时直接退出，避免父级拖拽抢走点击
+        if (down.isConsumed) return@awaitEachGesture
         tracker.resetTracking()
         tracker.addPosition(down.uptimeMillis, down.position)
         var accumulated = 0f

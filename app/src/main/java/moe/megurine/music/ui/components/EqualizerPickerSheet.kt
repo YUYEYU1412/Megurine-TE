@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.components
+
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
@@ -9,26 +10,29 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import moe.megurine.music.R
-import moe.megurine.music.music.PlaybackController
+import androidx.compose.ui.unit.dp
+import moe.megurine.music.ui.actions.LocalAppActions
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AccessControl
+import top.yukonga.miuix.kmp.icon.symbol.SoundWave
 import top.yukonga.miuix.kmp.icon.symbol.Xiaomi
 import top.yukonga.miuix.kmp.symbol.toImageVector
 
 private const val FLOWMIX_PACKAGE = "cn.ykload.flowmix"
 
+/** 外部均衡器跳转入口（保留 v2.6.0 之前的功能）。 */
 @Composable
 internal fun EqualizerPickerSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
+    backdrop: Backdrop? = null,
 ) {
+    val appActions = LocalAppActions.current
     val context = LocalContext.current
 
     val miSoundIntent = remember {
@@ -40,14 +44,14 @@ internal fun EqualizerPickerSheet(
         miSoundIntent.resolveActivityInfo(context.packageManager, 0)
             ?.let { it.enabled && it.exported } == true
     }
-    val isHyperOs = remember {
+    val isXiaomi = remember {
         runCatching {
             val systemProperties = Class.forName("android.os.SystemProperties")
             val get = systemProperties.getMethod("get", String::class.java)
             (get.invoke(null, "ro.mi.os.version.name") as? String).orEmpty().isNotBlank()
         }.getOrDefault(false)
     }
-    val showMiSound = hasMiSound && isHyperOs
+    val showMiSound = hasMiSound && isXiaomi
 
     val effectLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -57,6 +61,7 @@ internal fun EqualizerPickerSheet(
         visible = visible,
         title = "选择均衡器",
         onDismiss = onDismiss,
+        backdrop = backdrop,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
         AppEntry(MiuixIcons.Symbol.AccessControl.toImageVector(), "系统均衡器") {
@@ -64,7 +69,7 @@ internal fun EqualizerPickerSheet(
             openSystemEqualizer(
                 context = context,
                 launcher = effectLauncher,
-                audioSessionId = PlaybackController.audioSessionId(),
+                audioSessionId = appActions.playback.audioSessionId(),
             )
         }
         if (showMiSound) {
@@ -77,7 +82,7 @@ internal fun EqualizerPickerSheet(
             }
         }
         AppEntry(
-            icon = painterResource(R.drawable.ic_app_flowmix),
+            icon = MiuixIcons.Symbol.SoundWave.toImageVector(),
             text = "Flowmix",
         ) {
             onDismiss()

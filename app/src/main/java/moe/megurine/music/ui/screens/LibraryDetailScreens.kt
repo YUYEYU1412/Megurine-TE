@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.LocalAppActions
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
@@ -22,7 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,18 +41,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import moe.megurine.music.music.CoverSize
-import moe.megurine.music.music.HiddenLibrary
-import moe.megurine.music.music.LocalLibrary
-import moe.megurine.music.music.MusicLibrary
-import moe.megurine.music.music.NetCover
-import moe.megurine.music.music.PlaylistCoverStore
+import moe.megurine.music.music.store.CoverSize
+import moe.megurine.music.music.store.HiddenLibrary
+import moe.megurine.music.music.store.NetCover
+import moe.megurine.music.music.store.PlaylistCoverStore
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.StreamApi
-import moe.megurine.music.music.WebDavApi
+import moe.megurine.music.music.api.WebDavApi
 import moe.megurine.music.ui.components.AlphabetSideBar
 import moe.megurine.music.ui.components.AlphabetSideBarWidth
 import moe.megurine.music.ui.components.ConfirmDialog
+import moe.megurine.music.ui.components.EmptyStateOverlay
 import moe.megurine.music.ui.components.GlassMenuOption
 import moe.megurine.music.ui.components.GlassMenuSection
 import moe.megurine.music.ui.components.GlassMenuSectionsPopup
@@ -86,6 +85,7 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.AddCircle
+import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Cutout
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
@@ -117,10 +117,11 @@ fun PlaylistDetailScreen(
     onBatchAddToPlaylist: (List<Song>) -> Unit = {},
     onBatchAddToQueue: (List<Song>) -> Unit = {},
 ) {
-    val playlists by MusicLibrary.playlists.collectAsState()
+    val appActions = LocalAppActions.current
+    val playlists by appActions.library.playlists.collectAsStateWithLifecycle()
     val playlist = playlists.firstOrNull { it.id == playlistId }
-    val hiddenSongIds by HiddenLibrary.songIds.collectAsState()
-    val hiddenFolderPaths by HiddenLibrary.folders.collectAsState()
+    val hiddenSongIds by HiddenLibrary.songIds.collectAsStateWithLifecycle()
+    val hiddenFolderPaths by HiddenLibrary.folders.collectAsStateWithLifecycle()
 
     val songs = remember(playlist?.songs, hiddenSongIds, hiddenFolderPaths) {
         HiddenLibrary.visibleSongs(playlist?.songs.orEmpty(), hiddenSongIds, hiddenFolderPaths)
@@ -135,7 +136,7 @@ fun PlaylistDetailScreen(
     val columns = songColumns()
     val cover = remember(playlist?.cover, songs) {
         playlist?.cover?.ifBlank { null }
-            ?: songs.firstOrNull()?.let { StreamApi.coverUrl(it, CoverSize.SMALL.request) }?.ifBlank { null }
+            ?: songs.firstOrNull()?.let { appActions.stream.coverUrl(it, CoverSize.SMALL.request) }?.ifBlank { null }
     }
 
     var selecting by remember { mutableStateOf(false) }
@@ -227,7 +228,12 @@ fun PlaylistDetailScreen(
     val endActionWidth = 44.dp
 
     val searchAction: @Composable () -> Unit = {
-        TopBarSlotGlassButton(onClick = { onOpenSearch(songs) }) {
+        TopBarSlotGlassButton(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                onOpenSearch(songs)
+            },
+        ) {
             TopBarIcon(
                 symbol = MiuixIcons.Symbol.Search,
                 contentDescription = "搜索歌单歌曲",
@@ -369,49 +375,40 @@ fun PlaylistDetailScreen(
                 }
             }
         },
-    ) {
-        if (shownSongs.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 100.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LibraryEmptyState(
-                        icon = MiuixIcons.Symbol.Music2.toImageVector(),
-                        text = "歌单还没有歌曲",
-                    )
-                }
+        overlay = {
+            if (shownSongs.isEmpty()) {
+                EmptyStateOverlay(
+                    icon = MiuixIcons.Symbol.Music2.toImageVector(),
+                    text = "歌单还没有歌曲",
+                )
             }
-        } else {
-            songRows(
-                songs = displaySongs,
-                columns = columns,
-                multiSelect = multiSelect,
-                selectedIds = selectedIds,
-                onToggleSelect = { song ->
-                    selectedIds = if (song.id in selectedIds) {
-                        selectedIds - song.id
-                    } else {
-                        selectedIds + song.id
-                    }
-                },
-                onPlayAt = { index -> onPlay(displaySongs, index) },
-                onMore = { song -> onMore(song, true) },
-                onLongPress = { song ->
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    selecting = true
-                    selectedIds = selectedIds + song.id
-                },
-                reorderState = if (columns == 1) reorderState else null,
-                onReorderSettled = {
-                    dragOrder?.let { MusicLibrary.applyPlaylistOrder(playlistId, it) }
-                },
-            )
-        }
+        },
+    ) {
+        songRows(
+            songs = displaySongs,
+            columns = columns,
+            multiSelect = multiSelect,
+            selectedIds = selectedIds,
+            onToggleSelect = { song ->
+                selectedIds = if (song.id in selectedIds) {
+                    selectedIds - song.id
+                } else {
+                    selectedIds + song.id
+                }
+            },
+            onPlayAt = { index -> onPlay(displaySongs, index) },
+            onMore = { song -> onMore(song, true) },
+            onLongPress = { song ->
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                selecting = true
+                selectedIds = selectedIds + song.id
+            },
+            reorderState = if (columns == 1) reorderState else null,
+            onReorderSettled = {
+                dragOrder?.let { appActions.library.applyPlaylistOrder(playlistId, it) }
+            },
+        )
     }
-
     }
 
     ConfirmDialog(
@@ -421,7 +418,7 @@ fun PlaylistDetailScreen(
         onConfirm = {
             confirmDelete = false
             val targets = songs.filter { it.id in selectedIds }
-            targets.forEach { MusicLibrary.removeSongFromPlaylist(playlistId, it.id) }
+            targets.forEach { appActions.library.removeSongFromPlaylist(playlistId, it.id) }
             exitSelect()
         },
         onDismiss = { confirmDelete = false },
@@ -435,8 +432,8 @@ fun PlaylistDetailScreen(
         confirmText = "确定",
         onConfirm = {
             confirmRemoveCover = false
-            val old = MusicLibrary.playlist(playlistId)?.cover.orEmpty()
-            MusicLibrary.setPlaylistCover(playlistId, "")
+            val old = appActions.library.playlist(playlistId)?.cover.orEmpty()
+            appActions.library.setPlaylistCover(playlistId, "")
             PlaylistCoverStore.delete(old)
             Toast.makeText(context, "已移除歌单封面", Toast.LENGTH_SHORT).show()
         },
@@ -459,10 +456,11 @@ fun FolderSongsScreen(
     onBatchAddToQueue: (List<Song>) -> Unit = {},
     onRequestDelete: (List<Song>) -> Unit = {},
 ) {
-    val localSongs by LocalLibrary.songs.collectAsState()
-    val hiddenSongIds by HiddenLibrary.songIds.collectAsState()
-    val hiddenFolderPaths by HiddenLibrary.folders.collectAsState()
-    var cloudFolderSongs by remember { mutableStateOf(emptyList<Song>()) }
+    val appActions2 = LocalAppActions.current
+    val localSongs by appActions2.local.songs.collectAsStateWithLifecycle()
+    val hiddenSongIds by HiddenLibrary.songIds.collectAsStateWithLifecycle()
+    val hiddenFolderPaths by HiddenLibrary.folders.collectAsStateWithLifecycle()
+    val cloudFolderSongs by WebDavApi.songs.collectAsStateWithLifecycle()
     val folderSongs = remember(localSongs, cloudFolderSongs, folderPath, isCloud, hiddenSongIds, hiddenFolderPaths) {
         val target = folderPath.trimEnd('/')
         if (isCloud) {
@@ -474,10 +472,7 @@ fun FolderSongsScreen(
             }
         }
     }
-    LaunchedEffect(isCloud) {
-        if (isCloud) cloudFolderSongs = WebDavApi.listSongs().getOrNull().orEmpty()
-    }
-    val folderSort by MusicLibrary.librarySort.collectAsState()
+    val folderSort by appActions2.library.librarySort.collectAsStateWithLifecycle()
     val sortKey = folderSort.folder.key
     val sortDescending = folderSort.folder.descending
 
@@ -485,7 +480,7 @@ fun FolderSongsScreen(
         folderSongs.sortedForLibraryIndexed(sortKey, sortDescending)
     }
     val songs = indexedSongs.songs
-    val isDownload = isDownloadFolder(folderPath)
+    val isDownload = isDownloadFolder(folderPath, appActions2)
 
     val listFade = rememberContentFade(songs)
     val shownSongs = listFade.shown
@@ -664,6 +659,18 @@ fun FolderSongsScreen(
                         .padding(end = 2.dp),
                 )
             }
+            if (shownSongs.isEmpty()) {
+                EmptyStateOverlay(
+                    icon = if (isCloud) {
+                        MiuixIcons.Symbol.CloudFill.toImageVector()
+                    } else if (isDownload) {
+                        MiuixIcons.Symbol.FileDownloads.toImageVector()
+                    } else {
+                        MiuixIcons.Symbol.FolderFill.toImageVector()
+                    },
+                    text = "文件夹里还没有歌曲",
+                )
+            }
         },
         header = {
             Column(
@@ -673,7 +680,9 @@ fun FolderSongsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 EmptyCoverCard(
-                    icon = if (isDownload) {
+                    icon = if (isCloud) {
+                        MiuixIcons.Symbol.CloudFill.toImageVector()
+                    } else if (isDownload) {
                         MiuixIcons.Symbol.FileDownloads.toImageVector()
                     } else {
                         MiuixIcons.Symbol.FolderFill.toImageVector()
@@ -710,48 +719,28 @@ fun FolderSongsScreen(
             }
         },
     ) {
-        if (shownSongs.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 100.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LibraryEmptyState(
-                        icon = if (isDownload) {
-                            MiuixIcons.Symbol.FileDownloads.toImageVector()
-                        } else {
-                            MiuixIcons.Symbol.FolderFill.toImageVector()
-                        },
-                        text = "文件夹里还没有歌曲",
-                    )
+        songRows(
+            songs = shownSongs,
+            columns = columns,
+            multiSelect = multiSelect,
+            endInset = if (columns == 1) AlphabetSideBarWidth else 0.dp,
+            selectedIds = selectedIds,
+            onToggleSelect = { song ->
+                selectedIds = if (song.id in selectedIds) {
+                    selectedIds - song.id
+                } else {
+                    selectedIds + song.id
                 }
-            }
-        } else {
-            songRows(
-                songs = shownSongs,
-                columns = columns,
-                multiSelect = multiSelect,
-                endInset = if (columns == 1) AlphabetSideBarWidth else 0.dp,
-                selectedIds = selectedIds,
-                onToggleSelect = { song ->
-                    selectedIds = if (song.id in selectedIds) {
-                        selectedIds - song.id
-                    } else {
-                        selectedIds + song.id
-                    }
-                },
-                onPlayAt = { index -> onPlay(shownSongs, index) },
-                onMore = { song -> onMore(song) },
-                onLongPress = { song ->
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    selecting = true
-                    selectedIds = selectedIds + song.id
-                },
-                showLocalBadge = false,
-            )
-        }
+            },
+            onPlayAt = { index -> onPlay(shownSongs, index) },
+            onMore = { song -> onMore(song) },
+            onLongPress = { song ->
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                selecting = true
+                selectedIds = selectedIds + song.id
+            },
+            showLocalBadge = false,
+        )
     }
 
     GlassMenuSectionsPopup(
@@ -773,7 +762,7 @@ fun FolderSongsScreen(
                         label = key.label,
                         selected = key == sortKey,
                     ) {
-                        MusicLibrary.setLibrarySort(
+                        appActions2.library.setLibrarySort(
                             target = LibrarySortTarget.FOLDER,
                             key = key,
                             descending = sortDescending,
@@ -787,7 +776,7 @@ fun FolderSongsScreen(
                         label = "倒序",
                         selected = sortDescending,
                     ) {
-                        MusicLibrary.setLibrarySort(
+                        appActions2.library.setLibrarySort(
                             target = LibrarySortTarget.FOLDER,
                             key = sortKey,
                             descending = !sortDescending,
@@ -811,9 +800,10 @@ fun FavoritesScreen(
     onBatchAddToPlaylist: (List<Song>) -> Unit = {},
     onBatchAddToQueue: (List<Song>) -> Unit = {},
 ) {
-    val favorites by MusicLibrary.favorites.collectAsState()
-    val hiddenSongIds by HiddenLibrary.songIds.collectAsState()
-    val hiddenFolderPaths by HiddenLibrary.folders.collectAsState()
+    val appActions3 = LocalAppActions.current
+    val favorites by appActions3.library.favorites.collectAsStateWithLifecycle()
+    val hiddenSongIds by HiddenLibrary.songIds.collectAsStateWithLifecycle()
+    val hiddenFolderPaths by HiddenLibrary.folders.collectAsStateWithLifecycle()
 
     val songs = remember(favorites, hiddenSongIds, hiddenFolderPaths) {
         HiddenLibrary.visibleSongs(favorites, hiddenSongIds, hiddenFolderPaths)
@@ -935,6 +925,14 @@ fun FavoritesScreen(
                 )
             }
         },
+        overlay = {
+            if (shownSongs.isEmpty()) {
+                EmptyStateOverlay(
+                    icon = MiuixIcons.Symbol.FavoritesFill.toImageVector(),
+                    text = "暂无收藏的歌曲",
+                )
+            }
+        },
         header = {
             Row(
                 modifier = Modifier
@@ -1005,46 +1003,30 @@ fun FavoritesScreen(
             }
         },
     ) {
-        if (shownSongs.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 100.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LibraryEmptyState(
-                        icon = MiuixIcons.Symbol.FavoritesFill.toImageVector(),
-                        text = "暂无收藏的歌曲",
-                    )
+        songRows(
+            songs = displaySongs,
+            columns = favoriteColumns,
+            multiSelect = multiSelect,
+            selectedIds = selectedIds,
+            onToggleSelect = { song ->
+                selectedIds = if (song.id in selectedIds) {
+                    selectedIds - song.id
+                } else {
+                    selectedIds + song.id
                 }
-            }
-        } else {
-            songRows(
-                songs = displaySongs,
-                columns = favoriteColumns,
-                multiSelect = multiSelect,
-                selectedIds = selectedIds,
-                onToggleSelect = { song ->
-                    selectedIds = if (song.id in selectedIds) {
-                        selectedIds - song.id
-                    } else {
-                        selectedIds + song.id
-                    }
-                },
-                onPlayAt = { index -> onPlay(displaySongs, index) },
-                onMore = { song -> onMore(song) },
-                onLongPress = { song ->
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    selecting = true
-                    selectedIds = selectedIds + song.id
-                },
-                reorderState = if (favoriteColumns == 1) reorderState else null,
-                onReorderSettled = {
-                    dragOrder?.let { MusicLibrary.applyFavoriteOrder(it) }
-                },
-            )
-        }
+            },
+            onPlayAt = { index -> onPlay(displaySongs, index) },
+            onMore = { song -> onMore(song) },
+            onLongPress = { song ->
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                selecting = true
+                selectedIds = selectedIds + song.id
+            },
+            reorderState = if (favoriteColumns == 1) reorderState else null,
+            onReorderSettled = {
+                dragOrder?.let { appActions3.library.applyFavoriteOrder(it) }
+            },
+        )
     }
 
     ConfirmDialog(
@@ -1055,7 +1037,7 @@ fun FavoritesScreen(
         onConfirm = {
             confirmUnfavorite = false
             val targets = songs.filter { it.id in selectedIds }
-            targets.forEach { MusicLibrary.removeFavorite(it.id) }
+            targets.forEach { appActions3.library.removeFavorite(it.id) }
             exitSelect()
         },
         onDismiss = { confirmUnfavorite = false },

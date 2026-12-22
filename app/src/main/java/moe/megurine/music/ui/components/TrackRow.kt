@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.components
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
@@ -14,16 +15,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -45,16 +46,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import moe.megurine.music.music.CoverOverrideStore
-import moe.megurine.music.music.CoverSize
-import moe.megurine.music.music.MusicFreePlatforms
-import moe.megurine.music.music.NetCover
-import moe.megurine.music.music.PlaybackController
+import moe.megurine.music.music.store.CoverOverrideStore
+import moe.megurine.music.music.store.CoverSize
+import moe.megurine.music.music.plugin.MusicFreePlatforms
+import moe.megurine.music.music.store.NetCover
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.StreamApi
-import moe.megurine.music.ui.effects.miuix.CardGlassStyle
-import moe.megurine.music.ui.effects.miuix.LocalCardGlassStyle
-import moe.megurine.music.ui.effects.miuix.cardGlass
+import moe.megurine.music.music.tag.TagSettings
+import moe.megurine.music.ui.theme.contrastTonalColor
+import moe.megurine.music.ui.theme.ensureReadableText
 import moe.megurine.music.ui.utils.rememberSetting
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
@@ -63,14 +62,13 @@ import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.theme.AppColors
 
 internal val TrackCoverSize = 48.dp
 
 internal val TrackTrailingSlot = 40.dp
 
 internal val LocalTrackNumberBadgeColors = staticCompositionLocalOf<Colors?> { null }
-
-internal val LocalTrackNumberBadgeStyle = staticCompositionLocalOf<State<CardGlassStyle>?> { null }
 
 @Composable
 internal fun TrackRowTrailingAction(
@@ -93,9 +91,9 @@ internal fun TrackRowTrailingAction(
     }
 }
 
-internal val SourceColorNetease = Color(0xFFE53935)
-internal val SourceColorCloud = Color(0xFF2196F3)
-internal val SourceColorLocal = Color(0xFF21BA6A)
+internal val SourceColorNetease = AppColors.SourceNetease
+internal val SourceColorCloud = AppColors.SourceCloud
+internal val SourceColorLocal = AppColors.SourceLocal
 
 @Composable
 internal fun Modifier.trackRowPressFeedback(
@@ -142,25 +140,32 @@ fun TrackRow(
 
     showTrackDuration: Boolean = true,
 ) {
+    val appActions = LocalAppActions.current
     val scheme = MiuixTheme.colorScheme
 
     val hideSongDuration = rememberSetting { it.hideSongDuration }
-    val showSourceTags = rememberSetting { it.showSourceTags } || forceSourceTag
+    val onlineEnabled = TagSettings.state.collectAsStateWithLifecycle().value.onlinePlaybackEnabled
+    val sourceTagSetting = rememberSetting { it.showSourceTags }
+    // 「显示音源标签」总开关：关掉后平台/本地/云端/音质徽章全部隐藏。
+    // 本地/云端/音质徽章不受在线模式开关限制（关在线模式但音源标签开关开着时仍显示），
+    // 但必须尊重用户主动关掉的「显示音源标签」设置。
+    val badgesEnabled = sourceTagSetting || forceSourceTag
+    val showSourceTags = badgesEnabled && onlineEnabled
 
-    val playbackState = PlaybackController.state.collectAsState()
+    val playbackState = appActions.playback.state.collectAsStateWithLifecycle()
     val playingSongId by remember { derivedStateOf { playbackState.value.song?.id } }
     val isCurrentSong = highlightCurrentSong && playingSongId != null && playingSongId == song.id
 
     val coverStamp = CoverOverrideStore.revision.intValue
     val coverUrl = remember(song, coverStamp) {
-        StreamApi.coverUrl(song, CoverSize.SMALL.request).ifBlank { null }
+        appActions.stream.coverUrl(song, CoverSize.SMALL.request).ifBlank { null }
     }
 
     val selectionBleedStart = LocalSongCellSelectionBleedStart.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 
-    val showDuration = showTrackDuration && !hideSongDuration && !song.isCloud
+    val showDuration = showTrackDuration && !hideSongDuration
 
     Row(
         modifier = modifier
@@ -227,12 +232,12 @@ fun TrackRow(
                                 container = Color(MusicFreePlatforms.brandColorArgb(song.platformKey)),
                             )
                         }
-                    } else if (song.isCloud && showCloudBadge) {
+                    } else if (badgesEnabled && song.isCloud && showCloudBadge) {
                         SourceBadge(text = "云端", container = SourceColorCloud)
-                    } else if (showLocalBadge && song.isLocal) {
+                    } else if (badgesEnabled && showLocalBadge && song.isLocal) {
                         SourceBadge(text = "本地", container = SourceColorLocal)
                     }
-                    if (song.isLocal) QualityBadge(song.qualityLabel)
+                    if (badgesEnabled && song.isLocal) QualityBadge(song.qualityLabel)
                     Text(
                         text = if (showAlbum) song.subtitle else song.artistText,
                         modifier = Modifier.weight(1f),
@@ -293,34 +298,39 @@ fun TrackRow(
 @Composable
 private fun TrackNumberBadge(number: Int) {
     val overrideScheme = LocalTrackNumberBadgeColors.current
-    val overrideStyle = LocalTrackNumberBadgeStyle.current
     val scheme = overrideScheme ?: MiuixTheme.colorScheme
-    val content: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
-                .size(TrackCoverSize)
-                .cardGlass(CircleShape, scheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = number.toString(),
-                color = scheme.onSurfaceContainer,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+    // 榜单序号：干净的实心 tonal 圆，无描边、无玻璃模糊；浅色底深字，深色底浅字。
+    val container = remember(scheme.onSurface, scheme.surface) {
+        contrastTonalColor(
+            foreground = scheme.onSurface,
+            background = scheme.surface,
+            minRatio = BadgeFillContrast,
+        )
     }
-    if (overrideStyle != null) {
-        CompositionLocalProvider(LocalCardGlassStyle provides overrideStyle, content = content)
-    } else {
-        content()
+    val numberColor = remember(scheme.onSurface, container) {
+        ensureReadableText(scheme.onSurface, container, 4.5f)
+    }
+    Box(
+        modifier = Modifier
+            .size(TrackCoverSize)
+            .background(container, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = number.toString(),
+            color = numberColor,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
-private val QualityColorHiResStart = Color(0xFFFFE793)
-private val QualityColorHiResEnd = Color(0xFFF6CE5B)
-private val QualityColorHQ = Color(0xFF0D47A1)
-private val QualityColorSQ = Color(0xFF8A5ED3)
+private const val BadgeFillContrast = 1.25f
+
+private val QualityColorHiResStart = AppColors.QualityHiResStart
+private val QualityColorHiResEnd = AppColors.QualityHiResEnd
+private val QualityColorHQ = AppColors.QualityHQ
+private val QualityColorSQ = AppColors.QualitySQ
 
 @Composable
 internal fun QualityBadge(label: String, modifier: Modifier = Modifier) {
@@ -355,7 +365,7 @@ internal fun QualityBadge(label: String, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = label,
-            color = if (hiRes) Color(0xFF1A1A1A) else container,
+            color = if (hiRes) AppColors.QualityHiResInk else container,
             fontSize = 9.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,

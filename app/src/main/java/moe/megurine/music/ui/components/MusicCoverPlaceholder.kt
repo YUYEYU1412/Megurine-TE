@@ -25,6 +25,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Music2
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import moe.megurine.music.ui.theme.AppColors
 
 @Composable
 fun MusicCoverPlaceholder(
@@ -37,32 +38,32 @@ fun MusicCoverPlaceholder(
     val icon = remember { MiuixIcons.Symbol.Music2.toImageVector() }
     val baseColors = if (dark) {
         arrayOf(
-            0f to Color(0xFF35313C),
-            0.46f to Color(0xFF2A2C38),
-            1f to Color(0xFF242B3D),
+            0f to AppColors.PlaceholderDarkStart,
+            0.46f to AppColors.PlaceholderDarkMiddle,
+            1f to AppColors.PlaceholderDarkEnd,
         )
     } else {
         arrayOf(
-            0f to Color(0xFFFDF4F0),
-            0.46f to Color(0xFFF6F4FB),
-            1f to Color(0xFFE7EDFD),
+            0f to AppColors.PlaceholderLightStart,
+            0.46f to AppColors.PlaceholderLightMiddle,
+            1f to AppColors.PlaceholderLightEnd,
         )
     }
-    val warmGlow = if (dark) Color(0x40F0A48F) else Color(0xFFFFE9DF)
-    val lavenderGlow = if (dark) Color(0x3D8B7FE8) else Color(0xFFE9E4FF)
-    val blueGlow = if (dark) Color(0x335A7BD8) else Color(0xFFDCE6FF)
+    val warmGlow = if (dark) AppColors.PlaceholderWarmGlowDark else AppColors.PlaceholderWarmGlowLight
+    val lavenderGlow = if (dark) AppColors.PlaceholderLavenderGlowDark else AppColors.PlaceholderLavenderGlowLight
+    val blueGlow = if (dark) AppColors.PlaceholderBlueGlowDark else AppColors.PlaceholderBlueGlowLight
     val iconAlpha = if (dark) 0.72f else 0.64f
     val iconColors = if (dark) {
         listOf(
-            Color(0xFFFFC4B0).copy(alpha = iconAlpha),
-            Color(0xFFE5C6DD).copy(alpha = iconAlpha),
-            Color(0xFFB9C4F2).copy(alpha = iconAlpha),
+            AppColors.PlaceholderIconPeachDark.copy(alpha = iconAlpha),
+            AppColors.PlaceholderIconPinkDark.copy(alpha = iconAlpha),
+            AppColors.PlaceholderIconBlueDark.copy(alpha = iconAlpha),
         )
     } else {
         listOf(
-            Color(0xFFF6BFA8).copy(alpha = iconAlpha),
-            Color(0xFFE3BDCD).copy(alpha = iconAlpha),
-            Color(0xFFB4C2F5).copy(alpha = iconAlpha),
+            AppColors.PlaceholderIconPeachLight.copy(alpha = iconAlpha),
+            AppColors.PlaceholderIconPinkLight.copy(alpha = iconAlpha),
+            AppColors.PlaceholderIconBlueLight.copy(alpha = iconAlpha),
         )
     }
 
@@ -83,22 +84,22 @@ fun MusicCoverPlaceholder(
                     end = Offset(w, h),
                 )
                 val warm = Brush.radialGradient(
-                    colors = listOf(warmGlow, Color.Transparent),
+                    colors = listOf(warmGlow, AppColors.Transparent),
                     center = Offset(w * 0.12f, h * 0.08f),
                     radius = m * 1.05f,
                 )
                 val lavender = Brush.radialGradient(
-                    colors = listOf(lavenderGlow, Color.Transparent),
+                    colors = listOf(lavenderGlow, AppColors.Transparent),
                     center = Offset(w * 0.94f, h * 0.34f),
                     radius = m * 0.9f,
                 )
                 val blue = Brush.radialGradient(
-                    colors = listOf(blueGlow, Color.Transparent),
+                    colors = listOf(blueGlow, AppColors.Transparent),
                     center = Offset(w * 0.56f, h * 1.02f),
                     radius = m * 0.95f,
                 )
                 val shine = Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = if (dark) 0.08f else 0.3f), Color.Transparent),
+                    colors = listOf(AppColors.White.copy(alpha = if (dark) 0.08f else 0.3f), AppColors.Transparent),
                     start = Offset(w * 0.18f, 0f),
                     end = Offset(w * 0.72f, h * 0.62f),
                 )
@@ -130,7 +131,7 @@ fun MusicCoverPlaceholder(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.Black,
+            tint = AppColors.Black,
             modifier = Modifier
                 .fillMaxSize(iconFraction)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }

@@ -1,7 +1,7 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.LocalAppActions
 import android.app.Activity
 import android.content.SharedPreferences
-import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -22,7 +22,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,15 +46,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.LocalIsWideScreen
-import moe.megurine.music.music.LyricoPlugins
-import moe.megurine.music.music.MusicLibrary
+import moe.megurine.music.music.store.LocalIsWideScreen
+import moe.megurine.music.music.lyrics.LyricoPlugins
 import moe.megurine.music.music.MusicSettings
-import moe.megurine.music.music.PlaybackController
 import moe.megurine.music.ui.basic.OverlayDropdownMenu
 import moe.megurine.music.ui.components.ConfirmDialog
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
@@ -73,6 +72,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -80,17 +80,18 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.theme.AppColors
 
 @Composable
 fun PlayerSettingsScreen(
     onBack: () -> Unit,
     backdrop: LayerBackdrop,
 ) {
+    val appActions = LocalAppActions.current
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val settings by MusicLibrary.settings.collectAsState()
+    val settings by appActions.library.settings.collectAsStateWithLifecycle()
 
-    val dynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val advancedMaterial = LocalAdvancedMaterialEnabled.current
     val dropdownBackdrop = if (advancedMaterial) backdrop else null
     val cardShape = RoundedCornerShape(20.dp)
@@ -99,14 +100,16 @@ fun PlayerSettingsScreen(
     var themeMode by remember {
         mutableStateOf(themePrefs.savedThemeMode())
     }
+    fun normalizeThemeColor(value: String?): String =
+        if (value in setOf("default", "miku", "luka", "kagamine", "red")) value!! else "default"
     var themeColor by remember {
-        mutableStateOf(themePrefs.getString("theme_color", "hyperos") ?: "hyperos")
+        mutableStateOf(normalizeThemeColor(themePrefs.getString("theme_color", "default")))
     }
     DisposableEffect(themePrefs) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             when (key) {
                 ThemeModeKey -> themeMode = themePrefs.savedThemeMode()
-                "theme_color" -> themeColor = themePrefs.getString("theme_color", "hyperos") ?: "hyperos"
+                "theme_color" -> themeColor = normalizeThemeColor(themePrefs.getString("theme_color", "default"))
             }
         }
         themePrefs.registerOnSharedPreferenceChangeListener(listener)
@@ -127,19 +130,11 @@ fun PlayerSettingsScreen(
     val systemDark = isSystemInDarkTheme()
     val effectiveDark = resolveDarkTheme(themeMode, systemDark)
 
-    DetailPage(
-        title = "主题风格",
+    SettingsPage(
+        title = "主题与个性化",
         onBack = onBack,
         backdrop = backdrop,
-        header = {},
     ) {
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
                 ThemeModeSelector(
                     darkSelected = effectiveDark,
                     onPick = { pickTheme(if (it) ThemeModeDark else ThemeModeLight) },
@@ -169,8 +164,8 @@ fun PlayerSettingsScreen(
                                 items = listOf(
                                     DropdownItem(
                                     text = "澎湃蓝",
-                                    selected = themeColor == "hyperos",
-                                    onClick = { pickThemeColor("hyperos") },
+                                    selected = themeColor == "default",
+                                    onClick = { pickThemeColor("default") },
                                 ),
                                 DropdownItem(
                                     text = "初音绿",
@@ -198,30 +193,16 @@ fun PlayerSettingsScreen(
                         backdrop = dropdownBackdrop,
                     )
                     SwitchPreference(
-                        title = "高级材质",
-                        summary = "开启后会同时启用歌词模糊",
-                        checked = settings.advancedMaterial,
-                        onCheckedChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setAdvancedMaterial(it)
-                        },
-                    )
-                    SwitchPreference(
                         title = "动态取色",
-                        summary = if (dynamicColorSupported) {
-                            "根据来源调整应用配色"
-                        } else {
-                            "动态取色需要 Android 12 或更高版本"
-                        },
-                        checked = settings.dynamicColor && dynamicColorSupported,
-                        enabled = dynamicColorSupported,
+                        summary = "根据来源调整应用配色",
+                        checked = settings.dynamicColor,
                         onCheckedChange = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setDynamicColor(it)
+                            appActions.library.setDynamicColor(it)
                         },
                     )
                     AnimatedVisibility(
-                        visible = settings.dynamicColor && dynamicColorSupported,
+                        visible = settings.dynamicColor,
                         modifier = Modifier.fillMaxWidth(),
                         enter = fadeIn(tween(200)) + expandVertically(tween(240), expandFrom = Alignment.Top),
                         exit = fadeOut(tween(140)) + shrinkVertically(tween(200), shrinkTowards = Alignment.Top),
@@ -236,7 +217,7 @@ fun PlayerSettingsScreen(
                                             selected = settings.dynamicColorSource == source,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                                MusicLibrary.setDynamicColorSource(source)
+                                                appActions.library.setDynamicColorSource(source)
                                             },
                                         )
                                     },
@@ -245,6 +226,34 @@ fun PlayerSettingsScreen(
                             backdrop = dropdownBackdrop,
                         )
                     }
+                    SwitchPreference(
+                        title = "高级材质",
+                        summary = "开启后会同时启用歌词模糊",
+                        checked = settings.advancedMaterial,
+                        onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            appActions.library.setAdvancedMaterial(it)
+                        },
+                    )
+                }
+
+                SettingsSection(title = "主界面") {
+                    SwitchPreference(
+                        title = "歌曲列表隐藏时长数据",
+                        checked = settings.hideSongDuration,
+                        onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            appActions.library.setHideSongDuration(it)
+                        },
+                    )
+                    SwitchPreference(
+                        title = "预测性返回手势",
+                        checked = settings.predictiveBack,
+                        onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            appActions.library.setPredictiveBack(it)
+                        },
+                    )
                 }
 
                 SettingsSection(title = "播放界面") {
@@ -254,8 +263,6 @@ fun PlayerSettingsScreen(
                     )
                 }
 
-            }
-        }
     }
 }
 
@@ -300,7 +307,7 @@ private fun ThemeModePreview(
         },
         cornerRadius = 26.dp,
         insideMargin = PaddingValues(vertical = 6.dp),
-        colors = CardDefaults.defaultColors(color = Color.Transparent),
+        colors = CardDefaults.defaultColors(color = AppColors.Transparent),
         onClick = onClick,
     ) {
         Box(
@@ -308,7 +315,7 @@ private fun ThemeModePreview(
                 .fillMaxWidth()
                 .squircleBorder(
                     width = 3.dp,
-                    color = if (isSelected) MiuixTheme.colorScheme.primary else Color.Transparent,
+                    color = if (isSelected) MiuixTheme.colorScheme.primary else AppColors.Transparent,
                     cornerRadius = 26.dp,
                 )
                 .padding(6.dp),
@@ -343,7 +350,7 @@ private fun ThemeModeIllustration(
     ) {
         drawRect(
             brush = Brush.verticalGradient(
-                listOf(primary, lerp(primary, Color.White, 0.45f)),
+                listOf(primary, lerp(primary, AppColors.White, 0.45f)),
             ),
         )
         val illustrationWidth = size.width * if (wide) 0.7f else 1f
@@ -351,9 +358,9 @@ private fun ThemeModeIllustration(
         val unitX = illustrationWidth / 680f
         val unitY = size.height / 680f
         val cornerUnit = minOf(unitX, unitY)
-        val panelColor = if (dark) Color.Black.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.2f)
-        val lineColor = if (dark) Color.White.copy(alpha = 0.35f)
-        else lerp(primary, Color.Black, 0.48f).copy(alpha = 0.6f)
+        val panelColor = if (dark) AppColors.Black.copy(alpha = 0.2f) else AppColors.White.copy(alpha = 0.2f)
+        val lineColor = if (dark) AppColors.White.copy(alpha = 0.35f)
+        else lerp(primary, AppColors.Black, 0.48f).copy(alpha = 0.6f)
         for (top in listOf(148f, 356f)) {
             drawRoundRect(
                 color = panelColor,
@@ -374,139 +381,17 @@ private fun ThemeModeIllustration(
 }
 
 @Composable
-fun PlayInterfaceSettingsScreen(
-    onBack: () -> Unit,
-    backdrop: LayerBackdrop,
-) {
-    val settings by MusicLibrary.settings.collectAsState()
-    val haptic = LocalHapticFeedback.current
-    val advancedMaterial = LocalAdvancedMaterialEnabled.current
-    val dropdownBackdrop = if (advancedMaterial) backdrop else null
-    DetailPage(
-        title = "界面交互",
-        onBack = onBack,
-        backdrop = backdrop,
-        header = {},
-    ) {
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 0.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SettingsSection(title = "主界面") {
-                    SwitchPreference(
-                        title = "播放栏歌词",
-                        checked = settings.playBarLyrics,
-                        onCheckedChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setPlayBarLyrics(it)
-                        },
-                    )
-                    AnimatedVisibility(
-                        visible = settings.playBarLyrics,
-                        modifier = Modifier.fillMaxWidth(),
-                        enter = fadeIn(tween(200)) + expandVertically(tween(240), expandFrom = Alignment.Top),
-                        exit = fadeOut(tween(140)) + shrinkVertically(tween(200), shrinkTowards = Alignment.Top),
-                    ) {
-                        SwitchPreference(
-                            title = "播放栏显示歌词翻译",
-                            checked = settings.playBarLyricsTranslation,
-                            onCheckedChange = {
-                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                MusicLibrary.setPlayBarLyricsTranslation(it)
-                            },
-                        )
-                    }
-                    SwitchPreference(
-                        title = "歌曲列表隐藏时长数据",
-                        checked = settings.hideSongDuration,
-                        onCheckedChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setHideSongDuration(it)
-                        },
-                    )
-                    SwitchPreference(
-                        title = "预测性返回手势",
-                        checked = settings.predictiveBack,
-                        onCheckedChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setPredictiveBack(it)
-                        },
-                    )
-                    SwitchPreference(
-                        title = "播放时保持屏幕常亮",
-                        checked = settings.keepScreenOn,
-                        onCheckedChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setKeepScreenOn(it)
-                        },
-                    )
-                }
-                SettingsSection(title = "媒体控制器") {
-                    SwitchPreference(
-                        title = "实时歌词",
-                        summary = "将歌词实时广播到系统媒体控制器以及智能穿戴、车载蓝牙等设备上",
-                        checked = settings.liveLyric,
-                        onCheckedChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setLiveLyric(it)
-                            PlaybackController.refreshLiveLyric()
-                        },
-                    )
-                    SwitchPreference(
-                        title = "隐藏控制器图标",
-                        checked = settings.hideControllerIcons,
-                        onCheckedChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setHideControllerIcons(it)
-                        },
-                    )
-                    OverlayDropdownMenu(
-                        title = "右侧图标",
-                        enabled = !settings.hideControllerIcons,
-                        entry = remember(settings.controllerRightIcon) {
-                            DropdownEntry(
-                                items = listOf(
-                                    DropdownItem(
-                                        text = "收藏",
-                                        selected = settings.controllerRightIcon == MusicSettings.CONTROLLER_ICON_FAVORITE,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                            MusicLibrary.setControllerRightIcon(MusicSettings.CONTROLLER_ICON_FAVORITE)
-                                                        },
-                                    ),
-                                    DropdownItem(
-                                        text = "关闭应用",
-                                        selected = settings.controllerRightIcon == MusicSettings.CONTROLLER_ICON_CLOSE,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                            MusicLibrary.setControllerRightIcon(MusicSettings.CONTROLLER_ICON_CLOSE)
-                                                        },
-                                    ),
-                                ),
-                            )
-                        },
-                        backdrop = dropdownBackdrop,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun LyricsSettingsScreen(
     onBack: () -> Unit,
     backdrop: LayerBackdrop,
 ) {
-    val settings by MusicLibrary.settings.collectAsState()
+    val appActions3 = LocalAppActions.current
+    val settings by appActions3.library.settings.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val advancedMaterial = LocalAdvancedMaterialEnabled.current
     val dropdownBackdrop = if (advancedMaterial) backdrop else null
     val scope = rememberCoroutineScope()
-    val lyricPlugins by LyricoPlugins.state.collectAsState()
+    val lyricPlugins by LyricoPlugins.state.collectAsStateWithLifecycle()
     var showRemoveLyricPlugins by remember { mutableStateOf(false) }
     val pluginSummary = when {
         lyricPlugins.busy -> "正在获取插件..."
@@ -522,20 +407,13 @@ fun LyricsSettingsScreen(
         }
         else -> "点击从云端下载插件"
     }
-    DetailPage(
+    SettingsPage(
         title = "歌词设置",
         onBack = onBack,
         backdrop = backdrop,
-        header = {},
+        topPadding = 0.dp,
     ) {
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 0.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SettingsSection(title = "布局") {
+                SettingsSection(title = "界面显示") {
                     OverlayDropdownMenu(
                         title = "标题位置",
                         entry = remember(settings.titleCentered) {
@@ -546,7 +424,7 @@ fun LyricsSettingsScreen(
                                         selected = settings.titleCentered,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                            MusicLibrary.setTitleCentered(true)
+                                            appActions3.library.setTitleCentered(true)
                                         },
                                     ),
                                     DropdownItem(
@@ -554,7 +432,7 @@ fun LyricsSettingsScreen(
                                         selected = !settings.titleCentered,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                            MusicLibrary.setTitleCentered(false)
+                                            appActions3.library.setTitleCentered(false)
                                         },
                                     ),
                                 ),
@@ -563,20 +441,41 @@ fun LyricsSettingsScreen(
                         backdrop = dropdownBackdrop,
                     )
                     LyricsPositionRows(backdrop = dropdownBackdrop)
-                }
-                SettingsSection(title = "排版") {
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     LyricsFontRows(dropEmptyTitle = "删除空白行")
+                    SwitchPreference(
+                        title = "播放栏歌词",
+                        checked = settings.playBarLyrics,
+                        onCheckedChange = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            appActions3.library.setPlayBarLyrics(it)
+                        },
+                    )
+                    AnimatedVisibility(
+                        visible = settings.playBarLyrics,
+                        modifier = Modifier.fillMaxWidth(),
+                        enter = fadeIn(tween(200)) + expandVertically(tween(240), expandFrom = Alignment.Top),
+                        exit = fadeOut(tween(140)) + shrinkVertically(tween(200), shrinkTowards = Alignment.Top),
+                    ) {
+                        SwitchPreference(
+                            title = "播放栏显示歌词翻译",
+                            checked = settings.playBarLyricsTranslation,
+                            onCheckedChange = {
+                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                appActions3.library.setPlayBarLyricsTranslation(it)
+                            },
+                        )
+                    }
                 }
                 SettingsSection(title = "歌词翻译") {
                     LyricsTranslationRows(
                         translationTitle = "启用歌词翻译",
-                        includeRomanMode = true,
-                        backdrop = dropdownBackdrop,
                     )
+                    LyricRomanRows(backdrop = dropdownBackdrop)
                 }
                 SettingsSection(title = "歌词优化") {
                     ArrowPreference(
-                        title = "获取 Lyrico 插件",
+                        title = "从 Lyrico 获取歌词插件",
                         summary = pluginSummary,
                         enabled = !lyricPlugins.busy,
                         onClick = {
@@ -588,14 +487,13 @@ fun LyricsSettingsScreen(
                     ArrowPreference(
                         title = "移除歌词插件",
                         titleColor = lyricErrorTitleColors(),
+                        enabled = lyricPlugins.installed,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                             showRemoveLyricPlugins = true
                         },
                     )
                 }
-            }
-        }
     }
 
     ConfirmDialog(
@@ -628,6 +526,7 @@ private fun PlayInterfaceThemeRows(
     settings: MusicSettings,
     dropdownBackdrop: LayerBackdrop?,
 ) {
+    val appActions4 = LocalAppActions.current
     val haptic = LocalHapticFeedback.current
     OverlayDropdownMenu(
         title = "背景风格",
@@ -639,7 +538,7 @@ private fun PlayInterfaceThemeRows(
                         selected = settings.playerBackground == "blur",
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setPlayerBackground("blur")
+                            appActions4.library.setPlayerBackground("blur")
                         },
                     ),
                     DropdownItem(
@@ -647,7 +546,7 @@ private fun PlayInterfaceThemeRows(
                         selected = settings.playerBackground == "flow",
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setPlayerBackground("flow")
+                            appActions4.library.setPlayerBackground("flow")
                         },
                     ),
                 ),
@@ -671,7 +570,7 @@ private fun PlayInterfaceThemeRows(
                             selected = settings.flowStyle == "system",
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                MusicLibrary.setFlowStyle("system")
+                                appActions4.library.setFlowStyle("system")
                             },
                         ),
                         DropdownItem(
@@ -679,7 +578,7 @@ private fun PlayInterfaceThemeRows(
                             selected = settings.flowStyle == "dark",
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                MusicLibrary.setFlowStyle("dark")
+                                appActions4.library.setFlowStyle("dark")
                             },
                         ),
                         DropdownItem(
@@ -687,7 +586,7 @@ private fun PlayInterfaceThemeRows(
                             selected = settings.flowStyle == "light",
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                MusicLibrary.setFlowStyle("light")
+                                appActions4.library.setFlowStyle("light")
                             },
                         ),
                     ),
@@ -706,8 +605,8 @@ private fun PlayInterfaceThemeRows(
                         selected = !settings.coverCircular && !settings.immersiveCover,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setCoverCircular(false)
-                            MusicLibrary.setImmersiveCover(false)
+                            appActions4.library.setCoverCircular(false)
+                            appActions4.library.setImmersiveCover(false)
                         },
                     ),
                     DropdownItem(
@@ -715,8 +614,8 @@ private fun PlayInterfaceThemeRows(
                         selected = settings.coverCircular && !settings.immersiveCover,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setCoverCircular(true)
-                            MusicLibrary.setImmersiveCover(false)
+                            appActions4.library.setCoverCircular(true)
+                            appActions4.library.setImmersiveCover(false)
                         },
                     ),
                     DropdownItem(
@@ -724,8 +623,8 @@ private fun PlayInterfaceThemeRows(
                         selected = settings.immersiveCover,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setCoverCircular(false)
-                            MusicLibrary.setImmersiveCover(true)
+                            appActions4.library.setCoverCircular(false)
+                            appActions4.library.setImmersiveCover(true)
                         },
                     ),
                 ),
@@ -745,16 +644,8 @@ private fun PlayInterfaceThemeRows(
             enabled = !settings.immersiveCover,
             onCheckedChange = {
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                MusicLibrary.setCoverRotate(it)
+                appActions4.library.setCoverRotate(it)
             },
         )
     }
-    SwitchPreference(
-        title = "封面翻转动画",
-        checked = settings.coverFlipAnimation,
-        onCheckedChange = {
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            MusicLibrary.setCoverFlipAnimation(it)
-        },
-    )
 }

@@ -22,8 +22,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import moe.megurine.music.music.WallpaperManager
-import moe.megurine.music.music.WallpaperState
+import moe.megurine.music.music.store.WallpaperManager
+import moe.megurine.music.music.store.WallpaperState
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.blur.blur
@@ -31,6 +31,7 @@ import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.theme.AppColors
 
 @Immutable
 data class CardGlassStyle(
@@ -148,7 +149,7 @@ fun Modifier.cardGlass(shape: Shape, baseColor: Color = MiuixTheme.colorScheme.s
 @Composable
 fun cardGlassColors(): CardColors = if (LocalCardGlassStyle.current.value.enabled) {
     CardDefaults.defaultColors(
-        color = Color.Transparent,
+        color = AppColors.Transparent,
         contentColor = MiuixTheme.colorScheme.onSurfaceContainer,
     )
 } else {

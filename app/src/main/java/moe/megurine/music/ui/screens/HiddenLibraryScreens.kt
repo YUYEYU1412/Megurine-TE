@@ -1,4 +1,6 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.AppActions
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -20,7 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,8 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import moe.megurine.music.music.HiddenLibrary
-import moe.megurine.music.music.LocalLibrary
+import moe.megurine.music.music.store.HiddenLibrary
 import moe.megurine.music.ui.components.EmptyState
 import moe.megurine.music.ui.components.SongPairRow
 import moe.megurine.music.ui.components.TrackCoverSize
@@ -62,9 +63,10 @@ fun HiddenSongsScreen(
     onBack: () -> Unit,
     backdrop: LayerBackdrop,
 ) {
-    val localSongs by LocalLibrary.songs.collectAsState()
-    val hiddenSongIds by HiddenLibrary.songIds.collectAsState()
-    val hiddenFolderPaths by HiddenLibrary.folders.collectAsState()
+    val appActions = LocalAppActions.current
+    val localSongs by appActions.local.songs.collectAsStateWithLifecycle()
+    val hiddenSongIds by HiddenLibrary.songIds.collectAsStateWithLifecycle()
+    val hiddenFolderPaths by HiddenLibrary.folders.collectAsStateWithLifecycle()
     val songs = remember(localSongs, hiddenSongIds, hiddenFolderPaths) {
         HiddenLibrary.hiddenSongs(localSongs, hiddenSongIds)
             .filterNot { HiddenLibrary.isFolderHidden(it.folderPath, hiddenFolderPaths) }
@@ -105,7 +107,7 @@ fun HiddenFoldersScreen(
     onBack: () -> Unit,
     backdrop: LayerBackdrop,
 ) {
-    val hiddenFolderPaths by HiddenLibrary.folders.collectAsState()
+    val hiddenFolderPaths by HiddenLibrary.folders.collectAsStateWithLifecycle()
     val folders = remember(hiddenFolderPaths) {
         hiddenFolderPaths.sortedWith(String.CASE_INSENSITIVE_ORDER)
     }
@@ -128,9 +130,9 @@ fun HiddenFoldersScreen(
     }
 }
 
-private fun folderDisplayName(path: String): String {
+private fun folderDisplayName(path: String, actions: AppActions): String {
     val normalized = path.trimEnd('/')
-    if (normalized.equals(downloadFolderPath(), ignoreCase = true)) return "下载文件夹"
+    if (normalized.equals(downloadFolderPath(actions), ignoreCase = true)) return "下载文件夹"
     return normalized.substringAfterLast('/').ifBlank { normalized }
 }
 
@@ -266,7 +268,7 @@ private fun HiddenFolderRow(
 ) {
     val haptic = LocalHapticFeedback.current
     val scheme = MiuixTheme.colorScheme
-    val isDownload = path.trimEnd('/').equals(downloadFolderPath(), ignoreCase = true)
+    val isDownload = path.trimEnd('/').equals(downloadFolderPath(LocalAppActions.current), ignoreCase = true)
     val tileShape = rememberSquircleShape(12.dp)
     Row(
         modifier = modifier
@@ -311,7 +313,7 @@ private fun HiddenFolderRow(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = folderDisplayName(path),
+                text = folderDisplayName(path, LocalAppActions.current),
                 color = scheme.onSurface,
                 style = MiuixTheme.textStyles.headline2,
                 fontWeight = FontWeight.Medium,

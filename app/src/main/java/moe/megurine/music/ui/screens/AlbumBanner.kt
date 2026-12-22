@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.LocalAppActions
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -30,7 +32,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -52,13 +58,13 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.CoverSize
+import moe.megurine.music.music.store.CoverSize
 import moe.megurine.music.music.FavoriteAlbum
-import moe.megurine.music.music.NetCover
-import moe.megurine.music.music.StreamApi
+import moe.megurine.music.music.store.NetCover
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.theme.AppColors
 
 private const val ALBUM_FAN_PORTRAIT_RADIUS = 3
 private const val ALBUM_FAN_LANDSCAPE_RADIUS = 4
@@ -76,6 +82,8 @@ private val AlbumFanMaxCardWidth = 360.dp
 private val AlbumFanStageExtraHeight = 18.dp
 private val AlbumFanCardShape = RoundedCornerShape(14.dp)
 private val AlbumFanEasing = CubicBezierEasing(0.22f, 0.9f, 0.24f, 1f)
+
+private enum class AlbumFanFeather { None, Neighbor, Front }
 
 internal fun albumFanSlot(index: Int, focus: Float, count: Int, radius: Float): Float {
     val center = radius + 0.5f
@@ -255,12 +263,30 @@ private fun AlbumFanStage(
                 },
             contentAlignment = Alignment.Center,
         ) {
+            val frontIndex by remember(fan.size, canCycle, focus) {
+                derivedStateOf {
+                    if (!canCycle) {
+                        0
+                    } else {
+                        val count = fan.size
+                        ((focus.targetValue.roundToInt() % count) + count) % count
+                    }
+                }
+            }
             fan.forEachIndexed { index, album ->
                 val staticSlot = index - (fan.size - 1) / 2f
                 val slot = if (canCycle) {
                     albumFanSlotFor(index, focus.targetValue, fan.size, radius)
                 } else {
                     staticSlot
+                }
+                val feather = when {
+                    index == frontIndex -> AlbumFanFeather.Front
+                    canCycle && fan.size > 1 && (
+                        index == (frontIndex - 1 + fan.size) % fan.size ||
+                            index == (frontIndex + 1) % fan.size
+                        ) -> AlbumFanFeather.Neighbor
+                    else -> AlbumFanFeather.None
                 }
                 key(album.stableKey) {
                     AlbumFanCard(
@@ -275,6 +301,7 @@ private fun AlbumFanStage(
                         cardWidth = cardWidth,
                         spacingPx = spacingPx,
                         active = active,
+                        feather = feather,
                         onClick = { onSelect(index) },
                     )
                 }
@@ -296,11 +323,13 @@ private fun AlbumFanCard(
     cardWidth: Dp,
     spacingPx: Float,
     active: Boolean,
+    feather: AlbumFanFeather,
     onClick: () -> Unit,
 ) {
+    val appActions = LocalAppActions.current
     val advancedMaterial = LocalAdvancedMaterialEnabled.current
     val coverUrl = remember(album.cover) {
-        StreamApi.sizedCover(album.cover, CoverSize.MEDIUM.request).ifBlank { null }
+        appActions.stream.sizedCover(album.cover, CoverSize.MEDIUM.request).ifBlank { null }
     }
     val distance = abs(slot)
     val sideScrim = if (distance < 0.5f) 0f else (0.18f + distance * 0.06f).coerceAtMost(0.32f)
@@ -340,14 +369,47 @@ private fun AlbumFanCard(
             pinned = true,
             active = active,
         )
+        if (advancedMaterial && feather != AlbumFanFeather.None) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = if (feather == AlbumFanFeather.Front) 1f else 0f
+                    }
+                    .blur(38.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.58f to AppColors.Transparent,
+                                    0.74f to AppColors.Black,
+                                    1.0f to AppColors.Black,
+                                )
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+            ) {
+                NetCover(
+                    url = coverUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    corner = 0.dp,
+                    maxSize = CoverSize.MEDIUM.decode,
+                    pinned = true,
+                    active = active,
+                    placeholder = false,
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.45f to Color.Transparent,
-                            1.0f to Color.Black.copy(alpha = if (advancedMaterial) 0.40f else 0.62f),
+                            0.45f to AppColors.Transparent,
+                            1.0f to AppColors.Black.copy(alpha = if (advancedMaterial) 0.40f else 0.62f),
                         )
                     )
                 ),
@@ -356,7 +418,7 @@ private fun AlbumFanCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = sideScrim)),
+                    .background(AppColors.Black.copy(alpha = sideScrim)),
             )
         }
         Column(
@@ -366,7 +428,7 @@ private fun AlbumFanCard(
         ) {
             Text(
                 text = album.name,
-                color = Color.White,
+                color = AppColors.White,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,

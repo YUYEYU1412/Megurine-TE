@@ -1,19 +1,12 @@
 package moe.megurine.music.ui.player
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -198,15 +191,6 @@ internal fun TrackSkipButton(
     }
 }
 
-private fun AnimatedContentTransitionScope<*>.controlIconTransition() =
-    (
-        fadeIn(tween(180, delayMillis = 130, easing = LinearOutSlowInEasing)) +
-            scaleIn(tween(180, delayMillis = 130, easing = LinearOutSlowInEasing), initialScale = 0.6f)
-        ).togetherWith(
-        fadeOut(tween(120, delayMillis = 20, easing = LinearEasing)) +
-            scaleOut(tween(140, easing = LinearOutSlowInEasing), targetScale = 0.5f),
-    ).using(SizeTransform(clip = false))
-
 @Composable
 internal fun PlayPauseButton(
     playing: Boolean,
@@ -239,7 +223,7 @@ internal fun PlayPauseButton(
                 scaleY = press.scale.value
             },
             targetState = playing,
-            transitionSpec = { controlIconTransition() },
+            transitionSpec = { playerControlIconTransition(animateSize = true) },
             label = "playPauseIcon",
         ) { isPlaying ->
             Image(

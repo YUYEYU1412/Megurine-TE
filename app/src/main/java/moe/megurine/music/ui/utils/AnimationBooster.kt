@@ -11,6 +11,12 @@ object AnimationBooster {
     private const val ELEVATED = 1
     private const val CRITICAL = 2
 
+    // 实验开关（v-fluent）：关闭反射强制刷新率（frameRate 120Hz↔默认反复切换会让
+    // 部分 MIUI/高刷屏上的动画出现忽快忽慢），并让 hint 上报真实帧间隔而非固定放大的
+    // target*factor（旧逻辑等于每帧告诉系统"我很慢"，可能触发降频。
+    // 设为 true 即恢复原版行为。
+    private const val LEGACY_BOOST = true
+
     private var manager: PerformanceHintManager? = null
     private var session: PerformanceHintManager.Session? = null
     private var targetNanos = 16_666_666L
@@ -20,26 +26,34 @@ object AnimationBooster {
 
     private var window: Window? = null
     private var maxRefreshRate = 120f
+    private var lastFrameNanos = 0L
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             if (!active) return
             val current = session
             if (current != null) {
-                val factor = when (level) {
-                    CRITICAL -> 1.75f
-                    ELEVATED -> 1.5f
-                    else -> 1.25f
+                if (LEGACY_BOOST) {
+                    val factor = when (level) {
+                        CRITICAL -> 1.75f
+                        ELEVATED -> 1.5f
+                        else -> 1.25f
+                    }
+                    current.reportActualWorkDuration((targetNanos * factor).toLong())
+                } else {
+                    // 上报本帧真实耗时，避免虚高数值导致系统误判为持续掉帧而降频。
+                    val actual = if (lastFrameNanos > 0L) frameTimeNanos - lastFrameNanos else targetNanos
+                    current.reportActualWorkDuration(actual.coerceIn(1L, targetNanos * 2))
                 }
-                current.reportActualWorkDuration((targetNanos * factor).toLong())
             }
+            lastFrameNanos = frameTimeNanos
             if (System.nanoTime() < boostUntil) {
                 Choreographer.getInstance().postFrameCallback(this)
             } else {
                 current?.close()
                 session = null
                 active = false
-                resetFrameRate()
+                if (LEGACY_BOOST) resetFrameRate()
             }
         }
     }
@@ -77,7 +91,8 @@ object AnimationBooster {
         }
         level = requestedLevel
         boostUntil = until
-        applyFrameRate()
+        lastFrameNanos = 0L
+        if (LEGACY_BOOST) applyFrameRate()
         if (mgr != null) {
             session = runCatching {
                 mgr.createHintSession(intArrayOf(Process.myTid()), targetNanos)

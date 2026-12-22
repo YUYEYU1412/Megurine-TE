@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,9 +35,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.megurine.music.music.AudioQuality
-import moe.megurine.music.music.MusicLibrary
 import moe.megurine.music.music.MusicSettings
-import moe.megurine.music.music.PlaybackController
+import moe.megurine.music.music.tag.TagSettings
 import moe.megurine.music.ui.basic.OverlayDropdownMenu
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import moe.megurine.music.ui.effects.miuix.cardGlass
@@ -57,7 +57,6 @@ import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.FolderFill
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.MyDevice
-import top.yukonga.miuix.kmp.icon.symbol.PhoneIcon
 import top.yukonga.miuix.kmp.icon.symbol.Rocket
 import top.yukonga.miuix.kmp.icon.symbol.SoundVibration
 import top.yukonga.miuix.kmp.icon.symbol.SoundWave
@@ -70,6 +69,7 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import moe.megurine.music.ui.theme.AppColors
 
 @Composable
 fun SettingsScreen(
@@ -78,7 +78,6 @@ fun SettingsScreen(
     scrollBehavior: ScrollBehavior? = null,
     onOpenWallpaper: () -> Unit = {},
     onOpenPlayerSettings: () -> Unit = {},
-    onOpenPlayInterfaceSettings: () -> Unit = {},
     onOpenLyricsSettings: () -> Unit = {},
     onOpenPlaybackSettings: () -> Unit = {},
     onOpenSourceSettings: () -> Unit = {},
@@ -90,8 +89,16 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit = {},
     onOpenCheckUpdate: () -> Unit = {},
 ) {
+    val appActions = LocalAppActions.current
     val haptic = LocalHapticFeedback.current
-    val musicSettings by MusicLibrary.settings.collectAsState()
+    val musicSettings by appActions.library.settings.collectAsStateWithLifecycle()
+    // 第二页实际文案跟随在线模式：关=专辑，开=榜单/专辑（跟随底部第二页设置）。
+    val tagState by TagSettings.state.collectAsStateWithLifecycle()
+    val secondTabLabel = if (tagState.onlinePlaybackEnabled) {
+        tagState.bottomSecondTab.label
+    } else {
+        "专辑"
+    }
 
     val dropdownBackdrop = rememberPopupBackdrop().takeIf { LocalAdvancedMaterialEnabled.current }
 
@@ -127,7 +134,7 @@ fun SettingsScreen(
         }
         item {
             SettingsSection {
-                val homeTab = MusicLibrary.defaultHomeTab.collectAsState().value
+                val homeTab = appActions.library.defaultHomeTab.collectAsStateWithLifecycle().value
                 OverlayDropdownMenu(
                     title = "默认主页",
                     entry = remember(homeTab) {
@@ -136,17 +143,22 @@ fun SettingsScreen(
                                 DropdownItem(
                                     text = "首页",
                                     selected = homeTab == 0,
-                                    onClick = { MusicLibrary.setDefaultHomeTab(0) },
+                                    onClick = { appActions.library.setDefaultHomeTab(0) },
                                 ),
                                 DropdownItem(
-                                    text = "榜单",
+                                    text = secondTabLabel,
                                     selected = homeTab == 1,
-                                    onClick = { MusicLibrary.setDefaultHomeTab(1) },
+                                    onClick = { appActions.library.setDefaultHomeTab(1) },
                                 ),
                                 DropdownItem(
                                     text = "曲库",
                                     selected = homeTab == 2,
-                                    onClick = { MusicLibrary.setDefaultHomeTab(2) },
+                                    onClick = { appActions.library.setDefaultHomeTab(2) },
+                                ),
+                                DropdownItem(
+                                    text = "我的",
+                                    selected = homeTab == 3,
+                                    onClick = { appActions.library.setDefaultHomeTab(3) },
                                 ),
                             ),
                         )
@@ -160,14 +172,9 @@ fun SettingsScreen(
                     onClick = onOpenWallpaper,
                 )
                 ArrowPreference(
-                    title = "主题风格",
+                    title = "主题与个性化",
                     startAction = { InterfaceSettingsBadge() },
                     onClick = onOpenPlayerSettings,
-                )
-                ArrowPreference(
-                    title = "界面交互",
-                    startAction = { SettingsBadge(SettingsBadgeGreen, MiuixIcons.Symbol.PhoneIcon) },
-                    onClick = onOpenPlayInterfaceSettings,
                 )
                 ArrowPreference(
                     title = "歌词设置",
@@ -232,6 +239,7 @@ private fun SettingsBadge(badgeColor: Color, symbol: VariableSymbol) {
     val dynamicColor = rememberDynamicColorEnabled()
 
     val fill = if (dynamicColor) MiuixTheme.colorScheme.primary else badgeColor
+    val glyph = if (dynamicColor) MiuixTheme.colorScheme.onPrimary else SettingsBadgeGlyphColor
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
@@ -244,7 +252,7 @@ private fun SettingsBadge(badgeColor: Color, symbol: VariableSymbol) {
                 painter = rememberVectorPainter(icon),
                 contentDescription = null,
                 modifier = Modifier.size(SettingsBadgeGlyphSize),
-                colorFilter = ColorFilter.tint(SettingsBadgeGlyphColor),
+                colorFilter = ColorFilter.tint(glyph),
             )
         }
         Spacer(Modifier.width(SettingsBadgeTextGap - 8.dp))
@@ -259,15 +267,15 @@ private fun InterfaceSettingsBadge() {
 private val SettingsBadgeSize = 28.dp
 private val SettingsBadgeCorner = 7.5.dp
 private val SettingsBadgeGlyphSize = 22.4.dp
-private val SettingsBadgeBlue = Color(0xFF4980F7)
-private val SettingsBadgeRed = Color(0xFFE74B3C)
-private val SettingsBadgeGreen = Color(0xFF61CB51)
-private val SettingsBadgeYellow = Color(0xFFF5BF45)
-private val SettingsBadgeOrange = Color(0xFFED722E)
-private val SettingsBadgeGray = Color(0xFF8F9CAD)
-private val SettingsBadgePurple = Color(0xFF7468F0)
-private val SettingsBadgePink = Color(0xFFED678A)
-private val SettingsBadgeGlyphColor = Color.White
+private val SettingsBadgeBlue = AppColors.BadgeBlue
+private val SettingsBadgeRed = AppColors.FavoriteHeartRed
+private val SettingsBadgeGreen = AppColors.BadgeGreen
+private val SettingsBadgeYellow = AppColors.BadgeYellow
+private val SettingsBadgeOrange = AppColors.BadgeOrange
+private val SettingsBadgeGray = AppColors.BadgeGray
+private val SettingsBadgePurple = AppColors.BadgePurple
+private val SettingsBadgePink = AppColors.BadgePink
+private val SettingsBadgeGlyphColor = AppColors.White
 private val SettingsBadgeTextGap = 16.dp
 
 @Composable
@@ -322,6 +330,7 @@ internal fun qualityDropdownEntry(
     musicSettings: MusicSettings,
     isDownload: Boolean,
 ): DropdownEntry {
+    val appActions2 = LocalAppActions.current
     val haptic = LocalHapticFeedback.current
     val selected = if (isDownload) musicSettings.downloadQuality else musicSettings.quality
     return remember(selected, isDownload) {
@@ -334,10 +343,10 @@ internal fun qualityDropdownEntry(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                         if (isDownload) {
-                            MusicLibrary.setDownloadQuality(quality)
+                            appActions2.library.setDownloadQuality(quality)
                         } else {
-                            MusicLibrary.setQuality(quality)
-                            PlaybackController.reloadCurrent()
+                            appActions2.library.setQuality(quality)
+                            appActions2.playback.reloadCurrent()
                         }
                     }
                 )

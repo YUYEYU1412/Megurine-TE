@@ -43,6 +43,8 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.utils.horizontalSafeInsets
+import moe.megurine.music.ui.utils.safeTopInsets
 
 private val ExpandedBarHorizontalPadding = 12.dp
 
@@ -88,14 +90,8 @@ fun GlassExpandedTopBar(
 
     Layout(
         modifier = modifier
-            .windowInsetsPadding(
-                WindowInsets.displayCutout.union(WindowInsets.navigationBarsIgnoringVisibility)
-                    .only(WindowInsetsSides.Horizontal),
-            )
-            .windowInsetsPadding(
-                WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.captionBar)
-                    .only(WindowInsetsSides.Top),
-            ),
+            .windowInsetsPadding(horizontalSafeInsets())
+            .windowInsetsPadding(safeTopInsets()),
         content = {
             Box(Modifier.padding(start = ExpandedBarHorizontalPadding)) { navigationIcon() }
             Row(

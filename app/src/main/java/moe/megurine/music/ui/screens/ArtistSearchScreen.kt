@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,7 +18,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,17 +36,19 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.StreamApi
-import moe.megurine.music.music.WallpaperManager
+import moe.megurine.music.music.store.WallpaperManager
 import moe.megurine.music.ui.components.EmptyHint
 import moe.megurine.music.ui.components.RefreshIndicator
 import moe.megurine.music.ui.effects.contentCrossfade
 import moe.megurine.music.ui.search.SearchResultBackdrop
+import moe.megurine.music.ui.search.SearchScrollStrengthEffect
+import moe.megurine.music.ui.search.SearchTabRowGap
 import moe.megurine.music.ui.search.SearchTabRowLayer
 import moe.megurine.music.ui.search.rememberSearchLayout
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Album2
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import moe.megurine.music.music.api.StreamApi.SearchAlbum
 
 private enum class ArtistSearchStage { Idle, Loading, Results }
 
@@ -60,12 +63,13 @@ fun ColumnScope.ArtistSearchScreen(
     onOpenAlbum: (String, String, String, String) -> Unit,
     onScrollStrengthChange: (Float) -> Unit = {},
 ) {
+    val appActions = LocalAppActions.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val wallpaperState by WallpaperManager.state.collectAsState()
+    val wallpaperState by WallpaperManager.state.collectAsStateWithLifecycle()
 
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
-    var albums by remember { mutableStateOf<List<StreamApi.SearchAlbum>>(emptyList()) }
+    var albums by remember { mutableStateOf<List<SearchAlbum>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var pendingKeyword by remember { mutableStateOf("") }
     var searchedKeyword by remember { mutableStateOf("") }
@@ -89,12 +93,12 @@ fun ColumnScope.ArtistSearchScreen(
         try {
             val songJob = scope.async {
                 runCatching {
-                    StreamApi.searchArtistSongs(pluginId, artist, kw, 50)
+                    appActions.stream.searchArtistSongs(pluginId, artist, kw, 50)
                 }.getOrDefault(emptyList())
             }
             val albumJob = scope.async {
                 runCatching {
-                    StreamApi.searchArtistAlbums(pluginId, artist, kw, 30)
+                    appActions.stream.searchArtistAlbums(pluginId, artist, kw, 30)
                 }.getOrDefault(emptyList())
             }
             val matchedSongs = songJob.await()
@@ -179,14 +183,11 @@ fun ColumnScope.ArtistSearchScreen(
             }
         }
     }
-    val headerStrengthState = animateFloatAsState(
-        targetValue = scrolled,
-        animationSpec = tween(200),
+    SearchScrollStrengthEffect(
+        scrolled = scrolled,
+        onStrengthChange = onScrollStrengthChange,
         label = "artistSearchHeaderBand",
     )
-    LaunchedEffect(Unit) {
-        snapshotFlow { headerStrengthState.value }.collect(onScrollStrengthChange)
-    }
 
     val stage = when {
         keyword.isEmpty() -> ArtistSearchStage.Idle
@@ -227,6 +228,9 @@ fun ColumnScope.ArtistSearchScreen(
                     top = listTop,
                     bottom = secondaryBottomInset(),
                 )
+                val emptyModifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = (listTop - SearchTabRowGap).coerceAtLeast(0.dp))
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         SearchResultBackdrop(wideScreen, wallpaperState.showing)
@@ -249,11 +253,13 @@ fun ColumnScope.ArtistSearchScreen(
                                         onMore = onMore,
                                         onLoadMore = {},
                                         loadingMore = false,
+                                        emptyModifier = emptyModifier,
                                     )
                                 } else {
                                     if (albums.isEmpty() && !loading) {
                                         EmptyHint(
                                             text = "没有找到相关专辑",
+                                            modifier = emptyModifier,
                                             centered = true,
                                             icon = MiuixIcons.Symbol.Album2.toImageVector(),
                                         )

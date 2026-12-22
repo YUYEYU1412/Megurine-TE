@@ -67,3 +67,6 @@ Melox-main/
 *.apk
 release/
 dist/
+
+# 本地临时大文件（误追踪）
+说出了

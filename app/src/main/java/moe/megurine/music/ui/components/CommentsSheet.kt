@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.components
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import moe.megurine.music.music.Song
 import moe.megurine.music.music.SongComment
-import moe.megurine.music.music.StreamApi
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -43,6 +43,7 @@ fun CommentsSheet(
     backdrop: Backdrop?,
     onDismiss: () -> Unit,
 ) {
+    val appActions = LocalAppActions.current
     var lastSong by remember { mutableStateOf<Song?>(null) }
     if (song != null) lastSong = song
     val target = lastSong
@@ -55,7 +56,7 @@ fun CommentsSheet(
     var loading by remember { mutableStateOf(true) }
     var loadingMore by remember { mutableStateOf(false) }
     var endReached by remember { mutableStateOf(false) }
-    val key = target?.let { StreamApi.commentKey(it) }
+    val key = target?.let { appActions.stream.commentKey(it) }
 
     LaunchedEffect(key, visible) {
         if (!visible) return@LaunchedEffect
@@ -64,7 +65,7 @@ fun CommentsSheet(
         comments = emptyList()
         endReached = false
         page = 1
-        val result = StreamApi.comments(target, 1)
+        val result = appActions.stream.comments(target, 1)
         comments = result.comments
         page = 2
         endReached = result.endReached || comments.size >= MAX_COMMENTS
@@ -84,7 +85,7 @@ fun CommentsSheet(
         }
         loadingMore = true
         try {
-            val result = StreamApi.comments(current, page)
+            val result = appActions.stream.comments(current, page)
             comments = (comments + result.comments).distinctBy { commentKey(it) }
             page += 1
             endReached = result.endReached || comments.size >= MAX_COMMENTS

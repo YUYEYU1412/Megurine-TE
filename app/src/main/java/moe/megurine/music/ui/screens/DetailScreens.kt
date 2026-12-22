@@ -1,4 +1,6 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.AppActions
+import moe.megurine.music.ui.actions.LocalAppActions
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -39,7 +41,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -70,19 +72,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.floor
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.CoverSize
-import moe.megurine.music.music.LocalFixedWallpaperBackdrop
-import moe.megurine.music.music.LocalIsWideScreen
-import moe.megurine.music.music.LocalRailContentInset
-import moe.megurine.music.music.LocalRailObstructionStart
-import moe.megurine.music.music.MusicLibrary
-import moe.megurine.music.music.NetCover
-import moe.megurine.music.music.PlaylistCoverStore
+import moe.megurine.music.music.store.CoverSize
+import moe.megurine.music.music.store.LocalFixedWallpaperBackdrop
+import moe.megurine.music.music.store.LocalIsWideScreen
+import moe.megurine.music.music.store.LocalRailContentInset
+import moe.megurine.music.music.store.LocalRailObstructionStart
+import moe.megurine.music.music.store.NetCover
+import moe.megurine.music.music.store.PlaylistCoverStore
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.StreamApi
-import moe.megurine.music.music.WallpaperBackground
-import moe.megurine.music.music.WallpaperManager
-import moe.megurine.music.ui.components.EmptyHint
+import moe.megurine.music.music.store.WallpaperBackground
+import moe.megurine.music.music.store.WallpaperManager
+import moe.megurine.music.ui.components.EmptyStateOverlay
 import moe.megurine.music.ui.components.GlassTopBarBandDefaults
 import moe.megurine.music.ui.components.GlassTopBarBandHost
 import moe.megurine.music.ui.components.RefreshIndicator
@@ -125,6 +125,10 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import moe.megurine.music.ui.utils.displayCutoutPadding
+import moe.megurine.music.ui.utils.pageContentWindowInsets
+import moe.megurine.music.music.api.StreamApi.OnlinePlaylistInfo
+import moe.megurine.music.ui.theme.AppColors
 
 private val SecondaryBottomGap = 20.dp
 
@@ -213,9 +217,9 @@ internal fun DetailPage(
     val isWideScreen = LocalIsWideScreen.current
     val railObstructionStart = LocalRailObstructionStart.current()
     val fixedWallpaperBackdrop = LocalFixedWallpaperBackdrop.current
-    val wallpaperState by WallpaperManager.state.collectAsState()
+    val wallpaperState by WallpaperManager.state.collectAsStateWithLifecycle()
 
-    val cutoutPadding = WindowInsets.displayCutout.asPaddingValues()
+    val cutoutPadding = displayCutoutPadding()
     val cutoutStart = cutoutPadding.calculateStartPadding(LayoutDirection.Ltr)
     val cutoutEnd = cutoutPadding.calculateEndPadding(LayoutDirection.Ltr)
 
@@ -393,11 +397,11 @@ internal fun DetailPage(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout),
+        contentWindowInsets = pageContentWindowInsets(),
         containerColor = if (
             !hideWallpaper && wallpaperState.showing
         ) {
-            Color.Transparent
+            AppColors.Transparent
         } else {
             MiuixTheme.colorScheme.surface
         },
@@ -690,13 +694,14 @@ internal suspend fun saveOnlinePlaylistToLibrary(
     name: String,
     songs: List<Song>,
     coverUrl: String = "",
+    actions: AppActions,
 ): Boolean {
     if (songs.isEmpty()) return false
-    val playlist = MusicLibrary.createPlaylist(name.ifBlank { "在线歌单" })
-    MusicLibrary.addSongsToPlaylist(playlist.id, songs)
+    val playlist = actions.library.createPlaylist(name.ifBlank { "在线歌单" })
+    actions.library.addSongsToPlaylist(playlist.id, songs)
     if (coverUrl.isNotBlank()) {
         PlaylistCoverStore.importFromUrl(playlist.id, coverUrl)?.let { path ->
-            MusicLibrary.setPlaylistCover(playlist.id, path)
+            actions.library.setPlaylistCover(playlist.id, path)
         }
     }
     return true
@@ -706,13 +711,15 @@ internal suspend fun addOnlinePlaylistToLibrary(
     playlistId: String,
     fallbackName: String,
     fallbackCover: String = "",
+    actions: AppActions,
 ): Boolean {
-    val info = runCatching { StreamApi.playlistTracks(playlistId) }
-        .getOrDefault(StreamApi.OnlinePlaylistInfo("", "", emptyList()))
+    val info = runCatching { actions.stream.playlistTracks(playlistId) }
+        .getOrDefault(OnlinePlaylistInfo("", "", emptyList()))
     return saveOnlinePlaylistToLibrary(
         name = info.name.ifBlank { fallbackName },
         songs = info.songs,
         coverUrl = info.cover.ifBlank { fallbackCover },
+        actions = actions,
     )
 }
 
@@ -727,6 +734,7 @@ fun OnlinePlaylistScreen(
     onShuffle: (List<Song>) -> Unit = {},
     onMore: (Song) -> Unit,
 ) {
+    val appActions = LocalAppActions.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scheme = MiuixTheme.colorScheme
@@ -736,7 +744,7 @@ fun OnlinePlaylistScreen(
     var name by remember(playlistId) { mutableStateOf(playlistName) }
     var songs by remember(playlistId) { mutableStateOf<List<Song>>(emptyList()) }
     var cover by remember(playlistId) {
-        mutableStateOf(StreamApi.sizedCover(initialCover, CoverSize.MEDIUM.request))
+        mutableStateOf(appActions.stream.sizedCover(initialCover, CoverSize.MEDIUM.request))
     }
     var loading by remember(playlistId) { mutableStateOf(true) }
     var adding by remember(playlistId) { mutableStateOf(false) }
@@ -744,8 +752,8 @@ fun OnlinePlaylistScreen(
 
     LaunchedEffect(playlistId) {
         loading = true
-        val info = runCatching { StreamApi.playlistTracks(playlistId) }
-            .getOrDefault(StreamApi.OnlinePlaylistInfo("", "", emptyList()))
+        val info = runCatching { appActions.stream.playlistTracks(playlistId) }
+            .getOrDefault(OnlinePlaylistInfo("", "", emptyList()))
         if (info.name.isNotBlank()) name = info.name
         cover = info.cover.ifBlank { cover }
         songs = info.songs
@@ -753,7 +761,7 @@ fun OnlinePlaylistScreen(
     }
 
     val coverUrl = remember(cover) {
-        StreamApi.sizedCover(cover, CoverSize.MEDIUM.request).ifBlank { null }
+        appActions.stream.sizedCover(cover, CoverSize.MEDIUM.request).ifBlank { null }
     }
 
     fun addToLibrary() {
@@ -761,9 +769,9 @@ fun OnlinePlaylistScreen(
         adding = true
         scope.launch {
             val ok = if (songs.isNotEmpty()) {
-                saveOnlinePlaylistToLibrary(name, songs, cover)
+                saveOnlinePlaylistToLibrary(name, songs, cover, appActions)
             } else {
-                addOnlinePlaylistToLibrary(playlistId, name, cover)
+                addOnlinePlaylistToLibrary(playlistId, name, cover, appActions)
             }
             adding = false
             Toast.makeText(
@@ -874,12 +882,12 @@ fun OnlinePlaylistScreen(
                 ) {
                     RefreshIndicator(text = "正在加载")
                 }
+            } else if (songs.isEmpty()) {
+                EmptyStateOverlay(icon = null, text = "歌单没有歌曲")
             }
         },
     ) {
-        if (songs.isEmpty()) {
-            if (!loading) item { EmptyHint("歌单没有歌曲") }
-        } else {
+        if (songs.isNotEmpty()) {
             itemsIndexed(
                 songs.chunked(columns),
                 key = { _, group -> group.first().id },

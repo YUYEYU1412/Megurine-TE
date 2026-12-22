@@ -1,23 +1,14 @@
 package moe.megurine.music.ui.screens
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.fillMaxWidth
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import kotlin.math.abs
 import kotlin.math.roundToInt
-import moe.megurine.music.music.MusicLibrary
+import moe.megurine.music.music.MusicSettings
 import moe.megurine.music.ui.basic.OverlayDropdownMenu
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import top.yukonga.miuix.kmp.basic.DropdownEntry
@@ -28,8 +19,9 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 @Composable
 internal fun TitlePositionRow(backdrop: LayerBackdrop?) {
+    val appActions = LocalAppActions.current
     val haptic = LocalHapticFeedback.current
-    val settings by MusicLibrary.settings.collectAsState()
+    val settings by appActions.library.settings.collectAsStateWithLifecycle()
     val advancedMaterial = LocalAdvancedMaterialEnabled.current
 
     OverlayDropdownMenu(
@@ -42,7 +34,7 @@ internal fun TitlePositionRow(backdrop: LayerBackdrop?) {
                         selected = settings.titleCentered,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setTitleCentered(true)
+                            appActions.library.setTitleCentered(true)
                         },
                     ),
                     DropdownItem(
@@ -50,7 +42,7 @@ internal fun TitlePositionRow(backdrop: LayerBackdrop?) {
                         selected = !settings.titleCentered,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setTitleCentered(false)
+                            appActions.library.setTitleCentered(false)
                         },
                     ),
                 ),
@@ -62,8 +54,9 @@ internal fun TitlePositionRow(backdrop: LayerBackdrop?) {
 
 @Composable
 internal fun LyricsPositionRows(backdrop: LayerBackdrop?) {
+    val appActions2 = LocalAppActions.current
     val haptic = LocalHapticFeedback.current
-    val settings by MusicLibrary.settings.collectAsState()
+    val settings by appActions2.library.settings.collectAsStateWithLifecycle()
     val advancedMaterial = LocalAdvancedMaterialEnabled.current
 
     OverlayDropdownMenu(
@@ -76,7 +69,7 @@ internal fun LyricsPositionRows(backdrop: LayerBackdrop?) {
                         selected = settings.lyricCentered,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setLyricCentered(true)
+                            appActions2.library.setLyricCentered(true)
                         },
                     ),
                     DropdownItem(
@@ -84,7 +77,7 @@ internal fun LyricsPositionRows(backdrop: LayerBackdrop?) {
                         selected = !settings.lyricCentered,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            MusicLibrary.setLyricCentered(false)
+                            appActions2.library.setLyricCentered(false)
                         },
                     ),
                 ),
@@ -96,11 +89,12 @@ internal fun LyricsPositionRows(backdrop: LayerBackdrop?) {
 
 @Composable
 internal fun LyricsFontRows(dropEmptyTitle: String = "删除歌词中的空白行") {
-    val settings by MusicLibrary.settings.collectAsState()
+    val appActions3 = LocalAppActions.current
+    val settings by appActions3.library.settings.collectAsStateWithLifecycle()
 
     SliderPreference(
         value = settings.lyricFontSize,
-        onValueChange = { MusicLibrary.setLyricFontSize(it) },
+        onValueChange = { appActions3.library.setLyricFontSize(it) },
         title = "歌词字体大小",
         valueText = "${settings.lyricFontSize.toInt()}sp",
         valueRange = 14f..36f,
@@ -109,91 +103,86 @@ internal fun LyricsFontRows(dropEmptyTitle: String = "删除歌词中的空白�
     SliderPreference(
         value = settings.lyricFontWeight.toFloat(),
         onValueChange = { raw ->
-            val snapped = (raw / 100f).roundToInt() * 100
-            MusicLibrary.setLyricFontWeight(snapped.coerceIn(300, 900))
+            appActions3.library.setLyricFontWeight(raw.roundToInt())
         },
         title = "歌词字重",
-        valueText = LyricWeights
-            .minByOrNull { abs(it.first - settings.lyricFontWeight) }?.second,
-        valueRange = 300f..900f,
-        steps = LyricWeights.size - 2,
+        valueText = "${settings.lyricFontWeight}",
+        valueRange = MusicSettings.LYRIC_FONT_WEIGHT_MIN.toFloat()..
+            MusicSettings.LYRIC_FONT_WEIGHT_MAX.toFloat(),
+        steps = (MusicSettings.LYRIC_FONT_WEIGHT_MAX - MusicSettings.LYRIC_FONT_WEIGHT_MIN) /
+            MusicSettings.LYRIC_FONT_WEIGHT_STEP - 1,
         showKeyPoints = true,
     )
     SwitchPreference(
         title = dropEmptyTitle,
         checked = settings.dropEmptyLyricLines,
-        onCheckedChange = { MusicLibrary.setDropEmptyLyricLines(it) },
+        onCheckedChange = { appActions3.library.setDropEmptyLyricLines(it) },
     )
 }
 
 @Composable
 internal fun LyricsTranslationRows(
     translationTitle: String = "歌词翻译",
-    includeRomanMode: Boolean = false,
-    backdrop: LayerBackdrop? = null,
 ) {
+    val appActions4 = LocalAppActions.current
     val haptic = LocalHapticFeedback.current
-    val settings by MusicLibrary.settings.collectAsState()
-    val advancedMaterial = LocalAdvancedMaterialEnabled.current
+    val settings by appActions4.library.settings.collectAsStateWithLifecycle()
 
     SwitchPreference(
         title = translationTitle,
         checked = settings.showLyricsTranslation,
         onCheckedChange = {
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            MusicLibrary.setShowLyricsTranslation(it)
+            appActions4.library.setShowLyricsTranslation(it)
         },
     )
-    SwitchPreference(
-        title = "显示罗马音和粤语拼音",
-        checked = settings.showLyricRoman,
-        enabled = settings.showLyricsTranslation,
-        onCheckedChange = {
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            MusicLibrary.setShowLyricRoman(it)
-        },
-    )
-    AnimatedVisibility(
-        visible = includeRomanMode && settings.showLyricsTranslation && settings.showLyricRoman,
-        modifier = Modifier.fillMaxWidth(),
-        enter = fadeIn(tween(200)) + expandVertically(tween(240), expandFrom = Alignment.Top),
-        exit = fadeOut(tween(140)) + shrinkVertically(tween(200), shrinkTowards = Alignment.Top),
-    ) {
-        OverlayDropdownMenu(
-            title = "音译显示方式",
-            entry = remember(settings.lyricRomanMode) {
-                DropdownEntry(
-                    items = listOf(
-                        DropdownItem(
-                            text = "替代翻译行",
-                            selected = settings.lyricRomanMode != "parallel",
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                MusicLibrary.setLyricRomanMode("replace")
-                            },
-                        ),
-                        DropdownItem(
-                            text = "并行显示",
-                            selected = settings.lyricRomanMode == "parallel",
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                MusicLibrary.setLyricRomanMode("parallel")
-                            },
-                        ),
-                    ),
-                )
-            },
-            backdrop = if (advancedMaterial) backdrop else null,
-        )
-    }
 }
 
-private val LyricWeights = listOf(
-    300 to "细",
-    400 to "常规",
-    500 to "中等",
-    600 to "半粗",
-    700 to "粗",
-    800 to "特粗",
-    900 to "极粗",
-)
+/**
+ * 日语歌词罗马音（椒盐式三态下拉）：自动 / 开 / 关。
+ * 数据层按 settings.lyricRomanMode 透传给 buildLyrics(romanMode = ...)：
+ * 「自动」= 整首歌词含假名才生成，因此 UI 侧不再需要独立的「显示音译」开关与「音译显示方式」下拉。
+ * 日语歌用 Kuromoji 自动生成逐词罗马音；粤语/其他语种走歌词源自带的 roman 轨。
+ */
+@Composable
+internal fun LyricRomanRows(backdrop: LayerBackdrop? = null) {
+    val appActions4 = LocalAppActions.current
+    val haptic = LocalHapticFeedback.current
+    val settings by appActions4.library.settings.collectAsStateWithLifecycle()
+    val advancedMaterial = LocalAdvancedMaterialEnabled.current
+
+    OverlayDropdownMenu(
+        title = "日语歌词罗马音",
+        entry = remember(settings.lyricRomanMode) {
+            DropdownEntry(
+                items = listOf(
+                    DropdownItem(
+                        text = "自动",
+                        selected = settings.lyricRomanMode == MusicSettings.LYRIC_ROMAN_MODE_AUTO,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            appActions4.library.setLyricRomanMode(MusicSettings.LYRIC_ROMAN_MODE_AUTO)
+                        },
+                    ),
+                    DropdownItem(
+                        text = "开",
+                        selected = settings.lyricRomanMode == MusicSettings.LYRIC_ROMAN_MODE_ON,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            appActions4.library.setLyricRomanMode(MusicSettings.LYRIC_ROMAN_MODE_ON)
+                        },
+                    ),
+                    DropdownItem(
+                        text = "关",
+                        selected = settings.lyricRomanMode == MusicSettings.LYRIC_ROMAN_MODE_OFF,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            appActions4.library.setLyricRomanMode(MusicSettings.LYRIC_ROMAN_MODE_OFF)
+                        },
+                    ),
+                ),
+            )
+        },
+        backdrop = backdrop?.takeIf { advancedMaterial },
+    )
+}

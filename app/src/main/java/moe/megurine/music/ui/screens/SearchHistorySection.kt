@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.SearchHistoryStore
+import moe.megurine.music.music.api.SearchHistoryStore
 import moe.megurine.music.ui.basic.rememberChipBounce
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text

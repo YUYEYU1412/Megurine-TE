@@ -1,4 +1,6 @@
 package moe.megurine.music.ui.player
+import moe.megurine.music.ui.actions.AppActions
+import moe.megurine.music.ui.actions.LocalAppActions
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -31,12 +33,11 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToLong
-import moe.megurine.music.music.BarLyricLine
-import moe.megurine.music.music.LyricLine
-import moe.megurine.music.music.MusicLibrary
-import moe.megurine.music.music.PlaybackController
-import moe.megurine.music.music.PlaybackUiState
+import moe.megurine.music.music.lyrics.BarLyricLine
+import moe.megurine.music.music.lyrics.LyricLine
+import moe.megurine.music.music.playback.PlaybackUiState
 import top.yukonga.miuix.kmp.basic.Text
+import moe.megurine.music.ui.theme.AppColors
 
 private const val BarLyricFontSizeSp = 15f
 private const val BarInactiveAlpha = 0.3f
@@ -133,11 +134,15 @@ private fun barScrollTarget(
     return (viewportWidth / 2f - cursorX).coerceIn(minOffset, 0f)
 }
 
-private fun barPlaybackPositionMs(snapshot: PlaybackUiState, nowElapsedRealtimeMs: Long): Long {
+private fun barPlaybackPositionMs(
+    snapshot: PlaybackUiState,
+    nowElapsedRealtimeMs: Long,
+    actions: AppActions,
+): Long {
     val base = snapshot.positionMs.coerceAtLeast(0L)
     if (!snapshot.isPlaying || snapshot.positionUpdateElapsedRealtimeMs <= 0L) return base
     val elapsed = (nowElapsedRealtimeMs - snapshot.positionUpdateElapsedRealtimeMs).coerceAtLeast(0L)
-    val speed = MusicLibrary.settings.value.playbackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
+    val speed = actions.library.settings.value.playbackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
     return (base + elapsed * speed).roundToLong().coerceAtLeast(0L)
 }
 
@@ -179,15 +184,16 @@ private class BarLyricScroll {
 
 private suspend fun publishBarPlaybackFrames(
     playing: Boolean,
+    actions: AppActions,
     publish: (Long) -> Unit,
 ) {
-    val initial = PlaybackController.state.value
+    val initial = actions.playback.state.value
     if (!playing) {
         publish(initial.positionMs.coerceAtLeast(0L))
         return
     }
     var previousFrameNanos = 0L
-    var smoothPositionMs = barPlaybackPositionMs(initial, SystemClock.elapsedRealtime()).toDouble()
+    var smoothPositionMs = barPlaybackPositionMs(initial, SystemClock.elapsedRealtime(), actions).toDouble()
     var running = true
     while (running) {
         withFrameNanos { frameTimeNanos ->
@@ -197,15 +203,15 @@ private suspend fun publishBarPlaybackFrames(
                 0L
             }
             previousFrameNanos = frameTimeNanos
-            val snapshot = PlaybackController.state.value
+            val snapshot = actions.playback.state.value
             if (!snapshot.isPlaying) {
                 smoothPositionMs = snapshot.positionMs.coerceAtLeast(0L).toDouble()
                 publish(smoothPositionMs.toLong())
                 running = false
                 return@withFrameNanos
             }
-            val speed = MusicLibrary.settings.value.playbackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
-            val sampled = barPlaybackPositionMs(snapshot, SystemClock.elapsedRealtime())
+            val speed = actions.library.settings.value.playbackSpeed.takeIf { it.isFinite() && it > 0f } ?: 1f
+            val sampled = barPlaybackPositionMs(snapshot, SystemClock.elapsedRealtime(), actions)
             smoothPositionMs = barStabilizedPositionMs(
                 previousPositionMs = smoothPositionMs,
                 sampledPositionMs = sampled,
@@ -227,6 +233,7 @@ internal fun MiniBarLyric(
     style: TextStyle? = null,
     karaoke: Boolean = true,
 ) {
+    val appActions = LocalAppActions.current
     val line = barLine.line
     val timings = remember(line) { barCharTimings(line) }
     val density = LocalDensity.current
@@ -237,7 +244,7 @@ internal fun MiniBarLyric(
     var viewportWidth by remember(line, text) { mutableFloatStateOf(0f) }
     val revealX = remember(line, text) { mutableFloatStateOf(0f) }
     val scrollX = remember(line, text) { mutableFloatStateOf(0f) }
-    val songId = PlaybackController.state.value.song?.id.orEmpty()
+    val songId = appActions.playback.state.value.song?.id.orEmpty()
 
     LaunchedEffect(line, text, playing, songId, layout, viewportWidth) {
         val measured = layout ?: return@LaunchedEffect
@@ -257,7 +264,7 @@ internal fun MiniBarLyric(
             val target = barScrollTarget(cursor, viewportWidth, textWidth, endPaddingPx)
             scrollX.floatValue = scroll.update(target, positionMs, viewportWidth, textWidth)
         }
-        publishBarPlaybackFrames(playing) { positionMs -> publish(positionMs) }
+        publishBarPlaybackFrames(playing, appActions) { positionMs -> publish(positionMs) }
     }
 
     Box(
@@ -299,10 +306,10 @@ internal fun MiniBarLyric(
                             val startStop = ((cursor - fadeWidthPx) / width).coerceIn(0f, 1f)
                             val endStop = (cursor / width).coerceIn(startStop, 1f)
                             val mask = Brush.horizontalGradient(
-                                0f to Color.White,
-                                startStop to Color.White,
-                                endStop to Color.Transparent,
-                                1f to Color.Transparent,
+                                0f to AppColors.White,
+                                startStop to AppColors.White,
+                                endStop to AppColors.Transparent,
+                                1f to AppColors.Transparent,
                                 startX = 0f,
                                 endX = width,
                             )

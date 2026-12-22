@@ -1,7 +1,9 @@
 package moe.megurine.music.ui.components
+import moe.megurine.music.ui.actions.LocalAppActions
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
@@ -50,7 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +62,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
@@ -70,6 +73,8 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -84,21 +89,21 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import moe.megurine.music.R
-import moe.megurine.music.music.CoverLoader
-import moe.megurine.music.music.CoverSize
-import moe.megurine.music.music.LocalIsWideScreen
-import moe.megurine.music.music.MeloxBridge
-import moe.megurine.music.music.MetadataEditBridge
-import moe.megurine.music.music.MiPlayAudioManager
-import moe.megurine.music.music.MusicFreePlatforms
-import moe.megurine.music.music.MusicFreePluginStore
-import moe.megurine.music.music.MusicLibrary
-import moe.megurine.music.music.NetCover
-import moe.megurine.music.music.PlaybackController
 import moe.megurine.music.music.Playlist
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.StreamApi
+import moe.megurine.music.music.tag.TagSettings
+import moe.megurine.music.music.api.MetadataEditBridge
+import moe.megurine.music.music.playback.MiPlayAudioManager
+import moe.megurine.music.music.plugin.MusicFreePlatforms
+import moe.megurine.music.music.plugin.MusicFreePluginStore
+import moe.megurine.music.music.store.CoverLoader
+import moe.megurine.music.music.store.CoverSize
+import moe.megurine.music.music.store.LocalIsWideScreen
+import moe.megurine.music.music.store.NetCover
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import moe.megurine.music.ui.effects.miuix.glassSurfaceMaterial
 import moe.megurine.music.ui.effects.miuix.rememberPopupBackdrop
@@ -109,6 +114,7 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.AddCircle
 import top.yukonga.miuix.kmp.icon.symbol.Album2
 import top.yukonga.miuix.kmp.icon.symbol.ContactsCircle
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -116,7 +122,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
-import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Hide
 import top.yukonga.miuix.kmp.icon.symbol.Item
 import top.yukonga.miuix.kmp.icon.symbol.Music1
@@ -124,138 +129,31 @@ import top.yukonga.miuix.kmp.icon.symbol.NewWindow
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.OverseasMusic
 import top.yukonga.miuix.kmp.icon.symbol.Playlist
-import top.yukonga.miuix.kmp.icon.symbol.ReplyAll
+import top.yukonga.miuix.kmp.icon.symbol.Reply
 import top.yukonga.miuix.kmp.icon.symbol.Share
 import top.yukonga.miuix.kmp.icon.symbol.SoundWave
 import top.yukonga.miuix.kmp.icon.symbol.StereoSpeaker
 import top.yukonga.miuix.kmp.icon.symbol.Stopwatch
 import top.yukonga.miuix.kmp.icon.symbol.UploadCloud
+import top.yukonga.miuix.kmp.material.GlassMaterial
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+import moe.megurine.music.ui.theme.AppColors
 
 private val TrackHeaderCardLift = 6.dp
 
-internal const val SheetCardAlpha = 0.45f
-
-val LocalSheetContentBottomInset = staticCompositionLocalOf { 0.dp }
-
-@Composable
-fun HyperSheet(
-    visible: Boolean,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-    title: String? = null,
-    insideMargin: DpSize = DpSize(12.dp, 0.dp),
-    followIme: Boolean = false,
-
-    immersive: Boolean = false,
-
-    bodyScroll: Boolean = false,
-
-    bodyScrollState: ScrollState? = null,
-
-    innerScroll: Boolean = false,
-
-    backdrop: Backdrop? = null,
-
-    progressiveBlur: Boolean = false,
-
-    onDismissFinished: (() -> Unit)? = null,
-
-    scrollOffset: (() -> Float)? = null,
-    startAction: (@Composable () -> Unit)? = null,
-    endAction: (@Composable () -> Unit)? = null,
-    headerBottomContent: (@Composable () -> Unit)? = null,
-    content: @Composable (PaddingValues) -> Unit,
-) {
-    val context = LocalContext.current
-    val navBottom = WindowInsets.navigationBarsIgnoringVisibility
-        .asPaddingValues()
-        .calculateBottomPadding()
-
-    val gestureNavigation = remember(context) {
-        runCatching {
-            Settings.Secure.getInt(context.contentResolver, "navigation_mode", 2) == 2
-        }.getOrDefault(true)
+private fun launchLyricoEditor(context: Context, song: Song) {
+    when (MetadataEditBridge.edit(context, song)) {
+        MetadataEditBridge.Result.NotInstalled ->
+            Toast.makeText(context, "还没有安装Lyrico", Toast.LENGTH_SHORT).show()
+        MetadataEditBridge.Result.Failed ->
+            Toast.makeText(context, "无法在Lyrico中编辑该歌曲", Toast.LENGTH_SHORT).show()
+        MetadataEditBridge.Result.Launched -> Unit
     }
-
-    val bottomGap = when {
-        navBottom <= 0.dp -> 0.dp
-        gestureNavigation -> navBottom + 12.dp
-        else -> navBottom
-    }
-
-    val popupBackdrop = rememberPopupBackdrop()
-
-    var heldBackdrop by remember { mutableStateOf<Backdrop?>(null) }
-    SideEffect { if (visible) heldBackdrop = backdrop ?: popupBackdrop }
-    val hyperBackdrop = if (visible) {
-        backdrop ?: popupBackdrop
-    } else {
-        heldBackdrop ?: backdrop ?: popupBackdrop
-    }
-
-    val advancedMaterial = LocalAdvancedMaterialEnabled.current
-
-    GlassBottomSheet(
-        show = visible,
-        onDismissRequest = onDismiss,
-        backdrop = if (advancedMaterial) hyperBackdrop else null,
-
-        modifier = modifier,
-        progressiveBlur = progressiveBlur,
-        scrollOffset = scrollOffset,
-        onDismissFinished = onDismissFinished,
-        title = title,
-        startAction = startAction,
-        endAction = endAction,
-        headerBottomContent = headerBottomContent ?: {},
-        cornerRadius = 32.dp,
-        material = glassSurfaceMaterial(),
-        insideMargin = insideMargin,
-        outsideMargin = DpSize(0.dp, 0.dp),
-
-        defaultWindowInsetsPadding = followIme,
-        content = { innerPadding ->
-            when {
-                immersive -> Column(modifier = Modifier.fillMaxWidth()) { content(innerPadding) }
-
-                innerScroll -> CompositionLocalProvider(
-                    LocalSheetContentBottomInset provides bottomGap,
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) { content(innerPadding) }
-                }
-
-                bodyScroll -> {
-                    val fallbackScrollState = rememberScrollState()
-                    val scrollState = bodyScrollState ?: fallbackScrollState
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .overScrollVertical(isEnabled = { scrollState.maxValue > 0 })
-                            .verticalScroll(scrollState, overscrollEffect = null)
-
-                            .padding(innerPadding)
-                            .padding(bottom = bottomGap),
-                    ) {
-                        content(innerPadding)
-                    }
-                }
-
-                else -> Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = innerPadding.calculateTopPadding())
-                        .padding(bottom = bottomGap),
-                ) {
-                    content(innerPadding)
-                }
-            }
-        },
-    )
 }
+
 
 @Composable
 fun TrackMoreSheet(
@@ -267,8 +165,6 @@ fun TrackMoreSheet(
     onAddToFavorite: (Song) -> Unit,
     onOpenAlbum: (Song) -> Unit,
     onOpenArtist: (Song) -> Unit,
-    onOpenWith: (Song) -> Unit,
-    onEditMetadata: (Song) -> Unit,
     onDownload: (Song) -> Unit,
     onShare: (Song) -> Unit,
     onHide: ((Song) -> Unit)? = null,
@@ -277,20 +173,33 @@ fun TrackMoreSheet(
     deleteIcon: ImageVector = MiuixIcons.Symbol.Delete.toImageVector(),
     showFavoriteOption: Boolean = true,
     showSleepTimerEntry: Boolean = false,
+    /** 仅在播放页菜单里显示样式切换；列表里的三点菜单不重复出现。 */
+    showPlayerStyleOption: Boolean = false,
+    currentPlayerStyleLabel: String = "",
+    onOpenPlayerStyle: () -> Unit = {},
+    onShowSongDetails: (Song) -> Unit = {},
     onOpenSleepTimer: () -> Unit = {},
     onUploadToCloud: (Song) -> Unit = {},
     onOpenComments: (Song) -> Unit = {},
     onOpenSourceSwitch: (Song) -> Unit = {},
+    onOpenWith: (Song) -> Unit = {},
     backdrop: Backdrop? = null,
 ) {
+    val appActions = LocalAppActions.current
     var lastSong by remember { mutableStateOf<Song?>(null) }
     if (song != null) lastSong = song
-    val playbackSong = PlaybackController.state.collectAsState().value.song
+    val playbackSong = appActions.playback.state.collectAsStateWithLifecycle().value.song
     val shownSong = playbackSong?.takeIf { it.id == (song ?: lastSong)?.id } ?: song ?: lastSong
     val scheme = MiuixTheme.colorScheme
     val context = LocalContext.current
-    val settings by MusicLibrary.settings.collectAsState()
-    val favorites by MusicLibrary.favorites.collectAsState()
+    val settings by appActions.library.settings.collectAsStateWithLifecycle()
+    val favorites by appActions.library.favorites.collectAsStateWithLifecycle()
+    var queueAddBounds by remember { mutableStateOf(Rect.Zero) }
+    val queueAddExpanded = remember { mutableStateOf(false) }
+    val popupBackdrop = rememberPopupBackdrop()
+    LaunchedEffect(song) {
+        if (song == null) queueAddExpanded.value = false
+    }
 
     fun copyToClipboard(label: String, text: String) {
         if (text.isBlank()) return
@@ -301,7 +210,7 @@ fun TrackMoreSheet(
 
     val layoutDirection = LocalLayoutDirection.current
 
-    HyperSheet(
+    AppSheet(
         visible = song != null,
         onDismiss = onDismiss,
         backdrop = backdrop,
@@ -318,7 +227,7 @@ fun TrackMoreSheet(
             }
         },
     ) { innerPadding ->
-        val target = shownSong ?: return@HyperSheet
+        val target = shownSong ?: return@AppSheet
         val isFavorite = favorites.any { it.id == target.id }
         Box(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -402,7 +311,7 @@ fun TrackMoreSheet(
                     ) {
                         AnimatedContent(
                             targetState = isFavorite,
-                            transitionSpec = { favoriteIconTransition() },
+                            transitionSpec = { iconSwapTransition() },
                             label = "sheetFavoriteHeart",
                         ) { liked ->
                             Image(
@@ -421,10 +330,12 @@ fun TrackMoreSheet(
                     }
                 }
                 TrackActionTile(
-                    icon = MiuixIcons.Symbol.Playlist.toImageVector(SymbolWeights.Demibold),
+                    icon = MiuixIcons.Symbol.AddCircle.toImageVector(SymbolWeights.Demibold),
                     height = tileHeight,
-                    modifier = Modifier.weight(1f),
-                ) { onDismiss(); onAddToQueue(target) }
+                    modifier = Modifier
+                        .weight(1f)
+                        .onGloballyPositioned { queueAddBounds = it.boundsInWindow() },
+                ) { queueAddExpanded.value = !queueAddExpanded.value }
                 TrackActionTile(
                     icon = MiuixIcons.Symbol.NewWindow.toImageVector(),
                     height = tileHeight,
@@ -442,6 +353,20 @@ fun TrackMoreSheet(
             ) {
                 MenuEntry(MiuixIcons.Symbol.Add.toImageVector(), "下一首播放") { onDismiss(); onPlayNext(target) }
 
+                if (showPlayerStyleOption) {
+                    MenuEntry(
+                        icon = MiuixIcons.Symbol.SoundWave.toImageVector(),
+                        text = if (currentPlayerStyleLabel.isNotBlank()) {
+                            "播放界面样式（$currentPlayerStyleLabel）"
+                        } else {
+                            "播放界面样式"
+                        },
+                    ) {
+                        onDismiss()
+                        onOpenPlayerStyle()
+                    }
+                }
+
                 if (target.isLocal) {
                     val cloudReady = settings.webdavUrl.isNotBlank()
                     MenuEntry(
@@ -457,13 +382,17 @@ fun TrackMoreSheet(
                         onDismiss()
                         onUploadToCloud(target)
                     }
-                    MenuEntry(MiuixIcons.Symbol.GridView.toImageVector(), "在其他应用打开") {
+                    MenuEntry(MiuixIcons.Symbol.Edit.toImageVector(), "在 Lyrico 中编辑元数据") {
+                        onDismiss()
+                        launchLyricoEditor(context, target)
+                    }
+                    MenuEntry(MiuixIcons.Symbol.Item.toImageVector(), "歌曲详细") {
+                        onDismiss()
+                        onShowSongDetails(target)
+                    }
+                    MenuEntry(MiuixIcons.Symbol.OverseasMusic.toImageVector(), "在其他播放器中打开") {
                         onDismiss()
                         onOpenWith(target)
-                    }
-                    MenuEntry(MiuixIcons.Symbol.Edit.toImageVector(), "元数据编辑") {
-                        onDismiss()
-                        onEditMetadata(target)
                     }
                 }
 
@@ -473,7 +402,7 @@ fun TrackMoreSheet(
                         onDismiss()
                         onOpenSourceSwitch(target)
                     }
-                    MenuEntry(MiuixIcons.Symbol.ReplyAll.toImageVector(), "查看评论") {
+                    MenuEntry(MiuixIcons.Symbol.Reply.toImageVector(), "查看评论") {
                         onDismiss()
                         onOpenComments(target)
                     }
@@ -498,6 +427,24 @@ fun TrackMoreSheet(
         }
         }
     }
+    shownSong?.let { target ->
+        GlassDropdownMenuPopup(
+            expanded = queueAddExpanded.value,
+            anchorBounds = queueAddBounds,
+            backdrop = popupBackdrop,
+            onDismiss = { queueAddExpanded.value = false },
+            items = listOf(
+                GlassMenuEntry(
+                    label = "下一首播放",
+                    icon = MiuixIcons.Symbol.Add.toImageVector(SymbolWeights.Demibold),
+                ) { onPlayNext(target) },
+                GlassMenuEntry(
+                    label = "插入队列末尾",
+                    icon = MiuixIcons.Symbol.Playlist.toImageVector(SymbolWeights.Demibold),
+                ) { onAddToQueue(target) },
+            ),
+        )
+    }
 }
 
 @Composable
@@ -505,9 +452,11 @@ private fun TrackSummaryHeader(
     target: Song,
     showSourceTags: Boolean,
 ) {
+    val appActions2 = LocalAppActions.current
     val scheme = MiuixTheme.colorScheme
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val onlineEnabled = TagSettings.state.collectAsStateWithLifecycle().value.onlinePlaybackEnabled
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -528,7 +477,7 @@ private fun TrackSummaryHeader(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             NetCover(
-                url = StreamApi.coverUrl(target, CoverSize.SMALL.request).ifBlank { null },
+                url = appActions2.stream.coverUrl(target, CoverSize.SMALL.request).ifBlank { null },
                 modifier = Modifier.size(TrackCoverSize),
                 corner = TrackCoverSize / 2,
                 maxSize = CoverSize.SMALL.decode,
@@ -548,9 +497,9 @@ private fun TrackSummaryHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (showSourceTags && (target.isMusicFree || target.isAutoSource)) {
-                        val platformKey = StreamApi.playingPlatformKey(target)
-                        StreamApi.playingPlatformLabel(target).takeIf { it.isNotBlank() }?.let { label ->
+                    if (showSourceTags && onlineEnabled && (target.isMusicFree || target.isAutoSource)) {
+                        val platformKey = appActions2.stream.playingPlatformKey(target)
+                        appActions2.stream.playingPlatformLabel(target).takeIf { it.isNotBlank() }?.let { label ->
                             SourceBadge(
                                 text = label,
                                 container = Color(MusicFreePlatforms.brandColorArgb(platformKey)),
@@ -560,7 +509,7 @@ private fun TrackSummaryHeader(
                         SourceBadge(text = "云端", container = SourceColorCloud)
                     } else if (target.isLocal) {
                         SourceBadge(text = "本地", container = SourceColorLocal)
-                    } else if (showSourceTags) {
+                    } else if (showSourceTags && onlineEnabled) {
                         SourceBadge(text = "网易", container = SourceColorNetease)
                     }
                     if (target.isLocal) QualityBadge(target.qualityLabel)
@@ -578,165 +527,6 @@ private fun TrackSummaryHeader(
     }
 }
 
-enum class AppPickerKind { OpenWith, Metadata }@Composable
-fun AppPickerSheet(
-    visible: Boolean,
-    kind: AppPickerKind,
-    song: Song?,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    PickerSheet(
-        visible = visible && song != null,
-        title = "选择应用",
-        onDismiss = onDismiss,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        val target = song
-        when (kind) {
-            AppPickerKind.OpenWith -> {
-                AppEntry(
-                    icon = MiuixIcons.Symbol.OverseasMusic.toImageVector(),
-                    text = "Melox",
-                    iconSize = AppIconSize * 1.18f,
-                ) {
-                    onDismiss()
-                    if (target != null) launchInApp(context, target, MeloxBridge.PACKAGE, "Melox")
-                }
-                AppEntry(painterResource(R.drawable.ic_app_halcyon), "Halcyon") {
-                    onDismiss()
-                    if (target != null) launchInApp(context, target, MeloxBridge.HALCYON_PACKAGE, "Halcyon")
-                }
-                AppEntry(painterResource(R.drawable.ic_app_megurine_music), "椒盐音乐", iconSize = 20.dp) {
-                    onDismiss()
-                    if (target != null) launchInApp(context, target, MeloxBridge.SALT_PACKAGE, "椒盐音乐")
-                }
-            }
-
-            AppPickerKind.Metadata -> {
-                AppEntry(painterResource(R.drawable.ic_app_lyrico), "Lyrico") {
-                    onDismiss()
-                    target?.let { launchEditor(context, it, MetadataEditBridge.Target.LYRICO, "Lyrico") }
-                }
-                AppEntry(painterResource(R.drawable.ic_app_music_tags), "音乐标签") {
-                    onDismiss()
-                    target?.let { launchEditor(context, it, MetadataEditBridge.Target.MUSIC_TAGS, "音乐标签") }
-                }
-                AppEntry(painterResource(R.drawable.ic_app_salt_analysis), "椒盐音频分析") {
-                    onDismiss()
-                    target?.let { launchEditor(context, it, MetadataEditBridge.Target.SALT_ANALYSIS, "椒盐音频分析") }
-                }
-                AppEntry(painterResource(R.drawable.ic_app_musictagger), "音签 MusicTagger") {
-                    onDismiss()
-                    target?.let { launchEditor(context, it, MetadataEditBridge.Target.MUSIC_TAGGER, "音签 MusicTagger") }
-                }
-            }
-        }
-    }
-}
-
-private fun launchInApp(context: Context, song: Song, packageName: String, label: String) {
-    when (MeloxBridge.play(context, song, packageName)) {
-        MeloxBridge.Result.NotInstalled ->
-            Toast.makeText(context, "还没有安装$label", Toast.LENGTH_SHORT).show()
-        MeloxBridge.Result.Failed ->
-            Toast.makeText(context, "无法在${label}中打开", Toast.LENGTH_SHORT).show()
-        MeloxBridge.Result.Launched -> Unit
-    }
-}
-
-private fun launchEditor(context: Context, song: Song, target: MetadataEditBridge.Target, label: String) {
-    when (MetadataEditBridge.edit(context, song, target)) {
-        MetadataEditBridge.Result.NotInstalled ->
-            Toast.makeText(context, "还没有安装$label", Toast.LENGTH_SHORT).show()
-        MetadataEditBridge.Result.Failed ->
-            Toast.makeText(context, "无法在${label}中编辑该歌曲", Toast.LENGTH_SHORT).show()
-        MetadataEditBridge.Result.Launched -> Unit
-    }
-}
-
-@Composable
-internal fun AppEntry(
-    icon: ImageVector,
-    text: String,
-    iconSize: Dp = AppIconSize,
-    enabled: Boolean = true,
-    selected: Boolean = false,
-    trailing: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    AppEntry(rememberVectorPainter(icon), text, iconSize, enabled, selected, trailing, onClick)
-}
-
-@Composable
-internal fun AppEntry(
-    icon: Painter,
-    text: String,
-    iconSize: Dp = AppIconSize,
-    enabled: Boolean = true,
-    selected: Boolean = false,
-    trailing: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    val tint = when {
-        !enabled -> MiuixTheme.colorScheme.onSurfaceSecondary.copy(alpha = 0.4f)
-        selected -> MiuixTheme.colorScheme.primary
-        else -> MiuixTheme.colorScheme.onSurface
-    }
-    AppEntryContent(text, onClick, enabled, selected, trailing) {
-        Image(
-            painter = icon,
-            contentDescription = null,
-            modifier = Modifier.size(iconSize),
-            colorFilter = ColorFilter.tint(tint),
-        )
-    }
-}
-
-internal val AppIconSize = 24.dp
-
-@Composable
-internal fun AppEntryContent(
-    text: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    selected: Boolean = false,
-    trailing: (@Composable () -> Unit)? = null,
-    icon: @Composable () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            )
-            .padding(horizontal = 4.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(AppIconSize), contentAlignment = Alignment.Center) { icon() }
-        Spacer(Modifier.width(16.dp))
-        Text(
-            text = text,
-            modifier = Modifier.weight(1f),
-            color = when {
-                !enabled -> MiuixTheme.colorScheme.onSurfaceSecondary.copy(alpha = 0.4f)
-                selected -> MiuixTheme.colorScheme.primary
-                else -> MiuixTheme.colorScheme.onSurface
-            },
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (trailing != null) {
-            Spacer(Modifier.width(12.dp))
-            trailing()
-        }
-    }
-}
 
 @Composable
 private fun TrackInfoTile(
@@ -834,7 +624,7 @@ private fun MenuEntry(
 private val TrackActionTileHeight = 48.dp
 private val TrackActionTileGap = 12.dp
 
-internal val FavoriteHeartRed = Color(0xFFE74B3C)
+internal val FavoriteHeartRed = AppColors.FavoriteHeartRed
 
 @Composable
 private fun TrackActionTile(
@@ -878,299 +668,136 @@ private fun TrackActionTileShell(
     )
 }
 
-private fun <S> AnimatedContentTransitionScope<S>.favoriteIconTransition() =
-    (
-        fadeIn(tween(180, delayMillis = 130, easing = LinearOutSlowInEasing)) +
-            scaleIn(
-                tween(180, delayMillis = 130, easing = LinearOutSlowInEasing),
-                initialScale = 0.6f,
-            )
-        ).togetherWith(
-        fadeOut(tween(120, delayMillis = 20, easing = LinearEasing)) +
-            scaleOut(tween(140, easing = LinearOutSlowInEasing), targetScale = 0.5f),
-    )
-
-@Composable
-fun SourceSwitchSheet(
-    visible: Boolean,
-    song: Song?,
-    onDismiss: () -> Unit,
-) {
-    var lastSong by remember { mutableStateOf<Song?>(null) }
-    if (song != null) lastSong = song
-    val target = lastSong
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val plugins = MusicFreePluginStore.enabledPlugins()
-    val currentPluginId = target?.let { StreamApi.streamPluginId(it) }
-    val state = remember(plugins) {
-        PickerSheetState(
-            if (plugins.isEmpty()) {
-                PickerSheetPhase.Empty(MiuixIcons.Symbol.SoundWave.toImageVector(), "没有可用音源")
-            } else {
-                PickerSheetPhase.Content
-            },
-        )
+private fun formatSongFileSize(bytes: Long): String {
+    if (bytes <= 0L) return "未知"
+    var value = bytes.toDouble()
+    var unit = "B"
+    for (candidate in listOf("KB", "MB", "GB")) {
+        if (value < 1024.0) break
+        value /= 1024.0
+        unit = candidate
     }
+    return if (unit == "B") "$bytes B" else String.format(Locale.getDefault(), "%.1f %s", value, unit)
+}
 
-    PickerSheet(
-        visible = visible && target != null,
-        title = "选择音源",
-        onDismiss = onDismiss,
-        state = state,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        plugins.forEach { plugin ->
-            val selected = plugin.id == currentPluginId
-            AppEntry(
-                icon = MiuixIcons.Symbol.SoundWave.toImageVector(),
-                text = plugin.displayName,
-                iconSize = AppIconSize,
-                selected = selected,
-                trailing = if (selected) {
-                    {
-                        Image(
-                            painter = rememberVectorPainter(
-                                MiuixIcons.Symbol.Ok.toImageVector(SymbolWeights.Max),
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(end = GlassPopupDefaults.ItemIconGap)
-                                .size(GlassPopupDefaults.ItemTickSize),
-                            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.primary),
-                        )
-                    }
-                } else {
-                    null
-                },
-            ) {
-                onDismiss()
-                val current = lastSong ?: return@AppEntry
-                scope.launch {
-                    val matched = withContext(Dispatchers.IO) {
-                        runCatching { StreamApi.matchInPlugin(plugin.id, current) }.getOrNull()
-                    }
-                    if (matched != null) {
-                        StreamApi.setPreferredSource(current, plugin.id, matched)
-                        PlaybackController.applySourceSwitch(
-                            current.id,
-                            StreamApi.adoptSourceMetadata(current, matched),
-                            plugin.id,
-                        )
-                    } else {
-                        Toast.makeText(context, "未找到同名歌曲", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-        }
+private fun formatSongDuration(ms: Long): String {
+    if (ms <= 0L) return "未知"
+    val total = ms / 1000L
+    val hours = total / 3600L
+    val minutes = (total % 3600L) / 60L
+    val seconds = total % 60L
+    return if (hours > 0) {
+        String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
     }
 }
 
-@Composable
-fun PlaylistPickerSheet(
-    songs: List<Song>,
-    onDismiss: () -> Unit,
-    onPick: (List<Song>, Playlist) -> Unit,
-    onCreateNew: (List<Song>) -> Unit,
-) {
-    var lastSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
-    if (songs.isNotEmpty()) lastSongs = songs
-    val list by MusicLibrary.playlists.collectAsState()
-    val scheme = MiuixTheme.colorScheme
-
-    PickerSheet(
-        visible = songs.isNotEmpty(),
-        title = "加入歌单",
-        onDismiss = onDismiss,
-        contentPadding = PaddingValues(vertical = 8.dp),
-        endAction = {
-            TopBarGlassAction(
-                imageVector = MiuixIcons.Symbol.Add.toTopBarVector(),
-                description = "新建歌单",
-                onClick = {
-                    onCreateNew(lastSongs)
-                    onDismiss()
-                },
-            )
-        },
-    ) {
-        val target = lastSongs
-        if (list.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                LibraryEmptyState(
-                    icon = MiuixIcons.Symbol.Item.toImageVector(),
-                    text = "没有歌单",
-                )
-            }
-        } else {
-            list.forEach { playlist ->
-                val cover = remember(playlist.cover, playlist.songs) {
-                    playlist.cover.ifBlank {
-                        playlist.songs.firstOrNull()?.let {
-                            StreamApi.coverUrl(it, CoverSize.SMALL.request)
-                        }.orEmpty()
-                    }.ifBlank { null }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { onPick(target, playlist); onDismiss() }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (cover != null) {
-                        NetCover(
-                            url = cover,
-                            modifier = Modifier.size(44.dp),
-                            corner = 6.dp,
-                            maxSize = CoverSize.SMALL.decode,
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(scheme.surfaceContainerHighest),
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = playlist.name,
-                            color = scheme.onSurface,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "${playlist.songs.size} 首歌曲",
-                            color = scheme.onSurfaceVariantSummary,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-    }
+private fun formatSongAddedAt(ms: Long): String {
+    if (ms <= 0L) return "未知"
+    return runCatching {
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(ms))
+    }.getOrDefault("未知")
 }
 
+private fun localFileDetail(song: Song): Pair<String, String> {
+    val decoded = Uri.decode(song.localUri)
+    val fromUri = decoded.substringAfterLast('/').substringBefore('?')
+    val fileName = fromUri.takeIf { it.isNotBlank() }
+        ?: song.folderPath.substringAfterLast('/').ifBlank { "未知文件" }
+    val ext = fileName.substringAfterLast('.').takeIf { it.isNotBlank() && it != fileName }
+        ?.uppercase(Locale.getDefault())
+        ?: song.qualityLabel.ifBlank { "未知" }
+    return fileName to ext
+}
+
+/** 本地歌曲详情页：只展示曲库已经解析出来的信息，不发起任何网络请求。 */
 @Composable
-fun ArtistPickerSheet(
+fun SongDetailsSheet(
     song: Song?,
     onDismiss: () -> Unit,
-    onPick: (String, String) -> Unit,
     backdrop: Backdrop? = null,
 ) {
-    var lastSong by remember { mutableStateOf<Song?>(null) }
-    if (song != null) lastSong = song
     val scheme = MiuixTheme.colorScheme
-
-    PickerSheet(
+    AppSheet(
         visible = song != null,
-        title = "选择歌手",
         onDismiss = onDismiss,
+        title = "歌曲详细",
         backdrop = backdrop,
+        progressiveBlur = true,
+        bodyScroll = true,
     ) {
-        val target = lastSong ?: return@PickerSheet
-        val entry = StreamApi.entrySong(target)
-        val pluginId = StreamApi.entryPluginId(target)
-        val visible = song != null
-
-        fun artistIdAt(index: Int): String =
-            entry.artistIds.getOrNull(index).orEmpty()
-        var avatars by remember(target.id) { mutableStateOf<Map<Int, String>>(emptyMap()) }
-        LaunchedEffect(target.id, visible) {
-            if (!visible) return@LaunchedEffect
-            avatars = emptyMap()
-            entry.artists.forEachIndexed { index, artist ->
-                launch {
-                    val url = runCatching {
-                        StreamApi.artistAvatar(
-                            artist,
-                            artistIdAt(index),
-                            pluginId,
-                        )
-                    }.getOrDefault("")
-                    if (url.isNotBlank()) avatars = avatars + (index to url)
-                }
-            }
-        }
-        entry.artists.forEachIndexed { index, artist ->
-            Row(
+        val target = song ?: return@AppSheet
+        val (fileName, extension) = localFileDetail(target)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 8.dp),
+        ) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        onPick(artist, artistIdAt(index))
-                        onDismiss()
-                    }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .background(scheme.surfaceContainer.copy(alpha = SheetCardAlpha), RoundedCornerShape(20.dp))
+                    .padding(vertical = 4.dp),
             ) {
-                ArtistPickerAvatar(url = avatars[index].orEmpty())
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    text = artist,
-                    color = scheme.onSurface,
-                    fontSize = 17.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                SongDetailRow("标题", target.name)
+                SongDetailRow("艺术家", target.artistText)
+                SongDetailRow("专辑", target.albumText)
+                SongDetailRow("文件名", fileName)
+                SongDetailRow("文件格式", extension)
+                SongDetailRow("文件夹", target.folderPath.ifBlank { "未知" })
+                SongDetailRow("本地 URI", target.localUri.ifBlank { "未知" }, maxLines = 3)
+                SongDetailRow("文件大小", formatSongFileSize(target.fileSizeBytes))
+                SongDetailRow("时长", formatSongDuration(target.durationMs))
+                SongDetailRow(
+                    "码率",
+                    if (target.bitrateKbps > 0) "${target.bitrateKbps} kbps" else "未知",
                 )
+                SongDetailRow(
+                    "采样率",
+                    if (target.sampleRateHz > 0) "${target.sampleRateHz} Hz" else "未知",
+                )
+                SongDetailRow(
+                    "位深",
+                    if (target.bitDepth > 0) "${target.bitDepth} bit" else "未知",
+                )
+                SongDetailRow("音质", target.qualityLabel.ifBlank { "未知" })
+                SongDetailRow("加入曲库", formatSongAddedAt(target.addedAtMs))
             }
         }
     }
 }
 
 @Composable
-private fun ArtistPickerAvatar(url: String) {
+private fun SongDetailRow(
+    label: String,
+    value: String,
+    maxLines: Int = 2,
+) {
     val scheme = MiuixTheme.colorScheme
-    var bitmap by remember(url) { mutableStateOf<ImageBitmap?>(null) }
-    val alpha = remember(url) { Animatable(0f) }
-    LaunchedEffect(url) {
-        if (url.isBlank()) return@LaunchedEffect
-        val loaded = CoverLoader.load(url, 180)
-        if (loaded != null) {
-            bitmap = loaded
-            alpha.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
-        }
-    }
-    Box(
+    Row(
         modifier = Modifier
-            .size(23.dp)
-            .clip(CircleShape),
-        contentAlignment = Alignment.Center,
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Image(
-            imageVector = MiuixIcons.Symbol.ContactsCircle.toImageVector(),
-            contentDescription = null,
-            modifier = Modifier.size(23.dp),
-            colorFilter = ColorFilter.tint(scheme.onSurface.copy(alpha = 0.92f)),
+        Text(
+            text = label,
+            modifier = Modifier.width(76.dp),
+            color = scheme.onSurfaceVariantSummary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
         )
-        val image = bitmap
-        if (image != null) {
-            Image(
-                bitmap = image,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { this.alpha = alpha.value },
-            )
-        }
+        Text(
+            text = value.ifBlank { "未知" },
+            modifier = Modifier.weight(1f),
+            color = scheme.onSurface,
+            fontSize = 14.sp,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
+

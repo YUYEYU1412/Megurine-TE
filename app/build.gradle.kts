@@ -22,17 +22,21 @@ val hasReleaseSigning = releaseStoreFile.isFile &&
     !releaseKeyAlias.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
 
+// 诊断构建：-Pdiag=true 时另起包名、开启 Compose 重组追踪、关闭混淆，
+// 便于抓取设置页返回等操作的重组 trace；不改变正式版配置。
+val isDiagBuild = (findProperty("diag") as String?) == "true"
+
 android {
     namespace = "moe.megurine.music"
     compileSdk = 37
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = "moe.megurine.music"
+        applicationId = if (isDiagBuild) "moe.megurine.music.diag" else "moe.megurine.music.te"
         minSdk = 33
         targetSdk = 37
-        versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 71
-        versionName = (findProperty("appVersionName") as String?) ?: "2.5.1"
+        versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("appVersionName") as String?) ?: "1.0.0"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -62,8 +66,9 @@ android {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // 诊断版关闭混淆/压缩，保留 Composable 函数名便于分析 trace。
+            isMinifyEnabled = !isDiagBuild
+            isShrinkResources = !isDiagBuild
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -73,6 +78,9 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/CONTRIBUTORS.md"
+            excludes += "META-INF/LICENSE.md"
+            excludes += "META-INF/NOTICE.md"
             excludes += "/META-INF/DEPENDENCIES"
             excludes += "/META-INF/LICENSE"
             excludes += "/META-INF/LICENSE.txt"
@@ -121,10 +129,17 @@ android {
 
 composeCompiler {
     stabilityConfigurationFiles.set(listOf(project.layout.projectDirectory.file("compose-stability.conf")))
+    // 诊断版开启重组追踪标记，atrace 里能看到每个 Composable 的重组段。
+    includeTraceMarkers.set(isDiagBuild)
 }
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
+
+    // 诊断版：Compose 重组追踪标记需要 runtime-tracing 才能写入 atrace。
+    if (isDiagBuild) {
+        implementation("androidx.compose.runtime:runtime-tracing")
+    }
 
     implementation(libs.androidx.activity.compose)
 
@@ -142,6 +157,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
 
     implementation(libs.androidx.lifecycle.runtime.ktx)
+
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
     implementation(libs.miuix.ui)
     implementation(libs.miuix.material)
@@ -165,6 +182,9 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
 
     implementation(libs.okhttp3)
+    implementation("net.jthink:jaudiotagger:3.0.1")
+
+    implementation(libs.kuromoji.ipadic)
 
     implementation(libs.reorderable)
 
@@ -174,4 +194,7 @@ dependencies {
     compileOnly(project(":hidden-api"))
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

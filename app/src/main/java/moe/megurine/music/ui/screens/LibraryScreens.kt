@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -23,7 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,11 +49,9 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.CoverSize
-import moe.megurine.music.music.MusicLibrary
-import moe.megurine.music.music.NetCover
+import moe.megurine.music.music.store.CoverSize
+import moe.megurine.music.music.store.NetCover
 import moe.megurine.music.music.Playlist
-import moe.megurine.music.music.StreamApi
 import moe.megurine.music.ui.basic.chipBounce
 import moe.megurine.music.ui.basic.rememberChipBounce
 import moe.megurine.music.ui.components.EmptyState
@@ -94,7 +93,8 @@ fun PlaylistScreen(
     onSelectionChange: (SelectionBarState?) -> Unit = {},
     onBatchDelete: (List<Playlist>) -> Unit = {},
 ) {
-    val playlists by MusicLibrary.playlists.collectAsState()
+    val appActions = LocalAppActions.current
+    val playlists by appActions.library.playlists.collectAsStateWithLifecycle()
     val scheme = MiuixTheme.colorScheme
     val playlistCols = playlistColumns()
     val haptic = LocalHapticFeedback.current
@@ -261,7 +261,7 @@ fun PlaylistScreen(
                     dragModifier = Modifier.longPressDraggableHandle(
                         enabled = multiSelect,
                         onDragStopped = {
-                            dragOrder?.let { MusicLibrary.applyPlaylistCardsOrder(it) }
+                            dragOrder?.let { appActions.library.applyPlaylistCardsOrder(it) }
                         },
                     ),
                     onClick = {
@@ -311,11 +311,12 @@ internal fun PlaylistCard(
     onLongPress: (() -> Unit)?,
     dragModifier: Modifier = Modifier,
 ) {
+    val appActions2 = LocalAppActions.current
     val scheme = MiuixTheme.colorScheme
     val cover = remember(playlist.cover, playlist.songs) {
         playlist.cover.ifBlank {
             playlist.songs.firstOrNull()?.let {
-                StreamApi.coverUrl(it, CoverSize.MEDIUM.request)
+                appActions2.stream.coverUrl(it, CoverSize.MEDIUM.request)
             }.orEmpty()
         }.ifBlank { null }
     }

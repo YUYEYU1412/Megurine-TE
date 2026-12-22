@@ -63,10 +63,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.sqrt
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.LocalRailContentInset
-import moe.megurine.music.music.UpdateCheckResult
-import moe.megurine.music.music.UpdateChecker
-import moe.megurine.music.music.UpdateInfo
+import moe.megurine.music.music.store.LocalRailContentInset
+import moe.megurine.music.music.api.UpdateCheckResult
+import moe.megurine.music.music.api.UpdateChecker
+import moe.megurine.music.music.api.UpdateInfo
 import moe.megurine.music.ui.components.GlassMenuOption
 import moe.megurine.music.ui.components.GlassMenuSection
 import moe.megurine.music.ui.components.GlassMenuSectionsPopup
@@ -106,6 +106,9 @@ import top.yukonga.miuix.kmp.icon.symbol.Recording
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.utils.displayCutoutPadding
+import moe.megurine.music.ui.utils.pageContentWindowInsets
+import moe.megurine.music.ui.theme.AppColors
 
 @Composable
 fun CheckUpdateScreen(
@@ -117,7 +120,7 @@ fun CheckUpdateScreen(
     val scheme = MiuixTheme.colorScheme
     val versionName = remember(context) { safeVersionName(context) }
     val scrollBehavior = MiuixScrollBehavior()
-    val cutoutPadding = WindowInsets.displayCutout.asPaddingValues()
+    val cutoutPadding = displayCutoutPadding()
     val contentStart = 24.dp + LocalRailContentInset.current() +
         cutoutPadding.calculateStartPadding(LayoutDirection.Ltr)
     val contentEnd = 24.dp + cutoutPadding.calculateEndPadding(LayoutDirection.Ltr)
@@ -174,7 +177,7 @@ fun CheckUpdateScreen(
             val uri = UpdateChecker.download(
                 context,
                 info.downloadUrl,
-                info.apkName.ifBlank { "Megurine-update.apk" },
+                info.apkName.ifBlank { "MegurineTE-update.apk" },
             ) { progress = it }
             downloading = false
             if (uri == null) {
@@ -216,7 +219,7 @@ fun CheckUpdateScreen(
     )
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout),
+        contentWindowInsets = pageContentWindowInsets(),
         containerColor = scheme.surface,
         topBar = {
             GlassTopBarBandHost(
@@ -307,8 +310,8 @@ fun CheckUpdateScreen(
                         )
                         Spacer(Modifier.width(9.dp))
                         Text(
-                            text = "Megurine",
-                            fontSize = 36.sp,
+                            text = "Megurine TE",
+                            fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             color = scheme.onBackground,
                         )
@@ -410,7 +413,7 @@ private fun UpdateCard(info: UpdateInfo) {
     val scheme = MiuixTheme.colorScheme
     val shape = RoundedCornerShape(18.dp)
 
-    val cardText = if (isAppDarkTheme()) Color.White else scheme.onSurface
+    val cardText = if (isAppDarkTheme()) AppColors.White else scheme.onSurface
     val advanced = LocalAdvancedMaterialEnabled.current
     val cardBackdrop = rememberLayerBackdrop()
     val logoBlend = rememberCardLogoBlend()
@@ -449,7 +452,7 @@ private fun UpdateCard(info: UpdateInfo) {
                 static = true,
                 cardStyle = true,
 
-                baseColor = if (isAppDarkTheme()) Color(0xFF352549) else null,
+                baseColor = if (isAppDarkTheme()) AppColors.UpdateHeaderBaseline else null,
             )
         }
         Crossfade(
@@ -502,7 +505,7 @@ private fun UpdateCard(info: UpdateInfo) {
                     }
                     Spacer(Modifier.height(20.dp))
                     Text(
-                        text = "Megurine ${info.version}",
+                        text = "Megurine TE ${info.version}",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = cardText,
@@ -559,7 +562,7 @@ private fun NotesButton(
         label = "notesButtonScale",
     )
 
-    val circleColor = if (isAppDarkTheme()) Color.Black else Color.White
+    val circleColor = if (isAppDarkTheme()) AppColors.Black else AppColors.White
     Box(
         modifier = Modifier
             .size(72.dp)
@@ -601,15 +604,15 @@ private fun rememberCardLogoBlend(): List<BlendColorEntry> {
     return remember(isDark) {
         if (isDark) {
             listOf(
-                BlendColorEntry(Color(0xe6a1a1a1), BlurBlendMode.ColorDodge),
-                BlendColorEntry(Color(0x4de6e6e6), BlurBlendMode.LinearLight),
-                BlendColorEntry(Color(0xff1af500), BlurBlendMode.Lab),
+                BlendColorEntry(AppColors.BlendDodgeGray, BlurBlendMode.ColorDodge),
+                BlendColorEntry(AppColors.BlendLinearLightGray, BlurBlendMode.LinearLight),
+                BlendColorEntry(AppColors.BlendLabGreen, BlurBlendMode.Lab),
             )
         } else {
             listOf(
-                BlendColorEntry(Color(0xcc4a4a4a), BlurBlendMode.ColorBurn),
-                BlendColorEntry(Color(0xff4f4f4f), BlurBlendMode.LinearLight),
-                BlendColorEntry(Color(0xff1af200), BlurBlendMode.Lab),
+                BlendColorEntry(AppColors.BlendBurnGray, BlurBlendMode.ColorBurn),
+                BlendColorEntry(AppColors.BlendMidGray, BlurBlendMode.LinearLight),
+                BlendColorEntry(AppColors.BlendLabGreenSoft, BlurBlendMode.Lab),
             )
         }
     }

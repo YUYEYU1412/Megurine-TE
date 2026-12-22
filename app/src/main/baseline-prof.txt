@@ -1,0 +1,11 @@
+# Megurine TE 自身代码（以及未被依赖库 baseline 覆盖的高频依赖）也纳入基线配置。
+# 依赖库（Compose / MIUIX / Kotlin / Coroutines）自带的 baseline 会在打包时自动合并；
+# 之前 APK 内 baseline.prof 只覆盖了依赖库，应用自身 0 条规则，导致新装机器首次使用时
+# 应用自己的页面/逻辑未在安装阶段 AOT 编译，需要手跑 cmd package compile 才顺滑。
+# 这里用通配规则让 AGP 在打包时展开为具体方法并做 R8 名称改写。
+PLmoe/megurine/music/**->**(**)**
+PLandroidx/media3/**->**(**)**
+PLcom/atilika/**->**(**)**
+PLokhttp3/**->**(**)**
+PLorg/jaudiotagger/**->**(**)**
+PLandroidx/navigationevent/**->**(**)**

@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -50,7 +51,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,19 +76,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.CoverSize
+import kotlinx.coroutines.withContext
 import moe.megurine.music.music.FollowedArtist
-import moe.megurine.music.music.LocalRailContentInset
-import moe.megurine.music.music.MusicLibrary
-import moe.megurine.music.music.NetCover
+import moe.megurine.music.music.LocalMediaMatch
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.StreamApi
-import moe.megurine.music.music.WallpaperBackground
+import moe.megurine.music.music.store.CoverSize
+import moe.megurine.music.music.store.DetailMetaCache
+import moe.megurine.music.music.tag.TagSettings
+import moe.megurine.music.music.store.LocalRailContentInset
+import moe.megurine.music.music.store.NetCover
+import moe.megurine.music.music.store.WallpaperBackground
 import moe.megurine.music.ui.basic.chipBounce
 import moe.megurine.music.ui.basic.rememberChipBounce
-import moe.megurine.music.ui.components.EmptyHint
+import moe.megurine.music.ui.components.EmptyStateOverlay
 import moe.megurine.music.ui.components.FavoriteHeartRed
+import moe.megurine.music.ui.components.iconSwapTransition
 import moe.megurine.music.ui.components.GlassExpandedTopBar
 import moe.megurine.music.ui.components.GlassTopBarBandHost
 import moe.megurine.music.ui.components.RefreshIndicator
@@ -128,6 +133,12 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import moe.megurine.music.ui.utils.displayCutoutPadding
+import moe.megurine.music.ui.utils.pageContentWindowInsets
+import moe.megurine.music.ui.utils.navigationBarsBottomPadding
+import moe.megurine.music.ui.theme.AppColors
+import moe.megurine.music.music.api.StreamApi.ArtistAlbum
+import moe.megurine.music.music.api.MetadataApi
 
 private val ArtistHeaderGap = 6.dp
 
@@ -146,26 +157,46 @@ fun ArtistScreen(
     onOpenAlbum: (String, String, String) -> Unit,
     onSearch: () -> Unit,
 ) {
+    val appActions = LocalAppActions.current
     val columns = songColumns()
     val albumColumns = artistAlbumColumns()
     val scheme = MiuixTheme.colorScheme
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val followedArtists by MusicLibrary.followedArtists.collectAsState()
+    val followedArtists by appActions.library.followedArtists.collectAsStateWithLifecycle()
+    val onlineEnabled = TagSettings.state.collectAsStateWithLifecycle().value.onlinePlaybackEnabled
+    val allLocalSongs by appActions.local.songs.collectAsStateWithLifecycle()
+
+    // 本地兜底头像：该歌手自己的歌曲封面。联网头像/TopBar 头像加载失败时回退到它，
+    // 绝不用默认剪影占位图。
+    val localFallbackCover = remember(artistName, initialCover, allLocalSongs) {
+        val artistSongs = LocalMediaMatch.songsForArtist(allLocalSongs, artistName)
+        initialCover.ifBlank { LocalMediaMatch.albumCover(artistSongs) }.ifBlank { null }
+    }
 
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
 
     val contentFade = remember { ContentFadeState(emptyList<Unit>()) }
     LaunchedEffect(loading) { if (!loading) contentFade.blink() }
-    var artistPic by remember { mutableStateOf(initialCover) }
+    // 头像秒开：首页/专辑页加载过的头像 URL 已写入 DetailMetaCache（同步 O(1) 可读）。
+    // 进入页面第一帧就用它，NetCover 命中内存图片缓存直接显示，不会先闪本地封面再"重新加载"。
+    var artistPic by remember(artistName, initialCover) {
+        mutableStateOf(
+            initialCover.ifBlank {
+                HomeArtistAvatars.map[artistName]?.takeIf { it.isNotBlank() }.orEmpty()
+            }.ifBlank {
+                DetailMetaCache.loadArtist(artistName)?.avatar?.takeIf { it.isNotBlank() }.orEmpty()
+            }.ifBlank { localFallbackCover.orEmpty() }
+        )
+    }
     var resolvedId by remember { mutableStateOf(artistId) }
     var songPage by remember { mutableIntStateOf(1) }
     var songTotal by remember { mutableIntStateOf(0) }
     var loadingMoreSongs by remember { mutableStateOf(false) }
     var hasMoreSongs by remember { mutableStateOf(true) }
 
-    var albums by remember { mutableStateOf<List<StreamApi.ArtistAlbum>>(emptyList()) }
+    var albums by remember { mutableStateOf<List<ArtistAlbum>>(emptyList()) }
     var albumPage by remember { mutableIntStateOf(1) }
     var albumLoading by remember { mutableStateOf(true) }
     var loadingMoreAlbums by remember { mutableStateOf(false) }
@@ -173,9 +204,20 @@ fun ArtistScreen(
 
     var albumTotal by remember { mutableIntStateOf(0) }
     var infoBrief by remember { mutableStateOf("") }
+    // 主信息请求顺带拿到的在线头像/简介，供头像核对后台任务复用，避免重复请求。
+    var streamAvatar by remember { mutableStateOf("") }
+    var streamBrief by remember { mutableStateOf("") }
 
     val hasWiki = infoBrief.isNotBlank()
     val pagerState = rememberPagerState(pageCount = { if (hasWiki) 3 else 2 })
+    // 分段栏选中态：完全照搬曲库的做法——传离散 tab，翻页稳定后才同步一次，
+    // 点击时立即置位并震动。绝不传连续取整值（会反复打断 MIUIX 内部 spring 造成抽搐）。
+    var tab by remember { mutableIntStateOf(0) }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            if (tab != page) tab = page
+        }
+    }
     val songListState = rememberLazyListState()
     val albumGridState = rememberLazyGridState()
     val infoListState = rememberLazyListState()
@@ -190,7 +232,7 @@ fun ArtistScreen(
     fun itemAlpha(index: Int): Float =
         ((reveal.value - (index * 0.015f).coerceAtMost(0.12f)) / 0.7f).coerceIn(0f, 1f)
 
-    LaunchedEffect(artistName, artistId, pluginId) {
+    LaunchedEffect(artistName, artistId, pluginId, onlineEnabled) {
         loading = true
         albumLoading = true
         songs = emptyList()
@@ -199,17 +241,56 @@ fun ArtistScreen(
         albumPage = 1
         hasMoreSongs = true
         hasMoreAlbums = true
+        streamAvatar = ""
+        streamBrief = ""
         if (pagerState.currentPage > 1) pagerState.scrollToPage(0)
 
-        val info = runCatching { StreamApi.artistInfo(artistId, artistName, pluginId) }.getOrNull()
+        if (!onlineEnabled) {
+            // 在线模式关闭时，艺人页只展示本地曲库，绝不发起在线检索。
+            // 歌曲筛选 / 分组 / 封面选取是同步重活，切后台避免阻塞主线程。
+            val (localSongs, localAlbums) = withContext(Dispatchers.Default) {
+                val ls = LocalMediaMatch.songsForArtist(appActions.local.songs.value, artistName)
+                val la = ls.groupBy { it.album.trim() }
+                    .filter { (name, _) -> name.isNotBlank() }
+                    .map { (name, group) ->
+                        ArtistAlbum(
+                            id = "local:$name",
+                            name = name,
+                            cover = LocalMediaMatch.albumCover(group),
+                            year = "",
+                            size = group.size,
+                            artist = artistName,
+                        )
+                    }
+                ls to la
+            }
+            songs = localSongs
+            songTotal = localSongs.size
+            albums = localAlbums
+            albumTotal = localAlbums.size
+            hasMoreSongs = false
+            hasMoreAlbums = false
+            loading = false
+            albumLoading = false
+            return@LaunchedEffect
+        }
+
+        val info = runCatching { appActions.stream.artistInfo(artistId, artistName, pluginId) }.getOrNull()
         val id = info?.id ?: artistId
         resolvedId = id
-        artistPic = info?.avatar?.ifBlank { artistPic } ?: artistPic
+        if (info != null &&
+            LocalMediaMatch.verifyByLocalSongs(appActions.local.songs.value, info.hotSongs).isNotEmpty()
+        ) {
+            streamAvatar = info.avatar.trim()
+            streamBrief = info.brief.trim()
+            if (infoBrief.isBlank()) infoBrief = streamBrief
+        } else {
+            infoBrief = ""
+        }
         val hot = info?.hotSongs.orEmpty()
         songs = hot
         songTotal = info?.songCount ?: hot.size
         albumTotal = info?.albumCount ?: 0
-        infoBrief = info?.brief.orEmpty()
 
         hasMoreSongs = info?.hasMoreSongs == true && hot.isNotEmpty()
         loading = false
@@ -220,11 +301,84 @@ fun ArtistScreen(
             return@LaunchedEffect
         }
         val (firstAlbums, albumMore) = runCatching {
-            StreamApi.artistAlbums(id, 1, pluginId, artistName)
-        }.getOrDefault(emptyList<StreamApi.ArtistAlbum>() to false)
+            appActions.stream.artistAlbums(id, 1, pluginId, artistName)
+        }.getOrDefault(emptyList<ArtistAlbum>() to false)
         albums = firstAlbums
         hasMoreAlbums = albumMore && firstAlbums.isNotEmpty()
         albumLoading = false
+    }
+
+    // 歌手头像 / 简介：与在线模式开关无关，每次进入都后台联网核对一次。
+    // 1) 先用持久化缓存 / 该歌手自己的歌曲封面秒开；
+    // 2) 后台直接向网易取头像（绕过内存搜索缓存），严格按名字 + 本地歌曲验证；
+    // 3) 与缓存头像相同则什么都不做，不同才更新 UI 并持久化。
+    //    联网失败时保留现有头像，绝不留默认占位图，也不打断正在显示的页面。
+    LaunchedEffect(artistName, artistId, pluginId, localFallbackCover) {
+        val fallback = localFallbackCover.orEmpty()
+        // 不再无条件重置为本地封面：进入时 artistPic 已是缓存头像（秒开）；
+        // 只有当前确实没有头像时才用本地封面兜底。
+        if (artistPic.isNullOrBlank()) artistPic = fallback
+        // 本地歌曲遍历 / 缓存文件读写 / 元数据验证都是同步重活，切到后台线程，
+        // 避免进入艺人页时阻塞主线程造成"卡一下"（原版没有这套核对，故原版不卡）。
+        data class AvatarResult(
+            val initialPic: String,
+            val initialBrief: String,
+            val verified: List<String>,
+            val candidate: String?,
+            val cacheUsable: Boolean,
+            val cachedAvatar: String,
+            val brief: String,
+        )
+        val result = withContext(Dispatchers.Default) {
+            val localSongsNow = appActions.local.songs.value
+            val cached = DetailMetaCache.loadArtist(artistName)
+            val cacheUsable = cached != null &&
+                LocalMediaMatch.cacheStillValid(localSongsNow, cached.verifiedSongKeys)
+            val cachedAvatar = cached?.avatar?.takeIf { it.isNotBlank() }.orEmpty()
+            val cachedBrief = cached?.brief?.takeIf { it.isNotBlank() }.orEmpty()
+            // 只要持久缓存里有头像 URL 就用于秒开，不依赖 cacheUsable（key 校验只影响是否强制联网刷新）。
+            val initialPic = cachedAvatar.ifBlank { fallback }
+
+            val artistSongs = LocalMediaMatch.songsForArtist(localSongsNow, artistName)
+            val verified = LocalMediaMatch.verifyByLocalSongs(artistSongs, artistSongs)
+            if (verified.isEmpty()) {
+                return@withContext AvatarResult(
+                    initialPic, cachedBrief, emptyList(), null, cacheUsable, cachedAvatar, cachedBrief,
+                )
+            }
+            // 本地已有可用缓存时不强制联网刷新（走内存搜索缓存），避免每次进入都重新拉网络；
+            // 无可用缓存时才 refresh=true 联网核对。
+            val netAvatar = runCatching { MetadataApi.neteaseAvatar(artistName, refresh = !cacheUsable) }
+                .getOrNull()?.takeIf { it.isNotBlank() }
+            val candidate = netAvatar ?: streamAvatar.takeIf { it.isNotBlank() }
+            AvatarResult(
+                initialPic, cachedBrief, verified, candidate, cacheUsable, cachedAvatar,
+                cachedBrief.ifBlank { streamBrief },
+            )
+        }
+
+        // 不覆盖进入时已秒开的头像（来自 DetailMetaCache/initialCover）；只在仍无头像时用后台结果兜底。
+        if (artistPic.isNullOrBlank() && result.initialPic.isNotBlank()) artistPic = result.initialPic
+        if (result.initialBrief.isNotBlank()) infoBrief = result.initialBrief
+        if (result.verified.isEmpty()) {
+            if (artistPic.isNullOrBlank()) artistPic = fallback
+            return@LaunchedEffect
+        }
+        val candidate = result.candidate
+        if (candidate.isNullOrBlank()) {
+            if (artistPic.isNullOrBlank()) artistPic = fallback
+            return@LaunchedEffect
+        }
+        // 头像和缓存一样就什么都不动（不触发 Crossfade 重载，不写缓存）——用户既定机制：
+        // 有缓存不刷新，后台比对后一致即保持原样；只有真的换了头像才更新 UI 并持久化。
+        if (result.cachedAvatar.isNotBlank() && result.cachedAvatar == candidate) {
+            return@LaunchedEffect
+        }
+        artistPic = candidate
+        infoBrief = result.brief
+        withContext(Dispatchers.Default) {
+            DetailMetaCache.saveArtist(artistName, candidate, result.brief, result.verified)
+        }
     }
 
     fun loadMoreSongs() {
@@ -233,7 +387,7 @@ fun ArtistScreen(
             loadingMoreSongs = true
             val page = songPage + 1
             val (more, next) = runCatching {
-                StreamApi.artistSongs(resolvedId, page, pluginId, artistName)
+                appActions.stream.artistSongs(resolvedId, page, pluginId, artistName)
             }.getOrDefault(emptyList<Song>() to false)
             val fresh = more.filter { s -> songs.none { it.id == s.id } }
             if (fresh.isNotEmpty()) {
@@ -251,8 +405,8 @@ fun ArtistScreen(
             loadingMoreAlbums = true
             val page = albumPage + 1
             val (more, next) = runCatching {
-                StreamApi.artistAlbums(resolvedId, page, pluginId, artistName)
-            }.getOrDefault(emptyList<StreamApi.ArtistAlbum>() to false)
+                appActions.stream.artistAlbums(resolvedId, page, pluginId, artistName)
+            }.getOrDefault(emptyList<ArtistAlbum>() to false)
             val fresh = more.filter { a -> albums.none { it.id == a.id } }
             if (fresh.isNotEmpty()) {
                 albums = albums + fresh
@@ -286,7 +440,37 @@ fun ArtistScreen(
 
     val cover = remember(artistPic) { artistPic.ifBlank { null } }
 
+    // 每个页签独立折叠状态：列表各页用自己的 behavior 记录滚动折叠量，互不干扰。
+    val behavior0 = MiuixScrollBehavior()
+    val behavior1 = MiuixScrollBehavior()
+    val behavior2 = MiuixScrollBehavior()
+    val pageBehaviors = listOf(behavior0, behavior1, behavior2)
+    // 顶栏用专用 behavior，其 heightOffset 由「翻页位置 + 各页折叠量」插值直接驱动，
+    // 不再用独立 Animatable 做二次动画（那会与 pager 自身动画/拖拽打架造成回弹抽搐）。
     val scrollBehavior = MiuixScrollBehavior()
+    // 顶栏测得的 heightOffsetLimit 同步给各页 behavior，否则列表滚动会被 clamp 到 0。
+    LaunchedEffect(scrollBehavior.state.heightOffsetLimit) {
+        val limit = scrollBehavior.state.heightOffsetLimit
+        if (limit != 0f) pageBehaviors.forEach { it.state.heightOffsetLimit = limit }
+    }
+    // 单一真相源：按 pager 的连续滑动位置，在相邻两页的折叠量之间插值。
+    // 拖动时 currentPageOffsetFraction 连续变化 → 切换栏连续跟随手指；
+    // 松手后 pager 自身动画继续推进该值 → 无缝到位，没有独立的回弹动画。
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            val last = pageBehaviors.lastIndex
+            val pos = (pagerState.currentPage.toFloat() + pagerState.currentPageOffsetFraction)
+                .coerceIn(0f, last.toFloat())
+            val from = pos.toInt().coerceIn(0, last)
+            val to = (from + 1).coerceIn(0, last)
+            val frac = (pos - from).coerceIn(0f, 1f)
+            val fromOffset = pageBehaviors[from].state.heightOffset
+            val toOffset = pageBehaviors[to].state.heightOffset
+            fromOffset + (toOffset - fromOffset) * frac
+        }.collect { offset ->
+            scrollBehavior.state.heightOffset = offset
+        }
+    }
     val bandStrength = rememberGlassTopBarBandStrength(
         scrollBehavior = scrollBehavior,
         expandable = true,
@@ -298,25 +482,26 @@ fun ArtistScreen(
     BackHandler(onBack = onBack)
 
     val railInset = LocalRailContentInset.current()
-    val cutoutPadding = WindowInsets.displayCutout.asPaddingValues()
+    val cutoutPadding = displayCutoutPadding()
     val contentStart = railInset + cutoutPadding.calculateStartPadding(LayoutDirection.Ltr)
 
     val contentEnd = cutoutPadding.calculateEndPadding(LayoutDirection.Ltr)
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout),
-        containerColor = Color.Transparent,
+        contentWindowInsets = pageContentWindowInsets(),
+        containerColor = AppColors.Transparent,
         topBar = {
             ArtistTopBar(
                 artistName = artistName,
                 songCount = songTotal,
                 albumCount = albumTotal,
                 cover = cover,
+                fallbackCover = localFallbackCover,
                 hasWiki = hasWiki,
                 isFollowed = followedArtists.any { it.name == artistName && it.pluginId == pluginId },
                 onToggleFollow = {
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                    MusicLibrary.toggleFollowedArtist(
+                    appActions.library.toggleFollowedArtist(
                         FollowedArtist(
                             name = artistName,
                             id = resolvedId,
@@ -325,12 +510,21 @@ fun ArtistScreen(
                         ),
                     )
                 },
-                selectedTab = pagerState.currentPage,
+                // 与曲库一致：离散选中态 + 点击震动反馈。MIUIX 分段栏自带 spring 滑动，
+                // 只要目标值稳定（翻页完成才变一次），滑块就平滑到位，不会抽搐。
+                selectedTab = tab.coerceIn(0, if (hasWiki) 2 else 1),
                 onSelectTab = { index ->
+                    if (index != tab) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        tab = index
+                    }
                     scope.launch { pagerState.animateScrollToPage(index) }
                 },
                 onBack = onBack,
-                onSearch = onSearch,
+                onSearch = {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onSearch()
+                },
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 bandStrength = bandStrength,
@@ -350,12 +544,12 @@ fun ArtistScreen(
                     .background(scheme.surface),
             )
             WallpaperBackground()
-
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize().padding(start = contentStart, end = contentEnd),
                 beyondViewportPageCount = 1,
             ) { tab ->
+                val pageBehavior = pageBehaviors[tab.coerceIn(0, pageBehaviors.lastIndex)]
                 if (tab == 1) {
                     LazyVerticalGrid(
                         state = albumGridState,
@@ -364,46 +558,31 @@ fun ArtistScreen(
                             .fillMaxSize()
                             .contentFade(contentFade)
                             .overScrollVertical(onOffsetChanged = { offset ->
-                                scrollBehavior.state.overscrollOffset = offset
+                                pageBehavior.state.overscrollOffset = offset
                             })
-                            .then(
-                                if (tab == pagerState.currentPage) {
-                                    Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
-                                } else {
-                                    Modifier
-                                },
-                            )
+                            .nestedScroll(pageBehavior.nestedScrollConnection)
                             .scrollEndHaptic(hapticFeedbackType = HapticFeedbackType.TextHandleMove),
                         contentPadding = PaddingValues(
                             start = GlassTopAppBarDefaults.HorizontalPadding,
                             end = GlassTopAppBarDefaults.HorizontalPadding,
                             top = topBarHeight + ArtistHeaderGap,
-                            bottom = WindowInsets.navigationBarsIgnoringVisibility
-                                .asPaddingValues().calculateBottomPadding() + ArtistBottomReserve,
+                            bottom = navigationBarsBottomPadding() + ArtistBottomReserve,
                         ),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        if (albums.isEmpty()) {
-                            if (!albumLoading) {
-                                item(key = "artist-album-empty", span = { GridItemSpan(maxLineSpan) }) {
-                                    EmptyHint("没有专辑", icon = MiuixIcons.Symbol.Album2.toImageVector())
-                                }
-                            }
-                        } else {
-                            items(
-                                count = albums.size,
-                                key = { index -> albums[index].id },
-                            ) { index ->
-                                val album = albums[index]
-                                AlbumGridCell(
-                                    album = album,
-                                    onClick = { onOpenAlbum(album.name, album.id, album.mid) },
-                                    modifier = Modifier
-                                        .animateItem()
-                                        .graphicsLayer { this.alpha = itemAlpha(index) },
-                                )
-                            }
+                        items(
+                            count = albums.size,
+                            key = { index -> albums[index].id },
+                        ) { index ->
+                            val album = albums[index]
+                            AlbumGridCell(
+                                album = album,
+                                onClick = { onOpenAlbum(album.name, album.id, album.mid) },
+                                modifier = Modifier
+                                    .animateItem()
+                                    .graphicsLayer { this.alpha = itemAlpha(index) },
+                            )
                         }
                         if (loadingMoreAlbums) {
                             item(key = "artist-album-loading-more", span = { GridItemSpan(maxLineSpan) }) {
@@ -425,20 +604,13 @@ fun ArtistScreen(
                             .fillMaxSize()
                             .contentFade(contentFade)
                             .overScrollVertical(onOffsetChanged = { offset ->
-                                scrollBehavior.state.overscrollOffset = offset
+                                pageBehavior.state.overscrollOffset = offset
                             })
-                            .then(
-                                if (tab == pagerState.currentPage) {
-                                    Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
-                                } else {
-                                    Modifier
-                                },
-                            )
+                            .nestedScroll(pageBehavior.nestedScrollConnection)
                             .scrollEndHaptic(hapticFeedbackType = HapticFeedbackType.TextHandleMove),
                         contentPadding = PaddingValues(
                             top = topBarHeight + ArtistHeaderGap,
-                            bottom = WindowInsets.navigationBarsIgnoringVisibility
-                                .asPaddingValues().calculateBottomPadding() + ArtistBottomReserve,
+                            bottom = navigationBarsBottomPadding() + ArtistBottomReserve,
                         ),
                     ) {
                         if (!loading) {
@@ -471,6 +643,26 @@ fun ArtistScreen(
                 ) {
                     RefreshIndicator(text = "正在刷新")
                 }
+            } else {
+                val page = pagerState.currentPage
+                val empty = when (page) {
+                    0 -> songs.isEmpty()
+                    1 -> albums.isEmpty() && !albumLoading
+                    else -> false
+                }
+                if (empty) {
+                    EmptyStateOverlay(
+                        icon = if (page == 1) {
+                            MiuixIcons.Symbol.Album2.toImageVector()
+                        } else {
+                            MiuixIcons.Symbol.Music2.toImageVector()
+                        },
+                        text = if (page == 1) "没有专辑" else "暂无歌曲",
+                        modifier = Modifier
+                            .padding(top = topBarHeight)
+                            .graphicsLayer { alpha = contentFade.alpha },
+                    )
+                }
             }
         }
     }
@@ -482,6 +674,7 @@ private fun ArtistTopBar(
     songCount: Int,
     albumCount: Int,
     cover: String?,
+    fallbackCover: String?,
     hasWiki: Boolean,
     isFollowed: Boolean,
     onToggleFollow: () -> Unit,
@@ -613,6 +806,7 @@ private fun ArtistTopBar(
                 ArtistHeader(
                     artistName = artistName,
                     artistPic = cover,
+                    fallbackCover = fallbackCover,
                     songCount = songCount,
                     albumCount = albumCount,
                     isFollowed = isFollowed,
@@ -627,6 +821,7 @@ private fun ArtistTopBar(
 private fun ArtistHeader(
     artistName: String,
     artistPic: String?,
+    fallbackCover: String?,
     songCount: Int,
     albumCount: Int,
     isFollowed: Boolean,
@@ -642,6 +837,7 @@ private fun ArtistHeader(
     ) {
         NetCover(
             url = artistPic,
+            fallbackUrl = fallbackCover,
             modifier = Modifier
                 .size(72.dp)
                 .clip(CircleShape),
@@ -709,11 +905,12 @@ internal fun FavoriteHeartIcon(
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp,
     unselectedTint: Color = MiuixTheme.colorScheme.onSurface,
+    selectedTint: Color = FavoriteHeartRed,
     label: String = "favoriteHeart",
 ) {
     AnimatedContent(
         targetState = liked,
-        transitionSpec = { artistFavoriteIconTransition() },
+        transitionSpec = { iconSwapTransition() },
         label = label,
     ) { likedState ->
         Image(
@@ -725,23 +922,11 @@ internal fun FavoriteHeartIcon(
             contentDescription = contentDescription,
             modifier = modifier.size(iconSize),
             colorFilter = ColorFilter.tint(
-                if (likedState) FavoriteHeartRed else unselectedTint,
+                if (likedState) selectedTint else unselectedTint,
             ),
         )
     }
 }
-
-private fun <S> AnimatedContentTransitionScope<S>.artistFavoriteIconTransition() =
-    (
-        fadeIn(tween(180, delayMillis = 130, easing = LinearOutSlowInEasing)) +
-            scaleIn(
-                tween(180, delayMillis = 130, easing = LinearOutSlowInEasing),
-                initialScale = 0.6f,
-            )
-        ).togetherWith(
-        fadeOut(tween(120, delayMillis = 20, easing = LinearEasing)) +
-            scaleOut(tween(140, easing = LinearOutSlowInEasing), targetScale = 0.5f),
-    )
 
 private fun LazyListScope.songsContent(
     songs: List<Song>,
@@ -751,17 +936,6 @@ private fun LazyListScope.songsContent(
     onMore: (Song) -> Unit,
     loadingMore: Boolean,
 ) {
-    if (songs.isEmpty()) {
-        item {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer { this.alpha = alpha(0) },
-            ) {
-                EmptyHint("暂无歌曲", icon = MiuixIcons.Symbol.Music2.toImageVector())
-            }
-        }
-    }
     itemsIndexed(songs.chunked(columns), key = { _, group -> group.first().id }) { groupIndex, group ->
         SongPairRow(
             pair = group,
@@ -774,7 +948,6 @@ private fun LazyListScope.songsContent(
                 onClick = { onPlay(songs, index) },
                 onMore = { onMore(song) },
                 highlightCurrentSong = true,
-                forceSourceTag = true,
                 contentPadding = if (columns == 2) {
                     PaddingValues(vertical = 8.dp)
                 } else {
@@ -814,10 +987,11 @@ private fun LazyListScope.infoContent(brief: String) {
 
 @Composable
 private fun AlbumGridCell(
-    album: StreamApi.ArtistAlbum,
+    album: ArtistAlbum,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val appActions2 = LocalAppActions.current
     val interactionSource = remember { MutableInteractionSource() }
     val bounce = rememberChipBounce(interactionSource)
     Column(
@@ -830,7 +1004,7 @@ private fun AlbumGridCell(
             ),
     ) {
         NetCover(
-            url = StreamApi.sizedCover(album.cover, CoverSize.MEDIUM.request).ifBlank { null },
+            url = appActions2.stream.sizedCover(album.cover, CoverSize.MEDIUM.request).ifBlank { null },
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),

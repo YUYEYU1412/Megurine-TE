@@ -59,6 +59,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.theme.AppColors
 
 internal val AlphabetSideBarWidth = 20.dp
 
@@ -337,9 +338,9 @@ private fun AlphabetCell(
     showScrollTop: Boolean,
 ) {
     val selectedColor = if (MiuixTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color.Black
+        AppColors.Black
     } else {
-        Color.White
+        AppColors.White
     }
     val cellColor = if (selected) selectedColor else MiuixTheme.colorScheme.onSurfaceVariantActions
 

@@ -1,28 +1,27 @@
 package moe.megurine.music.ui.components
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import moe.megurine.music.ui.theme.rememberDynamicColorEnabled
 import moe.megurine.music.ui.utils.isAppDarkTheme
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.glass.glassShadow
 import top.yukonga.miuix.kmp.material.GlassMaterial
+import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.theme.AppColors
 
 @Composable
-internal fun hyperSurfaceColor(): Color {
+internal fun floatingBarSurfaceColor(): Color {
     val isLightTheme = !isAppDarkTheme()
 
     if (rememberDynamicColorEnabled()) return MiuixTheme.colorScheme.surfaceContainer
-    return if (isLightTheme) Color(0xFFFFFFFF).copy(0.88f) else Color(0xFF121212).copy(0.84f)
+    return if (isLightTheme) AppColors.FloatingSurfaceLight.copy(0.88f) else AppColors.FloatingSurfaceDark.copy(0.84f)
 }
 
 @Composable
@@ -40,20 +39,15 @@ internal fun Modifier.floatingBarGlass(
         stroke = GlassNavigationBarDefaults.stroke(),
         shadow = null,
         shading = false,
-        fallback = Modifier.clip(shape).background(hyperSurfaceColor().copy(alpha = 1f)),
+        fallback = Modifier.clip(shape).background(floatingBarSurfaceColor().copy(alpha = 1f)),
     )
 }
 
 @Composable
-internal fun Modifier.floatingBarShadow(alphaScale: Float = 1f): Modifier {
-    val shadowAlpha = (if (isAppDarkTheme()) 0.2f else 0.1f) * alphaScale
-    return this.dropShadow(
-        shape = RoundedCornerShape(percent = 50),
-        block = {
-            radius = 10.dp.toPx()
-            offset = Offset.Zero
-            color = Color.Black
-            alpha = shadowAlpha
-        },
+internal fun Modifier.floatingBarShadow(progress: Float = 1f): Modifier {
+    return this.glassShadow(
+        shape = GlassCapsule(),
+        shadow = GlassShadows.Float,
+        alpha = progress.coerceIn(0f, 1f),
     )
 }

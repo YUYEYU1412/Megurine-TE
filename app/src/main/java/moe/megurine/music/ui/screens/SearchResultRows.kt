@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -21,7 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -38,16 +39,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import moe.megurine.music.music.CoverSize
+import moe.megurine.music.music.store.CoverSize
 import moe.megurine.music.music.FavoriteAlbum
 import moe.megurine.music.music.FollowedArtist
-import moe.megurine.music.music.MusicLibrary
-import moe.megurine.music.music.NetCover
+import moe.megurine.music.music.store.NetCover
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.StreamApi
-import moe.megurine.music.music.StreamApi.SearchAlbum
-import moe.megurine.music.music.StreamApi.SearchArtist
-import moe.megurine.music.music.StreamApi.SearchPlaylist
+import moe.megurine.music.music.api.StreamApi.SearchAlbum
+import moe.megurine.music.music.api.StreamApi.SearchArtist
+import moe.megurine.music.music.api.StreamApi.SearchPlaylist
 import moe.megurine.music.music.matchesAlbum
 import moe.megurine.music.ui.components.EmptyHint
 import moe.megurine.music.ui.components.RefreshIndicator
@@ -285,9 +284,10 @@ internal fun ArtistResultRow(
     pluginId: String,
     onClick: () -> Unit,
 ) {
+    val appActions = LocalAppActions.current
     val scheme = MiuixTheme.colorScheme
     val haptic = LocalHapticFeedback.current
-    val followedArtists by MusicLibrary.followedArtists.collectAsState()
+    val followedArtists by appActions.library.followedArtists.collectAsStateWithLifecycle()
     val isFollowed = followedArtists.any { it.name == artist.name && it.pluginId == pluginId }
     Row(
         modifier = Modifier
@@ -300,7 +300,7 @@ internal fun ArtistResultRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NetCover(
-            url = StreamApi.sizedCover(artist.avatar, CoverSize.SMALL.request).ifBlank { null },
+            url = appActions.stream.sizedCover(artist.avatar, CoverSize.SMALL.request).ifBlank { null },
             modifier = Modifier.size(48.dp),
             corner = 100.dp,
             maxSize = CoverSize.SMALL.decode,
@@ -330,7 +330,7 @@ internal fun ArtistResultRow(
             isFollowed = isFollowed,
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                MusicLibrary.toggleFollowedArtist(
+                appActions.library.toggleFollowedArtist(
                     FollowedArtist(
                         name = artist.name,
                         id = artist.id,
@@ -349,9 +349,10 @@ internal fun AlbumResultRow(
     pluginId: String,
     onClick: () -> Unit,
 ) {
+    val appActions2 = LocalAppActions.current
     val scheme = MiuixTheme.colorScheme
     val haptic = LocalHapticFeedback.current
-    val favoriteAlbums by MusicLibrary.favoriteAlbums.collectAsState()
+    val favoriteAlbums by appActions2.library.favoriteAlbums.collectAsStateWithLifecycle()
     val isFavorite = favoriteAlbums.any {
         it.matchesAlbum(
             albumId = album.id,
@@ -372,7 +373,7 @@ internal fun AlbumResultRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NetCover(
-            url = StreamApi.sizedCover(album.cover, CoverSize.SMALL.request).ifBlank { null },
+            url = appActions2.stream.sizedCover(album.cover, CoverSize.SMALL.request).ifBlank { null },
             modifier = Modifier.size(48.dp),
             corner = 12.dp,
             maxSize = CoverSize.SMALL.decode,
@@ -402,7 +403,7 @@ internal fun AlbumResultRow(
         TrackRowTrailingAction(
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                MusicLibrary.toggleFavoriteAlbum(
+                appActions2.library.toggleFavoriteAlbum(
                     FavoriteAlbum(
                         id = album.id,
                         name = album.name,
@@ -430,17 +431,18 @@ internal fun PlaylistResultRow(
     onClick: () -> Unit,
     onAdd: () -> Unit,
 ) {
+    val appActions3 = LocalAppActions.current
     val scheme = MiuixTheme.colorScheme
     var fallbackCover by remember(playlist.id) { mutableStateOf("") }
     LaunchedEffect(playlist.id, playlist.cover) {
         fallbackCover = if (playlist.cover.isBlank()) {
-            StreamApi.playlistFirstCover(playlist.id)
+            appActions3.stream.playlistFirstCover(playlist.id)
         } else {
             ""
         }
     }
     val cover = remember(playlist.cover, fallbackCover) {
-        StreamApi.sizedCover(
+        appActions3.stream.sizedCover(
             playlist.cover.ifBlank { fallbackCover },
             CoverSize.SMALL.request,
         ).ifBlank { null }

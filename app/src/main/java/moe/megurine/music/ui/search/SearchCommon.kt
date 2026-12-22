@@ -11,17 +11,22 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import moe.megurine.music.music.LocalIsWideScreen
-import moe.megurine.music.music.LocalRailContentInset
+import moe.megurine.music.music.store.LocalIsWideScreen
+import moe.megurine.music.music.store.LocalRailContentInset
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.WallpaperBackground
+import moe.megurine.music.music.store.WallpaperBackground
 import moe.megurine.music.ui.utils.globalTabRowWidth
 import moe.megurine.music.ui.utils.isTabRowWidthLimited
 import moe.megurine.music.ui.utils.searchTopInsets
@@ -30,6 +35,7 @@ import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.utils.displayCutoutPadding
 
 internal data class SearchLayout(
     val wideScreen: Boolean,
@@ -61,7 +67,7 @@ internal fun rememberSearchLayout(): SearchLayout {
     }
     val searchTopInset = with(density) { searchTopInsets().getTop(density).toDp() }
     val searchBarBottom = searchTopInset + SearchBarBlockHeight + railTopShift
-    val cutout = WindowInsets.displayCutout.asPaddingValues()
+    val cutout = displayCutoutPadding()
     val contentStartPadding = LocalRailContentInset.current() +
         cutout.calculateStartPadding(LayoutDirection.Ltr)
     val contentEndPadding = cutout.calculateEndPadding(LayoutDirection.Ltr)
@@ -88,6 +94,22 @@ internal fun SearchResultBackdrop(wideScreen: Boolean, wallpaperShowing: Boolean
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.surface),
         )
+    }
+}
+
+@Composable
+internal fun SearchScrollStrengthEffect(
+    scrolled: Float,
+    onStrengthChange: (Float) -> Unit,
+    label: String,
+) {
+    val strength by animateFloatAsState(
+        targetValue = scrolled,
+        animationSpec = tween(200),
+        label = label,
+    )
+    LaunchedEffect(Unit) {
+        snapshotFlow { strength }.collect(onStrengthChange)
     }
 }
 

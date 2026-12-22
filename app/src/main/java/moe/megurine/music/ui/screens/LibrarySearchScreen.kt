@@ -1,4 +1,5 @@
 package moe.megurine.music.ui.screens
+import moe.megurine.music.ui.actions.LocalAppActions
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
@@ -15,25 +16,24 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.HiddenLibrary
-import moe.megurine.music.music.LocalLibrary
+import moe.megurine.music.music.store.HiddenLibrary
 import moe.megurine.music.music.Song
-import moe.megurine.music.music.WallpaperManager
-import moe.megurine.music.music.WebDavApi
+import moe.megurine.music.music.store.WallpaperManager
+import moe.megurine.music.music.api.WebDavApi
 import moe.megurine.music.ui.effects.contentCrossfade
 import moe.megurine.music.ui.search.SearchResultBackdrop
+import moe.megurine.music.ui.search.SearchScrollStrengthEffect
+import moe.megurine.music.ui.search.SearchTabRowGap
 import moe.megurine.music.ui.search.SearchTabRowLayer
 import moe.megurine.music.ui.search.matchesSearchKeyword
 import moe.megurine.music.ui.search.rememberSearchLayout
@@ -49,18 +49,22 @@ fun ColumnScope.LibrarySearchScreen(
     onMore: (Song) -> Unit,
     onScrollStrengthChange: (Float) -> Unit = {},
 ) {
+    val appActions = LocalAppActions.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val settings by appActions.library.settings.collectAsStateWithLifecycle()
+    val searchTabs = if (settings.showCloudTab) listOf("本地", "云端") else listOf("本地")
+    // 只剩一个本地 tab 时整行隐藏，避免孤零零挂一个标签
+    val showTabs = searchTabs.size > 1
 
-    val localSongs by LocalLibrary.songs.collectAsState()
-    val hiddenSongIds by HiddenLibrary.songIds.collectAsState()
-    val hiddenFolderPaths by HiddenLibrary.folders.collectAsState()
-    val wallpaperState by WallpaperManager.state.collectAsState()
+    val localSongs by appActions.local.songs.collectAsStateWithLifecycle()
+    val hiddenSongIds by HiddenLibrary.songIds.collectAsStateWithLifecycle()
+    val hiddenFolderPaths by HiddenLibrary.folders.collectAsStateWithLifecycle()
+    val wallpaperState by WallpaperManager.state.collectAsStateWithLifecycle()
 
-    var cloudSongs by remember { mutableStateOf(emptyList<Song>()) }
-    var cloudLoading by remember { mutableStateOf(false) }
+    val cloudSongs by WebDavApi.songs.collectAsStateWithLifecycle()
 
-    val pagerState = rememberPagerState(pageCount = { 2 })
+    val pagerState = rememberPagerState(pageCount = { if (settings.showCloudTab) 2 else 1 })
     val localListState = rememberLazyListState()
     val cloudListState = rememberLazyListState()
     val listStates = remember(localListState, cloudListState) {
@@ -68,13 +72,14 @@ fun ColumnScope.LibrarySearchScreen(
     }
 
     LaunchedEffect(active) {
-        if (!active) {
-            onScrollStrengthChange(0f)
-            return@LaunchedEffect
+        if (!active) onScrollStrengthChange(0f)
+    }
+
+    // 运行中关掉云端标签时，如果当前停在第 2 页，先退回本地页
+    LaunchedEffect(settings.showCloudTab) {
+        if (pagerState.currentPage >= pagerState.pageCount) {
+            pagerState.scrollToPage(0)
         }
-        cloudLoading = true
-        cloudSongs = WebDavApi.listSongs().getOrNull() ?: emptyList()
-        cloudLoading = false
     }
 
     val visibleLocal = remember(localSongs, hiddenSongIds, hiddenFolderPaths) {
@@ -95,6 +100,8 @@ fun ColumnScope.LibrarySearchScreen(
     val contentEndPadding = layout.contentEndPadding
     val tabTop = layout.tabTop
     val listTop = layout.listTop
+    // 隐藏 tab 行时列表上移到搜索栏下方，不再留出标签行的空档
+    val contentTop = if (showTabs) listTop else tabTop
 
     val rampPx = with(density) { 48.dp.toPx() }
     val scrolled by remember(pagerState, listStates) {
@@ -107,14 +114,11 @@ fun ColumnScope.LibrarySearchScreen(
             }
         }
     }
-    val headerStrengthState = animateFloatAsState(
-        targetValue = scrolled,
-        animationSpec = tween(200),
+    SearchScrollStrengthEffect(
+        scrolled = scrolled,
+        onStrengthChange = onScrollStrengthChange,
         label = "librarySearchHeaderBand",
     )
-    LaunchedEffect(Unit) {
-        snapshotFlow { headerStrengthState.value }.collect(onScrollStrengthChange)
-    }
 
     LaunchedEffect(keyword) {
         if (keyword.isNotEmpty()) {
@@ -139,9 +143,12 @@ fun ColumnScope.LibrarySearchScreen(
 
             LibrarySearchStage.Results -> {
                 val contentPadding = PaddingValues(
-                    top = listTop,
+                    top = contentTop,
                     bottom = secondaryBottomInset(),
                 )
+                val emptyModifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = (contentTop - SearchTabRowGap).coerceAtLeast(0.dp))
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         SearchResultBackdrop(wideScreen, wallpaperState.showing)
@@ -156,28 +163,31 @@ fun ColumnScope.LibrarySearchScreen(
                             Box(modifier = Modifier.fillMaxSize()) {
                                 SongResultList(
                                     songs = if (page == 0) localResults else cloudResults,
-                                    loading = page == 1 && cloudLoading,
+                                    loading = false,
                                     listState = listStates[page],
                                     contentPadding = contentPadding,
                                     onPlaySongs = onPlaySongs,
                                     onMore = onMore,
                                     onLoadMore = {},
                                     loadingMore = false,
+                                    emptyModifier = emptyModifier,
                                 )
                             }
                         }
                     }
 
-                    SearchTabRowLayer(
-                        tabs = listOf("本地", "云端"),
-                        selectedIndex = pagerState.currentPage,
-                        onSelect = { index ->
-                            scope.launch { pagerState.animateScrollToPage(index) }
-                        },
-                        tabTop = tabTop,
-                        contentStartPadding = contentStartPadding,
-                        contentEndPadding = contentEndPadding,
-                    )
+                    if (showTabs) {
+                        SearchTabRowLayer(
+                            tabs = searchTabs,
+                            selectedIndex = pagerState.currentPage,
+                            onSelect = { index ->
+                                scope.launch { pagerState.animateScrollToPage(index) }
+                            },
+                            tabTop = tabTop,
+                            contentStartPadding = contentStartPadding,
+                            contentEndPadding = contentEndPadding,
+                        )
+                    }
                 }
             }
         }

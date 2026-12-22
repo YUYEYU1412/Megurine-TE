@@ -23,21 +23,41 @@ private val latinTransliterator: Transliterator? by lazy {
         .firstNotNullOfOrNull { id -> runCatching { Transliterator.getInstance(id) }.getOrNull() }
 }
 
+// 首字符 -> 字母分组。只有首字符影响分组，缓存按字符而非整串，命中率接近 100%；
+// 避免每次重组都把整库歌名重新跑一遍 ICU 音译规则。
+private val sectionCharCache = java.util.concurrent.ConcurrentHashMap<Char, String>()
+
 internal fun alphabetSectionOf(text: String?): String {
     val raw = text?.trim().orEmpty()
     if (raw.isEmpty()) return "#"
     val first = raw.first()
     if (first.isDigit()) return "0"
     if (first in 'A'..'Z' || first in 'a'..'z') return first.uppercaseChar().toString()
-    val transliterated = latinTransliterator?.transliterate(first.toString()).orEmpty()
-    val initial = transliterated.firstOrNull { it in 'A'..'Z' || it in 'a'..'z' }
-    return initial?.uppercaseChar()?.toString() ?: "#"
+    return sectionCharCache.getOrPut(first) {
+        val transliterated = latinTransliterator?.transliterate(first.toString()).orEmpty()
+        val initial = transliterated.firstOrNull { it in 'A'..'Z' || it in 'a'..'z' }
+        initial?.uppercaseChar()?.toString() ?: "#"
+    }
 }
 
 private fun sectionRank(section: String): Int = when (section) {
     "0" -> 0
     "#" -> 2
     else -> 1
+}
+
+// 文本 -> ICU 排序键的全局缓存：`Collator.getCollationKey` 对每条文本都相当昂贵，
+// 而曲库页在每次进入组合（例如从设置子页返回、底部主页面重建）都会重排全库。
+// 排序键只由文本内容决定，缓存后可把重排从几十毫秒降到排序本身的开销。
+private val collationKeyCache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+private val threadCollator: ThreadLocal<Collator> = ThreadLocal.withInitial { Collator.getInstance(Locale.CHINA) }
+
+private fun collationKeyOf(text: String): ByteArray {
+    collationKeyCache[text]?.let { return it }
+    val key = threadCollator.get()!!.getCollationKey(text).toByteArray()
+    if (collationKeyCache.size > 32768) collationKeyCache.clear()
+    collationKeyCache[text] = key
+    return key
 }
 
 internal fun List<Song>.sortedForLibraryIndexed(
@@ -54,13 +74,10 @@ internal fun List<Song>.sortedForLibraryIndexed(
         else -> { song -> song.name }
     }
 
-    val collator = Collator.getInstance(Locale.CHINA)
-    val sectionCache = HashMap<String, String>()
-    val keyCache = HashMap<String, ByteArray>()
     val decorated = map { song ->
         val text = selector(song).orEmpty()
-        val section = sectionCache.getOrPut(text) { alphabetSectionOf(text) }
-        val sortKey = keyCache.getOrPut(text) { collator.getCollationKey(text).toByteArray() }
+        val section = alphabetSectionOf(text)
+        val sortKey = collationKeyOf(text)
         DecoratedSong(song, sortKey, section)
     }
     val comparator = Comparator<DecoratedSong> { a, b ->

@@ -7,8 +7,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import moe.megurine.music.music.CoverLoader
-import moe.megurine.music.music.CoverSize
+import moe.megurine.music.music.store.CoverLoader
+import moe.megurine.music.music.store.CoverSize
 import moe.megurine.music.ui.theme.extractArtworkColor
 
 internal object PlayerArtwork {

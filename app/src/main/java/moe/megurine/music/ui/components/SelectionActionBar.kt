@@ -1,5 +1,4 @@
 package moe.megurine.music.ui.components
-import android.os.Build
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -129,7 +128,7 @@ private fun selectionBarSurface(backdrop: Backdrop?): Modifier {
         .floatingBarGlass(
             backdrop = backdrop,
             shape = GlassCapsule(),
-            enabled = advanced && Build.VERSION.SDK_INT >= 33,
+            enabled = advanced,
         )
 }
 

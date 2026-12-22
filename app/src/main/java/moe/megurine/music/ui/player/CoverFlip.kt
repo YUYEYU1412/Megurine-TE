@@ -29,9 +29,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
-import moe.megurine.music.music.CoverLoader
-import moe.megurine.music.music.CoverSize
-import moe.megurine.music.music.NetCover
+import moe.megurine.music.music.store.CoverLoader
+import moe.megurine.music.music.store.CoverSize
+import moe.megurine.music.music.store.NetCover
 import moe.megurine.music.ui.components.MusicCoverPlaceholder
 
 private const val FlipDurationMs = 400
@@ -85,6 +85,7 @@ internal class CoverFlipState(
     private var backKey: String? = null
     private var direction = 1
     private var initialResolved = initialKey != PlaceholderCoverKey
+    val reveal = Animatable(if (initialResolved) 1f else 0f)
     var spinTrackKey: String? = null
 
     val progress = Animatable(1f)
@@ -107,10 +108,15 @@ internal class CoverFlipState(
 
     suspend fun transitionTo(value: CoverFace, key: String, requestedDirection: Int) {
         if (!initialResolved) {
+            CoverSpinClock.resetForTrack(spinTrackKey ?: key)
             setImmediate(value, key)
-            if (value is CoverFace.Bitmap) initialResolved = true
+            if (value is CoverFace.Bitmap) {
+                initialResolved = true
+                reveal.animateTo(1f, tween(CoverFadeMs, easing = FastOutSlowInEasing))
+            }
             return
         }
+        if (reveal.value < 1f) reveal.snapTo(1f)
         if (isRunning) {
             if (key == backKey) {
                 back = value
@@ -232,7 +238,13 @@ private fun FadingCover(
     maxSize: Int,
     modifier: Modifier,
 ) {
-    var readyUrl by remember { mutableStateOf(url) }
+    var readyUrl by remember(url, maxSize) {
+        mutableStateOf(
+            url?.takeIf {
+                CoverLoader.cached(it, maxSize) != null || CoverLoader.cachedBest(it) != null
+            },
+        )
+    }
     val desiredUrl by rememberUpdatedState(url)
     LaunchedEffect(url) {
         if (url == null) {
@@ -243,6 +255,14 @@ private fun FadingCover(
             ?: CoverLoader.cachedBest(url)
             ?: CoverLoader.load(url, maxSize, foreground = true)
         if (decoded != null && desiredUrl == url) readyUrl = url
+    }
+    if (url == null) {
+        CoverPlaceholderFace(
+            corner = corner,
+            iconFraction = CoverPlaceholderIconFraction,
+            modifier = modifier,
+        )
+        return
     }
     Crossfade(
         targetState = readyUrl,
@@ -304,12 +324,14 @@ private fun FlipCover(
     }
     val latestDirection by rememberUpdatedState(direction)
     flip.spinTrackKey = spinKey
+    val mountSpinKey = remember { spinKey }
+    LaunchedEffect(Unit) {
+        if (spin) CoverSpinClock.resetForTrack(mountSpinKey)
+    }
 
     LaunchedEffect(key) {
         if (url == null) {
-            if (flip.visibleValue is CoverFace.Placeholder) {
-                flip.transitionTo(CoverFace.Placeholder, PlaceholderCoverKey, latestDirection)
-            }
+            flip.setImmediate(CoverFace.Placeholder, PlaceholderCoverKey)
             return@LaunchedEffect
         }
         val target = CoverLoader.cached(url, maxSize) ?: CoverLoader.load(url, maxSize, foreground = true)
@@ -317,13 +339,13 @@ private fun FlipCover(
         flip.transitionTo(CoverFace.Bitmap(target), url, latestDirection)
     }
 
-    val face = flip.visibleValue
+    val face = if (url == null) CoverFace.Placeholder else flip.visibleValue
     Box(
         modifier = modifier.graphicsLayer {
             val current = flip.frame
-            rotationY = current.rotationY
+            rotationY = if (url == null) 0f else current.rotationY
 
-            rotationZ = if (spin) CoverSpinClock.angle * current.spinWeight else 0f
+            rotationZ = if (spin && url != null) CoverSpinClock.angle * current.spinWeight else 0f
             cameraDistance = coverFlipCameraDistance(size.width, size.height)
 
             clip = false
@@ -342,7 +364,7 @@ private fun FlipCover(
                 )
                 .graphicsLayer {
                     val current = flip.frame
-                    val radius = minOf(size.width, size.height) *
+                    val radius = if (url == null) 0f else minOf(size.width, size.height) *
                         BlurEdgeFraction * current.blurFraction
                     renderEffect = if (radius > 0.1f) {
                         BlurEffect(radius, radius, TileMode.Clamp)
@@ -352,13 +374,27 @@ private fun FlipCover(
                 },
         ) {
             when (face) {
-                is CoverFace.Bitmap -> Image(
-                    bitmap = face.image,
-                    contentDescription = contentDescription,
-                    contentScale = ContentScale.Crop,
-                    filterQuality = FilterQuality.High,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                is CoverFace.Bitmap -> {
+                    val reveal = flip.reveal.value
+                    if (reveal < 1f) {
+                        CoverPlaceholderFace(
+                            corner = 0.dp,
+                            iconFraction = placeholderIconFraction,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = 1f - reveal },
+                        )
+                    }
+                    Image(
+                        bitmap = face.image,
+                        contentDescription = contentDescription,
+                        contentScale = ContentScale.Crop,
+                        filterQuality = FilterQuality.High,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = reveal },
+                    )
+                }
 
                 CoverFace.Placeholder -> CoverPlaceholderFace(
                     corner = 0.dp,

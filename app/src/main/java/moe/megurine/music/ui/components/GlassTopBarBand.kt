@@ -31,6 +31,8 @@ import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.utils.stableWindowInsets
+import moe.megurine.music.ui.theme.AppColors
 
 object GlassTopBarBandDefaults {
     const val BlurRadius: Float = 32f
@@ -44,7 +46,7 @@ object GlassTopBarBandDefaults {
     const val Headroom: Float = 1f
 
     val TransparentBrush: Brush = Brush.verticalGradient(
-        listOf(Color.Transparent, Color.Transparent),
+        listOf(AppColors.Transparent, AppColors.Transparent),
     )
 
     @Composable
@@ -52,7 +54,7 @@ object GlassTopBarBandDefaults {
         Brush.verticalGradient(
             0f to surface.copy(alpha = 0.94f),
             0.5f to surface.copy(alpha = 0.55f),
-            1f to Color.Transparent,
+            1f to AppColors.Transparent,
         )
     }
 }
@@ -132,7 +134,7 @@ fun GlassTopBarBandHost(
     bar: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
-    val topInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.captionBar)
+    val topInsets = stableWindowInsets()
     val overhangPx = with(density) { GlassTopBarBandDefaults.Overhang.roundToPx() }
     Layout(
         content = {

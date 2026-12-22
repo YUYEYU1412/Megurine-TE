@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.WallpaperManager
+import moe.megurine.music.music.store.WallpaperManager
 import moe.megurine.music.ui.components.ConfirmDialog
 import moe.megurine.music.ui.effects.miuix.LocalAdvancedMaterialEnabled
 import moe.megurine.music.ui.effects.miuix.cardGlass
@@ -41,7 +41,7 @@ fun WallpaperScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state by WallpaperManager.state.collectAsState()
+    val state by WallpaperManager.state.collectAsStateWithLifecycle()
     val cardShape = RoundedCornerShape(20.dp)
     val scheme = MiuixTheme.colorScheme
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -115,7 +115,6 @@ fun WallpaperScreen(
                             title = "壁纸模糊",
                             valueText = "%.1f".format(state.blur) + "dp",
                             valueRange = 0f..WallpaperManager.MAX_BLUR,
-
                             steps = 0,
                         )
                         SliderPreference(
@@ -154,7 +153,6 @@ fun WallpaperScreen(
         title = "移除壁纸",
         summary = "是否确认移除壁纸？",
         confirmText = "移除",
-        destructive = true,
         onConfirm = {
             showDeleteDialog = false
             WallpaperManager.clear()

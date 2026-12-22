@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +35,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import moe.megurine.music.music.SleepTimer
+import moe.megurine.music.music.playback.SleepTimer
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.NumberPickerDefaults
 import top.yukonga.miuix.kmp.basic.Switch
@@ -51,7 +51,7 @@ fun SleepTimerSheet(
     onDismiss: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
-    val timerState by SleepTimer.state.collectAsState()
+    val timerState by SleepTimer.state.collectAsStateWithLifecycle()
     val active = timerState.active
 
     val hourPicker = remember(visible) { TimerNumberPickerState(0, 0..23) }
@@ -89,7 +89,7 @@ fun SleepTimerSheet(
     val overlayAlpha = 1f - pickerAlpha
     val selectedFraction = ((1f - collapse) / 0.75f).coerceIn(0f, 1f)
 
-    HyperSheet(
+    AppSheet(
         visible = visible,
         onDismiss = onDismiss,
         title = "睡眠定时",

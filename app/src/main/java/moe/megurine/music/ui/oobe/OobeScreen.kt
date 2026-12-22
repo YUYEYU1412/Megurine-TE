@@ -112,6 +112,7 @@ import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.nav.transition.navTransitionSource
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import moe.megurine.music.ui.theme.AppColors
 
 private const val OobeRevision = 1
 
@@ -166,6 +167,10 @@ fun OobeHost(
     var captureArmed by remember(startupFrame) { mutableStateOf(false) }
     var frameRecorded by remember(startupFrame) { mutableStateOf(false) }
     var preparedFrame by remember(startupFrame) { mutableStateOf<Result<ImageBitmap>?>(null) }
+    // 开屏动画播放期间延迟主界面组合：欢迎动画是全屏 RuntimeShader，
+    // 同时组合+记录整个主界面会双重占用主线程/GPU 导致掉帧。
+    // 用户点「下一步」时才组合主界面并截图，让动画独占资源。
+    var contentActive by remember(visible) { mutableStateOf(!visible) }
     LaunchedEffect(startupFrame) {
         if (startupFrame == null) return@LaunchedEffect
         snapshotFlow { frameRecorded }.first { it }
@@ -189,7 +194,7 @@ fun OobeHost(
             Modifier
         }
         Box(Modifier.fillMaxSize().then(homeModifier)) {
-            content()
+            if (contentActive) content()
         }
     }
 
@@ -198,7 +203,10 @@ fun OobeHost(
         WelcomeNavigation(
             startupFrame = startupFrame,
             preparedFrame = preparedFrame,
-            onCapture = { captureArmed = true },
+            onCapture = {
+                contentActive = true
+                captureArmed = true
+            },
         ) {
             store.markCompleted()
             visible = false
@@ -385,7 +393,7 @@ private fun OobeWelcomeScreen(
             }
             Box(Modifier.weight(40f).fillMaxWidth()) {
                 Text(
-                    text = "Megurine",
+                    text = "Megurine TE",
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 20.dp)
@@ -404,10 +412,10 @@ private fun OobeWelcomeScreen(
                         ),
                     color = scheme.onBackground,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 35.sp,
+                    fontSize = 30.sp,
                     textAlign = TextAlign.Center,
                 )
-                val disc = if (dark) Color(0xFF494167) else Color(0xFF9B86EA)
+                val disc = if (dark) AppColors.OobeDiscDark else AppColors.OobeDiscLight
                 Card(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -417,7 +425,7 @@ private fun OobeWelcomeScreen(
                         .navTransitionSource(
                             route = homeRoute,
                             cornerRadius = 0.dp,
-                            containerColor = Color.Transparent,
+                            containerColor = AppColors.Transparent,
                             shape = CircleShape,
                             sourceKey = "welcome-continue",
                         )
@@ -429,7 +437,7 @@ private fun OobeWelcomeScreen(
                         },
                     cornerRadius = 0.dp,
                     colors = CardDefaults.defaultColors(
-                        color = if (!dark && capture != null) Color.Transparent else disc,
+                        color = if (!dark && capture != null) AppColors.Transparent else disc,
                     ),
                     onClick = onEnter.takeIf { action.value >= 0.95f && canEnter && !leaving },
                 ) {
@@ -448,20 +456,20 @@ private fun OobeWelcomeScreen(
                                         noiseCoefficient = BlurDefaults.NoiseCoefficient,
                                         colors = BlurDefaults.blurColors(
                                             blendColors = listOf(
-                                                BlendColorEntry(Color(0xFF2E2E2E), BlurBlendMode.LinearLight),
-                                                BlendColorEntry(Color(0xFF1AF200), BlurBlendMode.Lab),
+                                                BlendColorEntry(AppColors.OobeLogoBlendBase, BlurBlendMode.LinearLight),
+                                                BlendColorEntry(AppColors.BlendLabGreenSoft, BlurBlendMode.Lab),
                                             ),
                                         ),
                                         contentBlendMode = BlendMode.DstIn,
                                     )
-                                    .background(Color.White),
+                                    .background(AppColors.White),
                             )
                         }
                         Icon(
                             painter = rememberVectorPainter(MiuixIcons.Symbol.ChevronForward.toImageVector()),
                             contentDescription = null,
                             modifier = Modifier.size(36.dp),
-                            tint = Color.White,
+                            tint = AppColors.White,
                         )
                     }
                 }
@@ -475,15 +483,15 @@ private fun OobeWelcomeScreen(
 private fun rememberOobeBlend(dark: Boolean): List<BlendColorEntry> = remember(dark) {
     if (dark) {
         listOf(
-            BlendColorEntry(Color(0xE6A1A1A1), BlurBlendMode.ColorDodge),
-            BlendColorEntry(Color(0x4DE6E6E6), BlurBlendMode.LinearLight),
-            BlendColorEntry(Color(0xFF1AF500), BlurBlendMode.Lab),
+            BlendColorEntry(AppColors.BlendDodgeGray, BlurBlendMode.ColorDodge),
+            BlendColorEntry(AppColors.BlendLinearLightGray, BlurBlendMode.LinearLight),
+            BlendColorEntry(AppColors.BlendLabGreen, BlurBlendMode.Lab),
         )
     } else {
         listOf(
-            BlendColorEntry(Color(0xCC4A4A4A), BlurBlendMode.ColorBurn),
-            BlendColorEntry(Color(0xFF4F4F4F), BlurBlendMode.LinearLight),
-            BlendColorEntry(Color(0xFF1AF200), BlurBlendMode.Lab),
+            BlendColorEntry(AppColors.BlendBurnGray, BlurBlendMode.ColorBurn),
+            BlendColorEntry(AppColors.BlendMidGray, BlurBlendMode.LinearLight),
+            BlendColorEntry(AppColors.BlendLabGreenSoft, BlurBlendMode.Lab),
         )
     }
 }
@@ -552,7 +560,7 @@ private fun BoxScope.OobeGlow(
                     shader.setFloatUniform("elapsed", seconds)
                     shader.setFloatUniform("originY", centerY()?.div(height) ?: 0.5f)
                     drawRect(brush)
-                    if (!dark) drawRect(Color.White, alpha = 0.15f)
+                    if (!dark) drawRect(AppColors.White, alpha = 0.15f)
                 }
             },
         )

@@ -1,5 +1,13 @@
 package moe.megurine.music.music
 
+import moe.megurine.music.music.api.ListenMoeSong
+import moe.megurine.music.music.api.SongText
+import moe.megurine.music.music.api.StreamApi
+import moe.megurine.music.music.api.WebDavApi
+import moe.megurine.music.music.plugin.MusicFreePlatforms
+import moe.megurine.music.music.plugin.MusicFreePluginStore
+import moe.megurine.music.music.plugin.MusicFreeRuntime
+
 data class Song(
     val id: String,
     val name: String,
@@ -44,9 +52,7 @@ data class Song(
 
     val platformKey: String get() = when {
         isMusicFree -> MusicFreePlatforms.normalize(
-            StreamApi.overridePlatform(id).ifBlank {
-                source.removePrefix("mf@").split("@").firstOrNull().orEmpty()
-            },
+            source.removePrefix("mf@").split("@").firstOrNull().orEmpty(),
         )
         isAutoSource -> MusicFreePlatforms.normalize(StreamApi.actualPlatform(id))
         else -> ""
@@ -167,23 +173,23 @@ data class MusicSettings(
     val nativePreviousSwitch: Boolean = false,
     val coverCornerRadius: Float = 12f,
 
-    val coverCircular: Boolean = false,
+    val coverCircular: Boolean = true,
     val coverRotate: Boolean = false,
     val lyricCentered: Boolean = true,
     val immersiveCover: Boolean = false,
-    val coverFlipAnimation: Boolean = false,
 
     val playerBackground: String = "blur",
     val flowStyle: String = "system",
     val lyricFontSize: Float = 24f,
 
-    val lyricFontWeight: Int = 500,
+    val lyricFontWeight: Int = LYRIC_FONT_WEIGHT_DEFAULT,
 
     val dropEmptyLyricLines: Boolean = true,
     val titleCentered: Boolean = true,
     val showLyricsTranslation: Boolean = true,
-    val showLyricRoman: Boolean = false,
-    val lyricRomanMode: String = "replace",
+    // 日语歌词罗马音三态（椒盐式设置项「日语歌词罗马音」）："off" / "auto" / "on"。
+    // 直接透传给 buildLyrics(romanMode = ...)，不再有独立的「显示罗马音」开关。
+    val lyricRomanMode: String = LYRIC_ROMAN_MODE_OFF,
 
     val playBarLyrics: Boolean = false,
     val playBarLyricsTranslation: Boolean = false,
@@ -194,8 +200,6 @@ data class MusicSettings(
     val dynamicColorSource: String = DYNAMIC_COLOR_SOURCE_ARTWORK,
 
     val predictiveBack: Boolean = false,
-
-    val keepScreenOn: Boolean = false,
 
     val equalizerGains: List<Float> = List(EQUALIZER_BAND_COUNT) { 0f },
 
@@ -212,6 +216,7 @@ data class MusicSettings(
     val liveLyric: Boolean = false,
     val liveLyricNotification: Boolean = false,
     val liveLyricNotificationTranslation: Boolean = false,
+    val modernStandby: Boolean = false,
     val xiaomiSuperIslandEnabled: Boolean = false,
     val xiaomiSuperIslandMode: Int = 0,
     val xiaomiSuperIslandCover: Boolean = false,
@@ -236,12 +241,16 @@ data class MusicSettings(
     val webdavPassword: String = "",
     val webdavCacheWhileListening: Boolean = false,
     val webdavFullScan: Boolean = false,
+    /** 是否在曲库顶部显示「云端」页签（可在云端服务器设置中关闭）。 */
+    val showCloudTab: Boolean = false,
 
     val skipShortAudio: Boolean = true,
 
     val shortAudioMinSeconds: Int = 30,
 
     val scanFolders: List<String> = emptyList(),
+
+    val profileLayout: List<ProfileSectionItem> = DEFAULT_PROFILE_LAYOUT,
 ) {
     companion object {
         const val DEFAULT_DOWNLOAD_PATH = "/storage/emulated/0/Music/"
@@ -252,12 +261,33 @@ data class MusicSettings(
         const val CONTROLLER_ICON_CLOSE = "close"
         const val DYNAMIC_COLOR_SOURCE_ARTWORK = "artwork"
         const val DYNAMIC_COLOR_SOURCE_DESKTOP = "desktop"
+
+        const val LYRIC_ROMAN_MODE_OFF = "off"
+        const val LYRIC_ROMAN_MODE_AUTO = "auto"
+        const val LYRIC_ROMAN_MODE_ON = "on"
+        val LYRIC_ROMAN_MODES = listOf(
+            LYRIC_ROMAN_MODE_AUTO,
+            LYRIC_ROMAN_MODE_ON,
+            LYRIC_ROMAN_MODE_OFF,
+        )
+        /** 归一化罗马音模式：只接受 off / auto / on，其余（含历史值 replace/parallel）一律回落 off。 */
+        fun normalizeLyricRomanMode(mode: String?): String =
+            mode?.trim()?.lowercase()?.takeIf { it in LYRIC_ROMAN_MODES } ?: LYRIC_ROMAN_MODE_OFF
+
         val DYNAMIC_COLOR_SOURCES = listOf(
             DYNAMIC_COLOR_SOURCE_ARTWORK,
             DYNAMIC_COLOR_SOURCE_DESKTOP,
         )
         val DYNAMIC_COLOR_SOURCE_LABELS = listOf("歌曲封面", "桌面壁纸")
         const val DEFAULT_BUFFER_WAIT_SECONDS = 15
+        const val LYRIC_FONT_WEIGHT_MIN = 100
+        const val LYRIC_FONT_WEIGHT_MAX = 900
+        const val LYRIC_FONT_WEIGHT_STEP = 100
+        const val LYRIC_FONT_WEIGHT_DEFAULT = 600
+
+        fun normalizeLyricFontWeight(weight: Int): Int =
+            ((weight.coerceIn(LYRIC_FONT_WEIGHT_MIN, LYRIC_FONT_WEIGHT_MAX) +
+                LYRIC_FONT_WEIGHT_STEP / 2) / LYRIC_FONT_WEIGHT_STEP) * LYRIC_FONT_WEIGHT_STEP
 
         val PLAYLIST_PREFERENCES = listOf(
             "华语",

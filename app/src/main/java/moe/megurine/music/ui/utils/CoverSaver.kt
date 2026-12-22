@@ -20,8 +20,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import moe.megurine.music.music.CoverLoader
-import moe.megurine.music.music.CoverSize
+import moe.megurine.music.music.store.CoverLoader
+import moe.megurine.music.music.store.CoverSize
 
 object CoverSaver {
     suspend fun save(context: Context, url: String?, name: String): Boolean = withContext(Dispatchers.IO) {
