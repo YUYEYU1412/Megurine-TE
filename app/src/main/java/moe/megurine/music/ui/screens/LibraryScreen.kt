@@ -147,6 +147,7 @@ fun LibraryScreen(
     localSortDescending: Boolean = false,
     cloudSortKey: LibrarySortKey = LibrarySortKey.TITLE,
     cloudSortDescending: Boolean = false,
+    playCounts: Map<String, Int> = emptyMap(),
     topInset: Dp = 0.dp,
     onPlay: (List<Song>, Int) -> Unit,
     onMore: (Song) -> Unit,
@@ -257,19 +258,26 @@ fun LibraryScreen(
         }
     }
 
+    // 播放统计变化时也要重排；playCounts 用 equalsKeys 比较内容，避免每次重组重新排序。
+    val sortPlayCounts = playCounts.takeIf {
+        localSortKey == LibrarySortKey.PLAY_COUNT ||
+            localSortKey == LibrarySortKey.LESS_PLAYED ||
+            cloudSortKey == LibrarySortKey.PLAY_COUNT ||
+            cloudSortKey == LibrarySortKey.LESS_PLAYED
+    }.orEmpty()
     val localIndex = MemoCache.get(
         tag = "lib.localIndex",
         refs = arrayOf(visibleLocalSongs),
-        equalsKeys = arrayOf<Any?>(localSortKey, localSortDescending),
+        equalsKeys = arrayOf<Any?>(localSortKey, localSortDescending, sortPlayCounts),
     ) {
-        visibleLocalSongs.sortedForLibraryIndexed(localSortKey, localSortDescending)
+        visibleLocalSongs.sortedForLibraryIndexed(localSortKey, localSortDescending, sortPlayCounts)
     }
     val cloudIndex = MemoCache.get(
         tag = "lib.cloudIndex",
         refs = arrayOf(visibleCloudSongs),
-        equalsKeys = arrayOf<Any?>(cloudSortKey, cloudSortDescending),
+        equalsKeys = arrayOf<Any?>(cloudSortKey, cloudSortDescending, sortPlayCounts),
     ) {
-        visibleCloudSongs.sortedForLibraryIndexed(cloudSortKey, cloudSortDescending)
+        visibleCloudSongs.sortedForLibraryIndexed(cloudSortKey, cloudSortDescending, sortPlayCounts)
     }
     val sortedLocalSongs = localIndex.songs
     val sortedCloudSongs = cloudIndex.songs

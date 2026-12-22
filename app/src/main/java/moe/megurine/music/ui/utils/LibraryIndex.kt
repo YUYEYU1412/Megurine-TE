@@ -63,10 +63,11 @@ private fun collationKeyOf(text: String): ByteArray {
 internal fun List<Song>.sortedForLibraryIndexed(
     key: LibrarySortKey,
     descending: Boolean,
+    playCounts: Map<String, Int> = emptyMap(),
 ): IndexedSongs {
     if (isEmpty()) return IndexedSongs(this, emptyMap())
     if (!key.hasAlphabetSections) {
-        return IndexedSongs(sortedForLibrary(key, descending), emptyMap())
+        return IndexedSongs(sortedForLibrary(key, descending, playCounts), emptyMap())
     }
     val selector: (Song) -> String = when (key) {
         LibrarySortKey.ARTIST -> { song -> song.artistText }

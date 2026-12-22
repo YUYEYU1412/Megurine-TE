@@ -46,6 +46,7 @@ import moe.megurine.music.music.store.HiddenLibrary
 import moe.megurine.music.music.store.NetCover
 import moe.megurine.music.music.store.PlaylistCoverStore
 import moe.megurine.music.music.Song
+import moe.megurine.music.music.PlayStats
 import moe.megurine.music.music.api.WebDavApi
 import moe.megurine.music.ui.components.AlphabetSideBar
 import moe.megurine.music.ui.components.AlphabetSideBarWidth
@@ -475,9 +476,11 @@ fun FolderSongsScreen(
     val folderSort by appActions2.library.librarySort.collectAsStateWithLifecycle()
     val sortKey = folderSort.folder.key
     val sortDescending = folderSort.folder.descending
+    val playStats by PlayStats.state.collectAsStateWithLifecycle()
+    val folderPlayCounts = remember(playStats) { playStats.mapValues { it.value.count } }
 
-    val indexedSongs = remember(folderSongs, sortKey, sortDescending) {
-        folderSongs.sortedForLibraryIndexed(sortKey, sortDescending)
+    val indexedSongs = remember(folderSongs, sortKey, sortDescending, folderPlayCounts) {
+        folderSongs.sortedForLibraryIndexed(sortKey, sortDescending, folderPlayCounts)
     }
     val songs = indexedSongs.songs
     val isDownload = isDownloadFolder(folderPath, appActions2)

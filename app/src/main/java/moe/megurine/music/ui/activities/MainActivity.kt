@@ -261,6 +261,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import moe.megurine.music.music.PlayStats
 import moe.megurine.music.music.Playlist
 import moe.megurine.music.music.Song
 import moe.megurine.music.music.api.Downloader
@@ -673,6 +674,8 @@ fun MegurineApp() {
     var addMenuExpanded by remember { mutableStateOf(false) }
     val addMenuAnchor = rememberGlassPopupAnchor()
 
+    val playStats by PlayStats.state.collectAsStateWithLifecycle()
+    val libraryPlayCounts = remember(playStats) { playStats.mapValues { it.value.count } }
     val librarySort by appActions.library.librarySort.collectAsStateWithLifecycle()
     val libraryLocalSortKey = librarySort.local.key
     val libraryLocalSortDescending = librarySort.local.descending
@@ -1545,6 +1548,7 @@ fun MegurineApp() {
                                 localSortDescending = libraryLocalSortDescending,
                                 cloudSortKey = libraryCloudSortKey,
                                 cloudSortDescending = libraryCloudSortDescending,
+                                playCounts = libraryPlayCounts,
                                 topInset = pagePadding.calculateTopPadding(),
                                 onPlay = { list, index -> playList(list, index, hapticFeedback = false) },
                                 onMore = { song ->
