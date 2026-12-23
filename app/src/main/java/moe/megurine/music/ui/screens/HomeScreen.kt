@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -440,9 +439,7 @@ fun HomeScreen(
 
         Box(
         modifier = modifier
-            .fillMaxSize()
-
-            .then(scrollBehavior?.let { Modifier.nestedScroll(it.nestedScrollConnection) } ?: Modifier),
+            .fillMaxSize(),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val fullHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
@@ -458,6 +455,7 @@ fun HomeScreen(
             isRefreshing = refreshing,
             onRefresh = { refreshRecommend() },
             pullToRefreshState = pullState,
+            topAppBarScrollBehavior = scrollBehavior,
 
             contentPadding = PaddingValues(top = topInset),
             refreshTexts = listOf("下拉刷新推荐", "松开刷新推荐", "正在为你重新推荐", "推荐已更新"),

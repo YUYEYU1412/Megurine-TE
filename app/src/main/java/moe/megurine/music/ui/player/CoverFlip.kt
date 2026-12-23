@@ -335,7 +335,11 @@ private fun FlipCover(
             return@LaunchedEffect
         }
         val target = CoverLoader.cached(url, maxSize) ?: CoverLoader.load(url, maxSize, foreground = true)
-        if (target == null) return@LaunchedEffect
+        // 封面不存在或解码失败时必须翻回占位图，否则会残留上一首歌的封面。
+        if (target == null) {
+            flip.transitionTo(CoverFace.Placeholder, PlaceholderCoverKey, latestDirection)
+            return@LaunchedEffect
+        }
         flip.transitionTo(CoverFace.Bitmap(target), url, latestDirection)
     }
 

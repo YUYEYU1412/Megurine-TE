@@ -98,6 +98,7 @@ import moe.megurine.music.ui.screens.LocalAlbumDetailScreen
 import moe.megurine.music.ui.screens.LocalAlbumsScreen
 import moe.megurine.music.ui.screens.LibrarySearchScreen
 import moe.megurine.music.ui.screens.LyricsSettingsScreen
+import moe.megurine.music.ui.screens.DesktopLyricSettingsScreen
 import moe.megurine.music.ui.screens.OnlinePlaylistScreen
 import moe.megurine.music.ui.screens.OnlineSearchScreen
 import moe.megurine.music.ui.screens.PlaybackSettingsScreen
@@ -1926,6 +1927,20 @@ fun MegurineApp() {
                     LyricsSettingsScreen(
                         onBack = { popRoute() },
                         backdrop = pageBackdrop,
+                        onOpenDesktopLyricSettings = {
+                            if (!moe.megurine.music.music.lyrics.desktop.DesktopLyricService.canDrawOverlays(context)) {
+                                moe.megurine.music.music.lyrics.desktop.DesktopLyricService.requestPermission(context)
+                            }
+                            pushRoute(MusicRoute.DesktopLyricSettings())
+                        },
+                    )
+                }
+            }
+            entry<MusicRoute.DesktopLyricSettings> {
+                NavPage { pageBackdrop ->
+                    DesktopLyricSettingsScreen(
+                        onBack = { popRoute() },
+                        backdrop = pageBackdrop,
                     )
                 }
             }
@@ -2485,11 +2500,6 @@ fun MegurineApp() {
                 showFavoriteOption = !moreFromFavorites,
                 showSleepTimerEntry = moreFromPlayer,
                 showPlayerStyleOption = moreFromPlayer,
-                currentPlayerStyleLabel = when {
-                    librarySettings.immersiveCover -> "沉浸封面"
-                    librarySettings.coverCircular -> "圆形封面"
-                    else -> "方形封面"
-                },
                 onOpenPlayerStyle = { showPlayerStyleSheet = true },
                 onShowSongDetails = { detailSong = it },
                 onOpenSleepTimer = {

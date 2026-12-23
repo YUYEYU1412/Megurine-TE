@@ -8,6 +8,8 @@ internal data class LiveLyricProjection(
     val text: String,
     val translation: String,
     val barLine: BarLyricLine?,
+    val prev: String = "",
+    val next: String = "",
 )
 
 internal fun projectLiveLyric(lines: List<LyricLine>, positionMs: Long): LiveLyricProjection {
@@ -24,5 +26,11 @@ internal fun projectLiveLyric(lines: List<LyricLine>, positionMs: Long): LiveLyr
         }
         BarLyricLine(lyricLine, endTimeMs)
     }
-    return LiveLyricProjection(text, translation, barLine)
+    return LiveLyricProjection(
+        text = text,
+        translation = translation,
+        barLine = barLine,
+        prev = lines.getOrNull(index - 1)?.text.orEmpty(),
+        next = lines.getOrNull(index + 1)?.text.orEmpty(),
+    )
 }

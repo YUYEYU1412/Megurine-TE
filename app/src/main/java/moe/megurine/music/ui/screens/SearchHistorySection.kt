@@ -91,7 +91,7 @@ internal fun SearchHistorySection(
 
     val headerColor = scheme.onSurface
     val hPad = 16.dp
-    val headerPad = 16.dp
+    val headerPad = 26.dp
 
     var removingKeywords by remember { mutableStateOf(setOf<String>()) }
     val clearScope = rememberCoroutineScope()

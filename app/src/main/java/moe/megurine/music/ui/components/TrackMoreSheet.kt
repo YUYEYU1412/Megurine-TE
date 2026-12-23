@@ -113,6 +113,7 @@ import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.WorldClock
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.AddCircle
 import top.yukonga.miuix.kmp.icon.symbol.Album2
@@ -175,7 +176,6 @@ fun TrackMoreSheet(
     showSleepTimerEntry: Boolean = false,
     /** 仅在播放页菜单里显示样式切换；列表里的三点菜单不重复出现。 */
     showPlayerStyleOption: Boolean = false,
-    currentPlayerStyleLabel: String = "",
     onOpenPlayerStyle: () -> Unit = {},
     onShowSongDetails: (Song) -> Unit = {},
     onOpenSleepTimer: () -> Unit = {},
@@ -356,11 +356,7 @@ fun TrackMoreSheet(
                 if (showPlayerStyleOption) {
                     MenuEntry(
                         icon = MiuixIcons.Symbol.SoundWave.toImageVector(),
-                        text = if (currentPlayerStyleLabel.isNotBlank()) {
-                            "播放界面样式（$currentPlayerStyleLabel）"
-                        } else {
-                            "播放界面样式"
-                        },
+                        text = "播放界面样式",
                     ) {
                         onDismiss()
                         onOpenPlayerStyle()
@@ -368,19 +364,21 @@ fun TrackMoreSheet(
                 }
 
                 if (target.isLocal) {
-                    val cloudReady = settings.webdavUrl.isNotBlank()
-                    MenuEntry(
-                        icon = MiuixIcons.Symbol.UploadCloud.toImageVector(),
-                        text = "上传到云端",
-                        tint = if (cloudReady) {
-                            scheme.onSurface
-                        } else {
-                            scheme.onSurfaceSecondary.copy(alpha = 0.4f)
-                        },
-                        enabled = cloudReady,
-                    ) {
-                        onDismiss()
-                        onUploadToCloud(target)
+                    if (settings.showCloudTab) {
+                        val cloudReady = settings.webdavUrl.isNotBlank()
+                        MenuEntry(
+                            icon = MiuixIcons.Symbol.UploadCloud.toImageVector(),
+                            text = "上传到云端",
+                            tint = if (cloudReady) {
+                                scheme.onSurface
+                            } else {
+                                scheme.onSurfaceSecondary.copy(alpha = 0.4f)
+                            },
+                            enabled = cloudReady,
+                        ) {
+                            onDismiss()
+                            onUploadToCloud(target)
+                        }
                     }
                     MenuEntry(MiuixIcons.Symbol.Edit.toImageVector(), "在 Lyrico 中编辑元数据") {
                         onDismiss()
@@ -719,6 +717,10 @@ fun SongDetailsSheet(
     backdrop: Backdrop? = null,
 ) {
     val scheme = MiuixTheme.colorScheme
+    // 关闭时保留最后一次歌曲，让底部弹窗完整播放缩回动画
+    var lastSong by remember { mutableStateOf<Song?>(null) }
+    LaunchedEffect(song) { if (song != null) lastSong = song }
+    val target = song ?: lastSong
     AppSheet(
         visible = song != null,
         onDismiss = onDismiss,
@@ -727,8 +729,8 @@ fun SongDetailsSheet(
         progressiveBlur = true,
         bodyScroll = true,
     ) {
-        val target = song ?: return@AppSheet
-        val (fileName, extension) = localFileDetail(target)
+        val current = target ?: return@AppSheet
+        val (fileName, extension) = localFileDetail(current)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -741,29 +743,29 @@ fun SongDetailsSheet(
                     .background(scheme.surfaceContainer.copy(alpha = SheetCardAlpha), RoundedCornerShape(20.dp))
                     .padding(vertical = 4.dp),
             ) {
-                SongDetailRow("标题", target.name)
-                SongDetailRow("艺术家", target.artistText)
-                SongDetailRow("专辑", target.albumText)
+                SongDetailRow("标题", current.name)
+                SongDetailRow("艺术家", current.artistText)
+                SongDetailRow("专辑", current.albumText)
                 SongDetailRow("文件名", fileName)
                 SongDetailRow("文件格式", extension)
-                SongDetailRow("文件夹", target.folderPath.ifBlank { "未知" })
-                SongDetailRow("本地 URI", target.localUri.ifBlank { "未知" }, maxLines = 3)
-                SongDetailRow("文件大小", formatSongFileSize(target.fileSizeBytes))
-                SongDetailRow("时长", formatSongDuration(target.durationMs))
+                SongDetailRow("文件夹", current.folderPath.ifBlank { "未知" })
+                SongDetailRow("本地 URI", current.localUri.ifBlank { "未知" }, maxLines = 3)
+                SongDetailRow("文件大小", formatSongFileSize(current.fileSizeBytes))
+                SongDetailRow("时长", formatSongDuration(current.durationMs))
                 SongDetailRow(
                     "码率",
-                    if (target.bitrateKbps > 0) "${target.bitrateKbps} kbps" else "未知",
+                    if (current.bitrateKbps > 0) "${current.bitrateKbps} kbps" else "未知",
                 )
                 SongDetailRow(
                     "采样率",
-                    if (target.sampleRateHz > 0) "${target.sampleRateHz} Hz" else "未知",
+                    if (current.sampleRateHz > 0) "${current.sampleRateHz} Hz" else "未知",
                 )
                 SongDetailRow(
                     "位深",
-                    if (target.bitDepth > 0) "${target.bitDepth} bit" else "未知",
+                    if (current.bitDepth > 0) "${current.bitDepth} bit" else "未知",
                 )
-                SongDetailRow("音质", target.qualityLabel.ifBlank { "未知" })
-                SongDetailRow("加入曲库", formatSongAddedAt(target.addedAtMs))
+                SongDetailRow("音质", current.qualityLabel.ifBlank { "未知" })
+                SongDetailRow("加入曲库", formatSongAddedAt(current.addedAtMs))
             }
         }
     }

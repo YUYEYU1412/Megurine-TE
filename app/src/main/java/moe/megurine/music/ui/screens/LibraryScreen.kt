@@ -185,6 +185,11 @@ fun LibraryScreen(
     var cloudLoading by remember { mutableStateOf(false) }
 
     val settings by appActions.library.settings.collectAsStateWithLifecycle()
+    val cloudTabVisible = settings.showCloudTab
+    // 隐藏云端页签时分页器只保留「本地 / 文件夹」两页，避免切换时经过空白云端页
+    // 导致顶栏折叠量被插值到 0 再收回（抽搐）。
+    fun pagerPageOf(tabIndex: Int): Int = if (cloudTabVisible || tabIndex == 0) tabIndex else 1
+    fun tabOfPage(pagerPage: Int): Int = if (cloudTabVisible || pagerPage == 0) pagerPage else 2
     val downloadPath = remember(settings.downloadPath) { downloadFolderPath(appActions) }
 
     val hiddenSongIds by HiddenLibrary.songIds.collectAsStateWithLifecycle()
@@ -225,23 +230,30 @@ fun LibraryScreen(
     val refreshScope = rememberCoroutineScope()
     var localRefreshing by remember { mutableStateOf(false) }
 
-    val pagerState = rememberPagerState(pageCount = { 3 })
-    LaunchedEffect(pagerState) {
+    val pagerCount = if (cloudTabVisible) 3 else 2
+    val pagerState = rememberPagerState(pageCount = { pagerCount })
+    LaunchedEffect(pagerState, cloudTabVisible) {
         snapshotFlow { pagerState.currentPage }.collect { page ->
-            if (tab != page) tab = page
+            val logical = tabOfPage(page)
+            if (tab != logical) tab = logical
         }
     }
-    LaunchedEffect(selectedTab) {
-        if (tab != selectedTab) {
+    LaunchedEffect(selectedTab, cloudTabVisible) {
+        val target = pagerPageOf(selectedTab).coerceIn(0, pagerCount - 1)
+        if (tab != selectedTab || pagerState.currentPage != target) {
             tab = selectedTab
-            pagerState.animateScrollToPage(selectedTab)
+            pagerState.animateScrollToPage(target)
         }
     }
     // 顶栏折叠量由 pager 连续滑动位置 + 各页折叠量插值直接驱动：
     // 拖动时切换栏跟随手指，松手后随 pager 自身动画无缝到位，无二次动画回弹。
     if (topBarScrollBehavior != null && pageScrollBehaviors != null) {
-        LaunchedEffect(pagerState, topBarScrollBehavior, pageScrollBehaviors) {
-            val behaviors = pageScrollBehaviors
+        LaunchedEffect(pagerState, topBarScrollBehavior, pageScrollBehaviors, cloudTabVisible) {
+            val behaviors = if (cloudTabVisible) {
+                pageScrollBehaviors
+            } else {
+                listOf(pageScrollBehaviors[0], pageScrollBehaviors[2])
+            }
             snapshotFlow {
                 val last = behaviors.lastIndex
                 val pos = (pagerState.currentPage.toFloat() + pagerState.currentPageOffsetFraction)
@@ -495,21 +507,22 @@ fun LibraryScreen(
 
             userScrollEnabled = false,
         ) { page ->
-            val pageBehavior = pageBehaviors[page.coerceIn(0, pageBehaviors.lastIndex)]
-            val pageSongs = when (page) {
+            val tab = tabOfPage(page)
+            val pageBehavior = pageBehaviors[tab.coerceIn(0, pageBehaviors.lastIndex)]
+            val pageSongs = when (tab) {
                 0 -> sortedLocalSongs
                 1 -> sortedCloudSongs
                 else -> emptyList()
             }
-            val pageIndex = when (page) {
+            val pageIndex = when (tab) {
                 0 -> localIndex
                 1 -> cloudIndex
                 else -> null
             }
-            val pageSortKey = if (page == 1) cloudSortKey else localSortKey
-            val pageSortDescending = if (page == 1) cloudSortDescending else localSortDescending
+            val pageSortKey = if (tab == 1) cloudSortKey else localSortKey
+            val pageSortDescending = if (tab == 1) cloudSortDescending else localSortDescending
 
-            val showAlphabetIndex = page <= 1 &&
+            val showAlphabetIndex = tab <= 1 &&
                 libraryColumns == 1 &&
                 pageSortKey.hasAlphabetSections &&
                 pageSongs.isNotEmpty() &&
@@ -519,13 +532,13 @@ fun LibraryScreen(
             }
 
             val rowEndInset = if (libraryColumns == 1) AlphabetSideBarWidth else 0.dp
-            val pageLoading = page == 1 && cloudLoading
+            val pageLoading = tab == 1 && cloudLoading
 
             val listFade = rememberContentFade(pageSongs)
             val visibleSongs = listFade.shown
 
             val rows = if (pageSongs.isNotEmpty()) pageSongs else visibleSongs
-            val listSignature = when (page) {
+            val listSignature = when (tab) {
                 0 -> "local-${localSortKey.ordinal}-$localSortDescending"
                 1 -> "cloud-${cloudSortKey.ordinal}-$cloudSortDescending"
                 else -> "folders"
@@ -558,7 +571,7 @@ fun LibraryScreen(
                                 bottom = bottomInset + LibraryBottomGap,
                             ),
                         ) {
-                            if (page == 2) {
+                            if (tab == 2) {
                                 folderPage(
                                     folders = folders,
                                     cardShape = folderCardShape,
@@ -568,7 +581,7 @@ fun LibraryScreen(
                                 )
                             } else {
                                 libraryPage(
-                                    page = page,
+                                    page = tab,
                                     songs = rows,
                                     loading = pageLoading,
                                     columns = libraryColumns,
@@ -615,7 +628,7 @@ fun LibraryScreen(
                         }
                     }
                 }
-                val empty = if (page == 2) folders.isEmpty() else rows.isEmpty() && !pageLoading
+                val empty = if (tab == 2) folders.isEmpty() else rows.isEmpty() && !pageLoading
                 if (empty) {
                     Box(
                         modifier = Modifier
@@ -627,12 +640,12 @@ fun LibraryScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         LibraryEmptyState(
-                            icon = when (page) {
+                            icon = when (tab) {
                                 0 -> MiuixIcons.Symbol.FileDownloads.toImageVector()
                                 1 -> MiuixIcons.Symbol.CloudFill.toImageVector()
                                 else -> MiuixIcons.Symbol.FolderFill.toImageVector()
                             },
-                            text = when (page) {
+                            text = when (tab) {
                                 0 -> "没有本地歌曲"
                                 1 -> "没有云端歌曲"
                                 else -> "没有文件夹"

@@ -91,7 +91,12 @@ fun RankingScreen(
             loading && items.isEmpty() -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = topInset, bottom = bottomInset + 12.dp),
+                    .padding(
+                        start = contentStartInset,
+                        end = contentEndInset,
+                        top = topInset,
+                        bottom = bottomInset + 12.dp,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 RefreshIndicator(text = "正在获取榜单")
@@ -100,7 +105,12 @@ fun RankingScreen(
             items.isEmpty() -> Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = topInset, bottom = bottomInset + 12.dp),
+                    .padding(
+                        start = contentStartInset,
+                        end = contentEndInset,
+                        top = topInset,
+                        bottom = bottomInset + 12.dp,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 EmptyStateOverlay(

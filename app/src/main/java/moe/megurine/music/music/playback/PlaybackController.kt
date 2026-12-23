@@ -1,6 +1,7 @@
 package moe.megurine.music.music.playback
 import android.net.Uri
 import android.util.Log
+import moe.megurine.music.music.MusicSettings
 import moe.megurine.music.music.PlayStats
 import android.os.SystemClock
 import android.widget.Toast
@@ -39,6 +40,7 @@ import moe.megurine.music.music.lyrics.buildLyrics
 import moe.megurine.music.music.plugin.MusicFreePluginStore
 import moe.megurine.music.music.store.CoverSize
 import moe.megurine.music.music.store.LocalArtwork
+import moe.megurine.music.music.store.LocalLibrary
 import moe.megurine.music.music.store.MusicLibrary
 
 enum class PlayMode { ORDER, SHUFFLE, REPEAT_ONE }
@@ -79,6 +81,7 @@ object PlaybackController {
     private var player: Player? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var ticker: Job? = null
+    private var metadataSyncJob: Job? = null
 
     private var queue: List<Song> = emptyList()
     private var queuePreferredPlugin = ""
@@ -113,6 +116,12 @@ object PlaybackController {
     val playBarLyricTranslation: StateFlow<String> = _playBarLyricTranslation
     private val _playBarLyricLine = MutableStateFlow<BarLyricLine?>(null)
     val playBarLyricLine: StateFlow<BarLyricLine?> = _playBarLyricLine
+    private val _desktopLyricPrev = MutableStateFlow("")
+    val desktopLyricPrev: StateFlow<String> = _desktopLyricPrev
+    private val _desktopLyricNext = MutableStateFlow("")
+    val desktopLyricNext: StateFlow<String> = _desktopLyricNext
+    private val _liveLyricLinesState = MutableStateFlow<List<moe.megurine.music.music.lyrics.LyricLine>>(emptyList())
+    val liveLyricLinesState: StateFlow<List<moe.megurine.music.music.lyrics.LyricLine>> = _liveLyricLinesState
     private var liveLyricSongId: String = ""
     private var lastPublishedTitle: String? = null
     private var lyricLoadJob: Job? = null
@@ -237,6 +246,46 @@ object PlaybackController {
         }
         sync()
         startTicker()
+        if (metadataSyncJob?.isActive != true) {
+            metadataSyncJob = scope.launch {
+                LocalLibrary.songs.collect { songs ->
+                    if (songs.isNotEmpty()) refreshLocalQueueMetadata(songs)
+                }
+            }
+        }
+    }
+
+    /** 曲库异步修复标签后（如 MediaStore 读不到 TPE1），同步刷新已恢复播放队列中的旧元数据。 */
+    private fun refreshLocalQueueMetadata(songs: List<Song>) {
+        if (radioActive || songs.isEmpty()) return
+        val byId = songs.associateBy { it.id }
+        val p = player
+        val count = if (p != null) minOf(queue.size, p.mediaItemCount) else 0
+        var changed = false
+        val refreshed = queue.mapIndexed { index, song ->
+            if (!song.isLocal) return@mapIndexed song
+            val fresh = byId[song.id] ?: return@mapIndexed song
+            if (fresh == song) return@mapIndexed song
+            changed = true
+            if (p != null && index < count) {
+                val item = p.getMediaItemAt(index)
+                val artwork = ArtworkProvider.artworkUri(fresh, CoverSize.LARGE.request)
+                    ?: ArtworkProvider.placeholderUri()
+                val metadata = item.mediaMetadata.buildUpon()
+                    .setTitle(fresh.name)
+                    .setArtist(fresh.artistText)
+                    .setAlbumTitle(fresh.albumText)
+                    .setArtworkUri(artwork)
+                    .build()
+                p.replaceMediaItem(index, item.buildUpon().setMediaMetadata(metadata).build())
+            }
+            fresh
+        }
+        if (!changed) return
+        queue = refreshed
+        val currentIndex = p?.currentMediaItemIndex ?: _state.value.index
+        _state.update { it.copy(queue = refreshed, song = refreshed.getOrNull(currentIndex) ?: it.song) }
+        PlaybackService.refreshNotification()
     }
 
     fun detach(keepRadio: Boolean = false) {
@@ -252,6 +301,8 @@ object PlaybackController {
         player = null
         ticker?.cancel()
         ticker = null
+        metadataSyncJob?.cancel()
+        metadataSyncJob = null
         lyricLoadJob?.cancel()
         liveLyricLines = emptyList()
         liveLyricSongId = ""
@@ -1060,6 +1111,8 @@ object PlaybackController {
         _playBarLyric.value = ""
         _playBarLyricTranslation.value = ""
         _playBarLyricLine.value = null
+        _desktopLyricPrev.value = ""
+        _desktopLyricNext.value = ""
         lastPublishedTitle = null
         liveLyricSongId = song?.id.orEmpty()
         if (song == null) return
@@ -1072,7 +1125,7 @@ object PlaybackController {
         val settings = MusicLibrary.settings.value
 
         if (song.isLocal || song.isCloud) {
-            if (!settings.liveLyric && !settings.playBarLyrics && !settings.liveLyricNotification && !settings.xiaomiSuperIslandEnabled) {
+            if (!settings.liveLyric && !settings.playBarLyrics && !settings.liveLyricNotification && !settings.xiaomiSuperIslandEnabled && !settings.desktopLyricEnabled) {
                 publishTitle(song.name)
                 return
             }
@@ -1110,7 +1163,7 @@ object PlaybackController {
             return
         }
 
-        if (!settings.liveLyric && !settings.playBarLyrics && !settings.liveLyricNotification && !settings.xiaomiSuperIslandEnabled) {
+        if (!settings.liveLyric && !settings.playBarLyrics && !settings.liveLyricNotification && !settings.xiaomiSuperIslandEnabled && !settings.desktopLyricEnabled) {
             publishTitle(song.name)
             return
         }
@@ -1141,12 +1194,16 @@ object PlaybackController {
     private fun publishCurrentLyric() {
         val p = player ?: return
         val song = _state.value.song ?: return
-        val projection = projectLiveLyric(liveLyricLines, p.currentPosition)
+        val offsetMs = 0
+        val projection = projectLiveLyric(liveLyricLines, p.currentPosition - offsetMs)
         if (_playBarLyric.value != projection.text) _playBarLyric.value = projection.text
         if (_playBarLyricTranslation.value != projection.translation) {
             _playBarLyricTranslation.value = projection.translation
         }
         if (_playBarLyricLine.value != projection.barLine) _playBarLyricLine.value = projection.barLine
+        if (_desktopLyricPrev.value != projection.prev) _desktopLyricPrev.value = projection.prev
+        if (_desktopLyricNext.value != projection.next) _desktopLyricNext.value = projection.next
+        if (_liveLyricLinesState.value != liveLyricLines) _liveLyricLinesState.value = liveLyricLines
         if (!MusicLibrary.settings.value.liveLyric) return
         publishTitle(projection.text.takeIf { it.isNotBlank() } ?: song.name)
     }
@@ -1170,7 +1227,8 @@ object PlaybackController {
         for (index in 0 until count) {
             if (queue[index].id != song.id) continue
             val item = p.getMediaItemAt(index)
-            val artwork = ArtworkProvider.artworkUri(queue[index], CoverSize.LARGE.request) ?: continue
+            val artwork = ArtworkProvider.artworkUri(queue[index], CoverSize.LARGE.request)
+                ?: ArtworkProvider.placeholderUri()
             val metadata = item.mediaMetadata.buildUpon().setArtworkUri(artwork).build()
             p.replaceMediaItem(index, item.buildUpon().setMediaMetadata(metadata).build())
         }
@@ -1197,20 +1255,23 @@ object PlaybackController {
                 preferredPlugin = if (song.isMusicFree) queuePreferredPlugin else "",
             )
         }
-        val artwork: Uri? = when {
+        val artwork: Uri = when {
             song.cover.isBlank() -> if (song.isLocal) {
-                null
+                ArtworkProvider.placeholderUri()
             } else {
                 ArtworkProvider.artworkUri(song, CoverSize.LARGE.request)
+                    ?: ArtworkProvider.placeholderUri()
             }
             // 本地曲库的封面是 localart: 私有地址，转成 content URI 系统通知才能加载。
             LocalArtwork.isLocalArt(song.cover) ->
                 ArtworkProvider.artworkUri(song, CoverSize.LARGE.request)
+                    ?: ArtworkProvider.placeholderUri()
             song.cover.startsWith("file://") || song.cover.startsWith("content://") ->
-                runCatching { Uri.parse(song.cover) }.getOrNull()
+                runCatching { Uri.parse(song.cover) }.getOrNull() ?: ArtworkProvider.placeholderUri()
             song.cover.startsWith("/") ->
-                runCatching { Uri.fromFile(File(song.cover)) }.getOrNull()
+                runCatching { Uri.fromFile(File(song.cover)) }.getOrNull() ?: ArtworkProvider.placeholderUri()
             else -> ArtworkProvider.artworkUri(song, CoverSize.LARGE.request)
+                ?: ArtworkProvider.placeholderUri()
         }
         return MediaItem.Builder()
             .setMediaId(song.id)
@@ -1220,7 +1281,7 @@ object PlaybackController {
                     .setTitle(song.name)
                     .setArtist(song.artistText)
                     .setAlbumTitle(song.albumText)
-                    .apply { artwork?.let { setArtworkUri(it) } }
+                    .setArtworkUri(artwork)
                     .build()
             )
             .build()

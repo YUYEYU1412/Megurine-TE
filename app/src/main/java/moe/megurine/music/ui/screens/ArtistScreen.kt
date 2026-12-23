@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -68,6 +71,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -114,6 +119,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -633,12 +639,35 @@ fun ArtistScreen(
                 }
             }
 
+            // 顶栏收起后模糊带覆盖在列表上方；在内容层补一层触摸拦截，
+            // 避免点击收起顶栏中间区域穿透到后面的歌曲行。左右返回/搜索按钮与下方页签栏不受影响。
+            if (bandStrength() > 0.5f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
+                        .padding(horizontal = 72.dp)
+                        .height(TopAppBarDefaults.CollapsedHeight)
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    event.changes.forEach { it.consume() }
+                                    if (event.changes.none { it.pressed }) break
+                                }
+                            }
+                        },
+                )
+            }
+
             val loadingAlpha = rememberLoadingAlpha(loading, label = "artistLoadingAlpha")
             if (loadingAlpha > 0.001f) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .padding(top = topBarHeight)
+                        .padding(start = contentStart, end = contentEnd, top = topBarHeight)
                         .graphicsLayer { alpha = loadingAlpha },
                 ) {
                     RefreshIndicator(text = "正在刷新")
@@ -659,6 +688,7 @@ fun ArtistScreen(
                         },
                         text = if (page == 1) "没有专辑" else "暂无歌曲",
                         modifier = Modifier
+                            .padding(start = contentStart, end = contentEnd)
                             .padding(top = topBarHeight)
                             .graphicsLayer { alpha = contentFade.alpha },
                     )

@@ -15,7 +15,7 @@ data class BasicTags(val title: String?, val artist: String?, val album: String?
 }
 
 object LocalTagReader {
-    private const val HEAD_LIMIT = 512 * 1024
+    const val HEAD_LIMIT = 512 * 1024
     private const val WAV_TAIL_LIMIT = 4 * 1024 * 1024
     private val APE_MAGIC = "APETAGEX".toByteArray(Charsets.ISO_8859_1)
     private val ID3_CHUNK_UPPER = "ID3 ".toByteArray(Charsets.ISO_8859_1)

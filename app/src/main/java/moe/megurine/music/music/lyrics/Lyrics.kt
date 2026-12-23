@@ -464,17 +464,24 @@ private fun parseLyricLines(
         val lineEnd = nextTime?.takeIf { it > time } ?: (time + LRC_FALLBACK_LINE_MS)
         val externalTranslation = trans.at(time)?.takeIf { it.isNotBlank() }
 
-        fun buildLine(original: String, inline: String, marks: List<WordMark>): LyricLine {
+        fun buildLine(
+            original: String,
+            inline: String,
+            marks: List<WordMark>,
+            timeOverride: Long = time,
+        ): LyricLine {
             // 音乐标签 App 导出的 LRC 常把「原文 + U+2009 薄空格 + 译文」写在同一时间轴。
-            // 没有独立译文轨时才做同行拆分，且优先按薄空格切，避免误伤《新生代》的全角空格。
-            val inlineSplit = if (externalTranslation == null) splitInlineTranslation(original) else null
-            // 主行始终是原文：同行双语时去掉译文部分；独立译文轨/同一时间轴的第二行只作副行。
+            // 没有独立译文轨时才做同行拆分，且只认 U+2009，避免把日语全角空格断句误当翻译。
+            val inlineSplit = if (externalTranslation == null && timeOverride == time) {
+                splitInlineTranslation(original)
+            } else null
+            // 主行始终是原文：同行双语时去掉译文部分；独立译文轨/确认为译文的第二行只作副行。
             val text = inlineSplit?.first ?: original
             val translation = (externalTranslation
                 ?: inlineSplit?.second
-                ?: inline.takeIf { it.isNotBlank() }).orEmpty()
-            val rawWords = wordsOf(time, marks, lineEnd)
-            val rawRomanWords = romanWordIndex.at(time).orEmpty()
+                ?: inline.takeIf { it.isNotBlank() && isTranslationLike(text, it) }).orEmpty()
+            val rawWords = wordsOf(timeOverride, marks, lineEnd)
+            val rawRomanWords = romanWordIndex.at(timeOverride).orEmpty()
             val words = if (inlineSplit != null) {
                 truncateWordsToLength(rawWords, inlineSplit.first.length)
             } else {
@@ -486,11 +493,11 @@ private fun parseLyricLines(
                 rawRomanWords
             }
             val romanText = if (romanWords.isEmpty()) {
-                roman.at(time).orEmpty()
+                roman.at(timeOverride).orEmpty()
             } else {
                 romanWords.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }.trimEnd()
             }
-            return LyricLine(time, text, translation, romanText, words, romanWords)
+            return LyricLine(timeOverride, text, translation, romanText, words, romanWords)
         }
 
         buildList {
@@ -506,13 +513,22 @@ private fun parseLyricLines(
             }
             if (body.isNotEmpty()) {
                 val original = body.first().text
-                val inline = body.drop(1)
-                    .map { it.text }
-                    .filter { it.isNotBlank() && it != original }
-                    .distinct()
-                    .joinToString(" ")
                 val marks = body.firstOrNull { it.marks.isNotEmpty() }?.marks.orEmpty()
-                add(buildLine(original, inline, marks))
+                val translationParts = ArrayList<String>()
+                val extraOriginalLines = ArrayList<LyricLine>()
+                body.drop(1).forEach { candidate ->
+                    val text = candidate.text.trim()
+                    if (text.isBlank() || text == original || text in translationParts) return@forEach
+                    if (isTranslationLike(original, text)) {
+                        translationParts += text
+                    } else {
+                        // 同一时间戳的另一句原文（例如日语里的汉字词+假名续句），
+                        // 必须作为独立歌词行，不能吞进上一行的 translation。
+                        extraOriginalLines += buildLine(text, "", candidate.marks, time + 1L)
+                    }
+                }
+                add(buildLine(original, translationParts.joinToString(" "), marks))
+                addAll(extraOriginalLines)
             }
         }
     }
@@ -526,8 +542,6 @@ private fun parseLyricLines(
 // ===== 同行双语拆分 =====
 // 音乐标签 App 导出的歌词常把「原文 + U+2009 薄空格 + 译文」写在同一时间戳的同一行，
 // 既没有独立译文轨也没有重复行。这里在薄空格处切成原文/译文，避免把下一句中文当翻译。
-
-private fun Char.isUnicodeSpace(): Boolean = isWhitespace() || Character.isSpaceChar(this)
 
 private fun Char.isKana(): Boolean =
     this in '\u3040'..'\u309F' || this in '\u30A0'..'\u30FF'
@@ -569,17 +583,12 @@ private val CREDIT_LINE = Regex(
 
 private fun isCreditLine(text: String): Boolean = CREDIT_LINE.containsMatchIn(text)
 
-private fun shouldSplitInline(left: String, right: String, separator: Char): Boolean {
+private fun shouldSplitInline(left: String, right: String): Boolean {
     if (left.isEmpty() || right.isEmpty()) return false
     val l = scriptProfileOf(left)
     val r = scriptProfileOf(right)
     if (l.kana && r.kana) return false
     if (l.isPureLatin && r.isPureLatin) return false
-    // 两侧都是纯汉字：普通/全角空格一律不拆（《新生代》），只有 U+2009 薄空格才拆。
-    if (l.cjk && !l.kana && !l.hangul && !l.latin &&
-        r.cjk && !r.kana && !r.hangul && !r.latin &&
-        separator != '\u2009'
-    ) return false
     if (l.kana && !l.cjk && !l.hangul && r.cjk && !r.kana && !r.hangul && right.length < 3) {
         return false
     }
@@ -589,17 +598,35 @@ private fun shouldSplitInline(left: String, right: String, separator: Char): Boo
     return left.length >= 2 && right.length >= 2
 }
 
+/**
+ * 判断同一时间戳的第二行是否真的是译文。
+ * LRC 规范没有规定译文写法，除独立译文轨外，最稳的依据是「语言明显不同」：
+ * 都含假名、都纯拉丁、纯汉字词+假名续句、都纯汉字时一律不判为译文，
+ * 宁可少拆也不要把下一句原文吞进 translation。
+ */
+private fun isTranslationLike(original: String, candidate: String): Boolean {
+    if (isCreditLine(original) || isCreditLine(candidate)) return false
+    val a = scriptProfileOf(original)
+    val b = scriptProfileOf(candidate)
+    if (a.kana && b.kana) return false
+    if (a.isPureLatin && b.isPureLatin) return false
+    val aPureCjk = a.cjk && !a.kana && !a.hangul && !a.latin
+    val bPureCjk = b.cjk && !b.kana && !b.hangul && !b.latin
+    if (aPureCjk && b.kana && !b.latin) return false
+    if (aPureCjk && bPureCjk) return false
+    return true
+}
+
 private fun splitInlineTranslation(line: String): Pair<String, String>? {
     if (isCreditLine(line)) return null
-    // 优先用 U+2009 薄空格切；日文行内部常还有全角空格，只取第一个空白会切错位置。
-    val index = line.indexOf('\u2009').takeIf { it > 0 }
-        ?: line.indexOfFirst { it.isUnicodeSpace() }
-    if (index <= 0) return null
+    // 只认 U+2009 薄空格（音乐标签 App 的同行双语约定）。
+    // 普通空格与全角空格 U+3000 是日语/中文歌词的自然停顿，绝不能当译文分隔符。
+    val index = line.indexOf('\u2009').takeIf { it > 0 } ?: return null
     val main = line.substring(0, index).trim()
     val sub = line.substring(index).trim()
     if (main.isEmpty() || sub.isEmpty()) return null
     if (isCreditLine(main)) return null
-    if (!shouldSplitInline(main, sub, line[index])) return null
+    if (!shouldSplitInline(main, sub)) return null
     return main to sub
 }
 

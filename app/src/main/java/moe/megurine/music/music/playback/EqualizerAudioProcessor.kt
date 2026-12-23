@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-internal val EqualizerFrequencies = listOf(141, 234, 469, 844, 1300, 2200, 3700, 5800, 9000, 13800)
+internal val EqualizerFrequencies: List<Int> get() = moe.megurine.music.music.MusicSettings.EQUALIZER_FREQUENCIES
 
 @UnstableApi
 internal class EqualizerAudioProcessor(

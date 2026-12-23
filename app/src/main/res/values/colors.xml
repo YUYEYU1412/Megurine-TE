@@ -2,4 +2,5 @@
 <resources>
 
     <color name="launch_background">#FFF7F7F7</color>
+    <color name="recording_icon_fill">#FF1A1A1A</color>
 </resources>

@@ -115,4 +115,47 @@ class LyricsTest {
         assertEquals("explicit-roman", lines[0].roman)
         assertTrue(lines[0].romanTokens.isEmpty())
     }
+
+    @Test
+    fun japaneseFullWidthSpaceIsNotSplitIntoTranslation() {
+        val raw = """
+            [00:39.70]このまま夜になっても
+            [00:45.58]何かを食べて眠くなっても
+            [00:51.34]今更　寂しくなっても
+            [00:57.23]ただ　今は思い出すだけ
+        """.trimIndent()
+        val lines = buildLyrics(raw, null)
+        assertEquals(4, lines.size)
+        assertTrue(lines.all { it.translation.isEmpty() })
+        assertEquals("このまま夜になっても", lines[0].text)
+        assertEquals("今更　寂しくなっても", lines[2].text)
+        assertEquals("ただ　今は思い出すだけ", lines[3].text)
+    }
+
+    @Test
+    fun sameTimestampJapaneseLinesAreNotTranslation() {
+        val lines = buildLyrics("[00:51.34]今更\n[00:51.34]寂しくなっても", null)
+        assertEquals(2, lines.size)
+        assertEquals("今更", lines[0].text)
+        assertEquals("", lines[0].translation)
+        assertEquals("寂しくなっても", lines[1].text)
+        assertEquals("", lines[1].translation)
+    }
+
+    @Test
+    fun thinSpaceInlineTranslationStillSplits() {
+        val lines = buildLyrics("[00:01.00]Hello\u2009你好", null)
+        assertEquals("Hello", lines[0].text)
+        assertEquals("你好", lines[0].translation)
+    }
+
+    @Test
+    fun independentTranslationTrackStillWins() {
+        val lines = buildLyrics(
+            "[00:51.34]今更　寂しくなっても",
+            "[00:51.34]事到如今　即使寂寞",
+        )
+        assertEquals("今更　寂しくなっても", lines[0].text)
+        assertEquals("事到如今　即使寂寞", lines[0].translation)
+    }
 }

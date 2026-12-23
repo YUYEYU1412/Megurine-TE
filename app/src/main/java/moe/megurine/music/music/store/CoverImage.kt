@@ -335,8 +335,9 @@ fun NetCover(
         url?.let { CoverLoader.cached(it, maxSize, pinned) }
     }
     var image by remember(url, maxSize, pinned) { mutableStateOf(cachedInitial) }
-    var retained by remember { mutableStateOf<ImageBitmap?>(null) }
-    var retainedUrl by remember { mutableStateOf<String?>(null) }
+    // retained 必须随主图地址重置，否则切到无封面歌曲时会残留上一首歌的封面。
+    var retained by remember(url, maxSize, pinned) { mutableStateOf<ImageBitmap?>(null) }
+    var retainedUrl by remember(url, maxSize, pinned) { mutableStateOf<String?>(null) }
     val sourcePreview = remember(fallbackUrl) { fallbackUrl?.let(CoverLoader::cachedBest) }
     val cachedAlternative = remember(url, fadeIn) {
         if (!fadeIn) url?.let(CoverLoader::cachedBest) else null

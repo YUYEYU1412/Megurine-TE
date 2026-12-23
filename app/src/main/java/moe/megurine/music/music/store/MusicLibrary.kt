@@ -24,6 +24,8 @@ import moe.megurine.music.music.api.WebDavApi
 import moe.megurine.music.music.matchesAlbum
 import moe.megurine.music.music.playback.PlayMode
 import moe.megurine.music.music.playback.PlaybackController
+import moe.megurine.music.music.lyrics.desktop.DesktopLyricService
+import moe.megurine.music.MegurineApp
 import moe.megurine.music.ui.utils.LibrarySortKey
 import moe.megurine.music.ui.utils.LibrarySortSelection
 import moe.megurine.music.ui.utils.LibrarySortState
@@ -52,6 +54,25 @@ object MusicLibrary {
     private const val KEY_LYRIC_FONT_SIZE = "lyric_font_size"
     private const val KEY_LYRIC_FONT_WEIGHT = "lyric_font_weight"
     private const val KEY_DROP_EMPTY_LYRIC_LINES = "drop_empty_lyric_lines"
+    private const val KEY_DESKTOP_LYRIC_ENABLED = "desktop_lyric_enabled"
+    private const val KEY_DESKTOP_LYRIC_LOCKED = "desktop_lyric_locked"
+    private const val KEY_DESKTOP_LYRIC_FONT_SIZE = "desktop_lyric_font_size"
+    private const val KEY_DESKTOP_LYRIC_OPACITY = "desktop_lyric_opacity"
+    private const val KEY_DESKTOP_LYRIC_BG = "desktop_lyric_background"
+    private const val KEY_DESKTOP_LYRIC_BG_OPACITY = "desktop_lyric_bg_opacity"
+    private const val KEY_DESKTOP_LYRIC_CORNER = "desktop_lyric_corner_radius"
+    private const val KEY_DESKTOP_LYRIC_WIDTH = "desktop_lyric_width_percent"
+    private const val KEY_DESKTOP_LYRIC_TEXT_COLOR = "desktop_lyric_text_color"
+    private const val KEY_DESKTOP_LYRIC_WEIGHT = "desktop_lyric_font_weight"
+    private const val KEY_DESKTOP_LYRIC_ALIGN = "desktop_lyric_align"
+    private const val KEY_DESKTOP_LYRIC_GRADIENT = "desktop_lyric_gradient"
+    private const val KEY_DESKTOP_LYRIC_GRADIENT_END = "desktop_lyric_gradient_end"
+    private const val KEY_DESKTOP_LYRIC_GRADIENT_VERTICAL = "desktop_lyric_gradient_vertical"
+    private const val KEY_DESKTOP_LYRIC_TRANSLATION = "desktop_lyric_translation_mode"
+    private const val KEY_DESKTOP_LYRIC_CONTEXT_BEFORE = "desktop_lyric_context_before"
+    private const val KEY_DESKTOP_LYRIC_CONTEXT_AFTER = "desktop_lyric_context_after"
+    private const val KEY_DESKTOP_LYRIC_AUTO_HIDE = "desktop_lyric_auto_hide_menu"
+    private const val KEY_DESKTOP_LYRIC_CLICK_THROUGH = "desktop_lyric_click_through"
     private const val KEY_TITLE_CENTERED = "title_centered"
     private const val KEY_LYRIC_TRANSLATION = "lyric_translation"
     private const val KEY_PLAY_BAR_LYRICS = "play_bar_lyrics"
@@ -70,6 +91,8 @@ object MusicLibrary {
     private const val KEY_ADVANCED_MATERIAL_MODE = "advanced_material_mode"
     private const val KEY_EQUALIZER_BAND_PREFIX = "equalizer_band_"
     private const val KEY_EQUALIZER_PRESET = "equalizer_preset"
+    private const val KEY_EQUALIZER_BAND_COUNT_MARKER = "equalizer_band_count_marker"
+    private const val KEY_AUTO_EQ_PROFILE = "auto_eq_profile"
     private const val KEY_KARAOKE_ENABLED = "karaoke_enabled"
     private const val KEY_KARAOKE_STRENGTH = "karaoke_strength"
     private const val KEY_ADVANCED_EFFECTS_ENABLED = "advanced_effects_enabled"
@@ -327,6 +350,29 @@ object MusicLibrary {
         return migrated
     }
 
+    /** 读取 EQ 增益；旧版 10 段配置一次性迁移到 32 段，避免频段错位。 */
+    private fun loadEqualizerGains(): List<Float> {
+        val count = MusicSettings.EQUALIZER_BAND_COUNT
+        val legacy = (0 until 10).map { band ->
+            prefs.getFloat(keyEqualizerBand(band), 0f)
+        }
+        val migrated = if (prefs.getInt(KEY_EQUALIZER_BAND_COUNT_MARKER, 0) == count) {
+            List(count) { band ->
+                prefs.getFloat(keyEqualizerBand(band), 0f)
+                    .coerceIn(-MusicSettings.EQUALIZER_GAIN_LIMIT, MusicSettings.EQUALIZER_GAIN_LIMIT)
+            }
+        } else {
+            MusicSettings.resampleLegacyEqualizerGains(legacy)
+        }
+        if (prefs.getInt(KEY_EQUALIZER_BAND_COUNT_MARKER, 0) != count) {
+            prefs.edit().apply {
+                migrated.forEachIndexed { band, gain -> putFloat(keyEqualizerBand(band), gain) }
+                putInt(KEY_EQUALIZER_BAND_COUNT_MARKER, count)
+            }.apply()
+        }
+        return migrated
+    }
+
     private fun loadSettings(): MusicSettings = MusicSettings(
         quality = AudioQuality.entries.firstOrNull { it.br == prefs.getInt(KEY_QUALITY, 192) }
             ?: AudioQuality.HIGH,
@@ -349,6 +395,31 @@ object MusicLibrary {
             prefs.getInt(KEY_LYRIC_FONT_WEIGHT, MusicSettings.LYRIC_FONT_WEIGHT_DEFAULT),
         ),
         dropEmptyLyricLines = prefs.getBoolean(KEY_DROP_EMPTY_LYRIC_LINES, true),
+        desktopLyricEnabled = prefs.getBoolean(KEY_DESKTOP_LYRIC_ENABLED, false),
+        desktopLyricLocked = prefs.getBoolean(KEY_DESKTOP_LYRIC_LOCKED, false),
+        desktopLyricFontSize = prefs.getFloat(KEY_DESKTOP_LYRIC_FONT_SIZE, 20f).coerceIn(10f, 34f),
+        desktopLyricOpacity = prefs.getFloat(KEY_DESKTOP_LYRIC_OPACITY, 1f).coerceIn(0.35f, 1f),
+        desktopLyricBackground = prefs.getString(KEY_DESKTOP_LYRIC_BG, "transparent")
+            ?.takeIf { it in setOf("transparent", "low", "medium", "high") } ?: "transparent",
+        desktopLyricBackgroundOpacity = prefs.getInt(KEY_DESKTOP_LYRIC_BG_OPACITY, 60).coerceIn(10, 90),
+        desktopLyricCornerRadius = prefs.getInt(KEY_DESKTOP_LYRIC_CORNER, 18).coerceIn(0, 32),
+        desktopLyricWidthPercent = prefs.getInt(KEY_DESKTOP_LYRIC_WIDTH, 90).coerceIn(40, 100),
+        desktopLyricTextColor = prefs.getString(KEY_DESKTOP_LYRIC_TEXT_COLOR, "#F4F6FA")
+            ?.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#F4F6FA",
+        desktopLyricFontWeight = prefs.getInt(KEY_DESKTOP_LYRIC_WEIGHT, 400)
+            .takeIf { it in setOf(300, 400, 500, 600, 700, 800) } ?: 400,
+        desktopLyricAlign = prefs.getString(KEY_DESKTOP_LYRIC_ALIGN, "center")
+            ?.takeIf { it in setOf("center", "left", "right") } ?: "center",
+        desktopLyricGradient = prefs.getBoolean(KEY_DESKTOP_LYRIC_GRADIENT, false),
+        desktopLyricGradientEnd = prefs.getString(KEY_DESKTOP_LYRIC_GRADIENT_END, "#9FD8FF")
+            ?.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#9FD8FF",
+        desktopLyricGradientVertical = prefs.getBoolean(KEY_DESKTOP_LYRIC_GRADIENT_VERTICAL, false),
+        desktopLyricTranslationMode = prefs.getString(KEY_DESKTOP_LYRIC_TRANSLATION, "bilingual")
+            ?.takeIf { it in setOf("original", "bilingual", "translated") } ?: "bilingual",
+        desktopLyricContextBefore = prefs.getInt(KEY_DESKTOP_LYRIC_CONTEXT_BEFORE, 0).coerceIn(0, 2),
+        desktopLyricContextAfter = prefs.getInt(KEY_DESKTOP_LYRIC_CONTEXT_AFTER, 1).coerceIn(0, 2),
+        desktopLyricAutoHideMenu = prefs.getBoolean(KEY_DESKTOP_LYRIC_AUTO_HIDE, true),
+        desktopLyricClickThrough = prefs.getBoolean(KEY_DESKTOP_LYRIC_CLICK_THROUGH, false),
         titleCentered = prefs.getBoolean(KEY_TITLE_CENTERED, true),
         showLyricsTranslation = prefs.getBoolean(KEY_LYRIC_TRANSLATION, true),
         playBarLyrics = prefs.getBoolean(KEY_PLAY_BAR_LYRICS, false),
@@ -359,12 +430,10 @@ object MusicLibrary {
             ?.takeIf { it in MusicSettings.DYNAMIC_COLOR_SOURCES }
             ?: MusicSettings.DYNAMIC_COLOR_SOURCE_ARTWORK,
         predictiveBack = prefs.getBoolean(KEY_PREDICTIVE_BACK, false),
-        equalizerGains = List(MusicSettings.EQUALIZER_BAND_COUNT) { band ->
-            prefs.getFloat(keyEqualizerBand(band), 0f)
-                .coerceIn(-MusicSettings.EQUALIZER_GAIN_LIMIT, MusicSettings.EQUALIZER_GAIN_LIMIT)
-        },
+        equalizerGains = loadEqualizerGains(),
         equalizerPreset = prefs.getInt(KEY_EQUALIZER_PRESET, MusicSettings.EQUALIZER_PRESET_CUSTOM)
             .coerceIn(0, MusicSettings.EQUALIZER_PRESET_TABS.lastIndex),
+        autoEqProfileName = prefs.getString(KEY_AUTO_EQ_PROFILE, null).orEmpty(),
         karaokeEnabled = prefs.getBoolean(KEY_KARAOKE_ENABLED, false),
         karaokeStrength = prefs.getFloat(KEY_KARAOKE_STRENGTH, MusicSettings.KARAOKE_STRENGTH_DEFAULT)
             .coerceIn(0f, 1f),
@@ -552,10 +621,12 @@ object MusicLibrary {
         _settings.value = _settings.value.copy(
             equalizerGains = updated,
             equalizerPreset = MusicSettings.EQUALIZER_PRESET_CUSTOM,
+            autoEqProfileName = "",
         )
         prefs.edit()
             .putFloat(keyEqualizerBand(band), snapped)
             .putInt(KEY_EQUALIZER_PRESET, MusicSettings.EQUALIZER_PRESET_CUSTOM)
+            .putString(KEY_AUTO_EQ_PROFILE, "")
             .apply()
     }
 
@@ -566,26 +637,48 @@ object MusicLibrary {
         if (gains == null) {
             _settings.value = _settings.value.copy(
                 equalizerPreset = MusicSettings.EQUALIZER_PRESET_CUSTOM,
+                autoEqProfileName = "",
             )
             editor.putInt(KEY_EQUALIZER_PRESET, MusicSettings.EQUALIZER_PRESET_CUSTOM)
         } else {
-            _settings.value = _settings.value.copy(equalizerGains = gains, equalizerPreset = index)
+            _settings.value = _settings.value.copy(
+                equalizerGains = gains,
+                equalizerPreset = index,
+                autoEqProfileName = "",
+            )
             gains.forEachIndexed { band, gain -> editor.putFloat(keyEqualizerBand(band), gain) }
             editor.putInt(KEY_EQUALIZER_PRESET, index)
         }
+        editor.putString(KEY_AUTO_EQ_PROFILE, "")
         editor.apply()
+    }
+
+    fun applyAutoEqProfile(profileName: String, gains: List<Float>) {
+        if (gains.size != MusicSettings.EQUALIZER_BAND_COUNT) return
+        val editor = prefs.edit()
+        gains.forEachIndexed { band, gain -> editor.putFloat(keyEqualizerBand(band), gain) }
+        editor.putInt(KEY_EQUALIZER_PRESET, MusicSettings.EQUALIZER_PRESET_CUSTOM)
+        editor.putString(KEY_AUTO_EQ_PROFILE, profileName)
+        editor.apply()
+        _settings.value = _settings.value.copy(
+            equalizerGains = gains,
+            equalizerPreset = MusicSettings.EQUALIZER_PRESET_CUSTOM,
+            autoEqProfileName = profileName,
+        )
     }
 
     fun resetEqualizer() {
         _settings.value = _settings.value.copy(
             equalizerGains = List(MusicSettings.EQUALIZER_BAND_COUNT) { 0f },
             equalizerPreset = MusicSettings.EQUALIZER_PRESET_CUSTOM,
+            autoEqProfileName = "",
         )
         val editor = prefs.edit()
         repeat(MusicSettings.EQUALIZER_BAND_COUNT) { band ->
             editor.remove(keyEqualizerBand(band))
         }
         editor.putInt(KEY_EQUALIZER_PRESET, MusicSettings.EQUALIZER_PRESET_CUSTOM)
+        editor.putString(KEY_AUTO_EQ_PROFILE, "")
         editor.apply()
     }
 
@@ -720,6 +813,122 @@ object MusicLibrary {
         _settings.value = _settings.value.copy(dropEmptyLyricLines = enabled)
         prefs.edit().putBoolean(KEY_DROP_EMPTY_LYRIC_LINES, enabled).apply()
         PlaybackController.refreshLiveLyric()
+    }
+
+    fun setDesktopLyricEnabled(enabled: Boolean) {
+        _settings.value = _settings.value.copy(desktopLyricEnabled = enabled)
+        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_ENABLED, enabled).apply()
+        if (enabled) PlaybackController.refreshLiveLyric()
+        DesktopLyricService.sync(MegurineApp.instance, enabled)
+    }
+
+    fun setDesktopLyricLocked(locked: Boolean) {
+        _settings.value = _settings.value.copy(desktopLyricLocked = locked)
+        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_LOCKED, locked).apply()
+    }
+
+    fun setDesktopLyricFontSize(size: Float) {
+        val v = size.coerceIn(10f, 34f)
+        _settings.value = _settings.value.copy(desktopLyricFontSize = v)
+        prefs.edit().putFloat(KEY_DESKTOP_LYRIC_FONT_SIZE, v).apply()
+    }
+
+    fun setDesktopLyricOpacity(opacity: Float) {
+        val v = opacity.coerceIn(0.35f, 1f)
+        _settings.value = _settings.value.copy(desktopLyricOpacity = v)
+        prefs.edit().putFloat(KEY_DESKTOP_LYRIC_OPACITY, v).apply()
+    }
+
+    fun resetDesktopLyricPosition() {
+        MegurineApp.instance.getSharedPreferences("megurine_desktop_lyric_overlay", Context.MODE_PRIVATE)
+            .edit().remove("compact_x_v1").remove("compact_y_v1").apply()
+        DesktopLyricService.resetPosition()
+    }
+
+    fun setDesktopLyricBackground(mode: String) {
+        val v = mode.takeIf { it in setOf("transparent", "low", "medium", "high") } ?: "transparent"
+        _settings.value = _settings.value.copy(desktopLyricBackground = v)
+        prefs.edit().putString(KEY_DESKTOP_LYRIC_BG, v).apply()
+    }
+
+    fun setDesktopLyricBackgroundOpacity(value: Int) {
+        val v = value.coerceIn(10, 90)
+        _settings.value = _settings.value.copy(desktopLyricBackgroundOpacity = v)
+        prefs.edit().putInt(KEY_DESKTOP_LYRIC_BG_OPACITY, v).apply()
+    }
+
+    fun setDesktopLyricCornerRadius(value: Int) {
+        val v = value.coerceIn(0, 32)
+        _settings.value = _settings.value.copy(desktopLyricCornerRadius = v)
+        prefs.edit().putInt(KEY_DESKTOP_LYRIC_CORNER, v).apply()
+    }
+
+    fun setDesktopLyricWidthPercent(value: Int) {
+        val v = value.coerceIn(40, 100)
+        _settings.value = _settings.value.copy(desktopLyricWidthPercent = v)
+        prefs.edit().putInt(KEY_DESKTOP_LYRIC_WIDTH, v).apply()
+    }
+
+    fun setDesktopLyricTextColor(color: String) {
+        val v = color.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#F4F6FA"
+        _settings.value = _settings.value.copy(desktopLyricTextColor = v)
+        prefs.edit().putString(KEY_DESKTOP_LYRIC_TEXT_COLOR, v).apply()
+    }
+
+    fun setDesktopLyricFontWeight(weight: Int) {
+        val v = weight.takeIf { it in setOf(300, 400, 500, 600, 700, 800) } ?: 400
+        _settings.value = _settings.value.copy(desktopLyricFontWeight = v)
+        prefs.edit().putInt(KEY_DESKTOP_LYRIC_WEIGHT, v).apply()
+    }
+
+    fun setDesktopLyricAlign(align: String) {
+        val v = align.takeIf { it in setOf("center", "left", "right") } ?: "center"
+        _settings.value = _settings.value.copy(desktopLyricAlign = v)
+        prefs.edit().putString(KEY_DESKTOP_LYRIC_ALIGN, v).apply()
+    }
+
+    fun setDesktopLyricGradient(enabled: Boolean) {
+        _settings.value = _settings.value.copy(desktopLyricGradient = enabled)
+        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_GRADIENT, enabled).apply()
+    }
+
+    fun setDesktopLyricGradientEnd(color: String) {
+        val v = color.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#9FD8FF"
+        _settings.value = _settings.value.copy(desktopLyricGradientEnd = v)
+        prefs.edit().putString(KEY_DESKTOP_LYRIC_GRADIENT_END, v).apply()
+    }
+
+    fun setDesktopLyricGradientVertical(enabled: Boolean) {
+        _settings.value = _settings.value.copy(desktopLyricGradientVertical = enabled)
+        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_GRADIENT_VERTICAL, enabled).apply()
+    }
+
+    fun setDesktopLyricTranslationMode(mode: String) {
+        val v = mode.takeIf { it in setOf("original", "bilingual", "translated") } ?: "bilingual"
+        _settings.value = _settings.value.copy(desktopLyricTranslationMode = v)
+        prefs.edit().putString(KEY_DESKTOP_LYRIC_TRANSLATION, v).apply()
+    }
+
+    fun setDesktopLyricContextBefore(count: Int) {
+        val v = count.coerceIn(0, 2)
+        _settings.value = _settings.value.copy(desktopLyricContextBefore = v)
+        prefs.edit().putInt(KEY_DESKTOP_LYRIC_CONTEXT_BEFORE, v).apply()
+    }
+
+    fun setDesktopLyricContextAfter(count: Int) {
+        val v = count.coerceIn(0, 2)
+        _settings.value = _settings.value.copy(desktopLyricContextAfter = v)
+        prefs.edit().putInt(KEY_DESKTOP_LYRIC_CONTEXT_AFTER, v).apply()
+    }
+
+    fun setDesktopLyricAutoHideMenu(enabled: Boolean) {
+        _settings.value = _settings.value.copy(desktopLyricAutoHideMenu = enabled)
+        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_AUTO_HIDE, enabled).apply()
+    }
+
+    fun setDesktopLyricClickThrough(enabled: Boolean) {
+        _settings.value = _settings.value.copy(desktopLyricClickThrough = enabled)
+        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_CLICK_THROUGH, enabled).apply()
     }
 
     fun setTitleCentered(centered: Boolean) {

@@ -18,6 +18,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
@@ -94,6 +98,20 @@ fun GlassTopBarBand(
     modifier: Modifier = Modifier,
 ) {
     val surface = MiuixTheme.colorScheme.surface
+    // 顶栏收起后模糊带覆盖在歌曲列表上方，必须消费未被顶栏按钮用掉的触摸，
+    // 否则点击模糊区域会穿透到后面的歌曲（曲库页的 GlassTopAppBar 自带拦截）。
+    val active by remember(strength) { derivedStateOf { strength() > 0.01f } }
+    val blockThroughClicks = Modifier.pointerInput(active) {
+        if (!active) return@pointerInput
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = true)
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                event.changes.forEach { it.consume() }
+                if (event.changes.none { it.pressed }) break
+            }
+        }
+    }
     if (advanced) {
         val blendColors = remember(surface) {
             listOf(BlendColorEntry(surface.copy(alpha = 0.3f)))
@@ -102,9 +120,9 @@ fun GlassTopBarBand(
         val gradient = remember {
             ProgressiveBlur.Top.copy(curve = GlassTopBarBandDefaults.Curve)
         }
-        val active by remember(strength) { derivedStateOf { strength() > 0.01f } }
         Box(
             modifier = modifier
+                .then(blockThroughClicks)
                 .graphicsLayer { alpha = strength().coerceIn(0f, 1f) }
                 .progressiveTextureBlur(
                     backdrop = backdrop,
@@ -119,6 +137,7 @@ fun GlassTopBarBand(
         val brush = GlassTopBarBandDefaults.fallbackBrush(surface)
         Box(
             modifier = modifier
+                .then(blockThroughClicks)
                 .graphicsLayer { alpha = strength().coerceIn(0f, 1f) }
                 .drawWithContent { drawRect(brush = brush) },
         )

@@ -153,6 +153,12 @@ private fun resolvePlaybackOutput(context: Context): PlaybackOutputDevice {
     }
 }
 
+internal fun PlaybackOutputDevice.labelText(): String = when (this) {
+    PlaybackOutputDevice.BuiltIn -> "本机"
+    is PlaybackOutputDevice.Headphones -> name.ifBlank { "耳机" }
+    is PlaybackOutputDevice.Speaker -> name.ifBlank { "扬声器" }
+}
+
 @Composable
 internal fun rememberPlaybackOutputDevice(): PlaybackOutputDevice {
     val context = LocalContext.current

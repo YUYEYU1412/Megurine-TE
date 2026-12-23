@@ -7,6 +7,7 @@ import moe.megurine.music.music.store.CoverOverrideStore
 import moe.megurine.music.music.store.DetailMetaCache
 import moe.megurine.music.music.playback.FairMemoryGuard
 import moe.megurine.music.music.store.HiddenLibrary
+import moe.megurine.music.music.lyrics.desktop.DesktopLyricService
 import moe.megurine.music.music.lyrics.LiveLyricNotifier
 import moe.megurine.music.music.store.LocalLibrary
 import moe.megurine.music.music.lyrics.LyricoPlugins
@@ -36,6 +37,7 @@ class MegurineApp : Application() {
         AudioFocusMonitor.init(this)
         FairMemoryGuard.init(this)
         LiveLyricNotifier.init(this)
+        DesktopLyricService.sync(this)
         SuperIslandNotifier.init(this)
     }
 

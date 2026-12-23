@@ -106,6 +106,7 @@ internal class MainAppState(
             is MusicRoute.Wallpaper -> target.copy(navId = ++routeSeq)
             is MusicRoute.PlayerSettings -> target.copy(navId = ++routeSeq)
             is MusicRoute.LyricsSettings -> target.copy(navId = ++routeSeq)
+            is MusicRoute.DesktopLyricSettings -> target.copy(navId = ++routeSeq)
             is MusicRoute.PlaybackSettings -> target.copy(navId = ++routeSeq)
             is MusicRoute.Equalizer -> target.copy(navId = ++routeSeq)
             is MusicRoute.SourceSettings -> target.copy(navId = ++routeSeq)

@@ -7,6 +7,7 @@ import moe.megurine.music.music.api.WebDavApi
 import moe.megurine.music.music.plugin.MusicFreePlatforms
 import moe.megurine.music.music.plugin.MusicFreePluginStore
 import moe.megurine.music.music.plugin.MusicFreeRuntime
+import kotlin.math.roundToInt
 
 data class Song(
     val id: String,
@@ -185,6 +186,29 @@ data class MusicSettings(
     val lyricFontWeight: Int = LYRIC_FONT_WEIGHT_DEFAULT,
 
     val dropEmptyLyricLines: Boolean = true,
+    /** 桌面歌词开关。 */
+    val desktopLyricEnabled: Boolean = false,
+    /** 桌面歌词锁定（锁定后仅保留歌词，长按歌词解锁）。 */
+    val desktopLyricLocked: Boolean = false,
+    val desktopLyricFontSize: Float = 20f,
+    val desktopLyricOpacity: Float = 1f,
+    /** 桌面歌词外观（移植自 lyrics-android）——背景模式 transparent / low / medium / high。 */
+    val desktopLyricBackground: String = "transparent",
+    val desktopLyricBackgroundOpacity: Int = 60,
+    val desktopLyricCornerRadius: Int = 18,
+    val desktopLyricWidthPercent: Int = 90,
+    val desktopLyricTextColor: String = "#F4F6FA",
+    val desktopLyricFontWeight: Int = 400,
+    val desktopLyricAlign: String = "center",
+    val desktopLyricGradient: Boolean = false,
+    val desktopLyricGradientEnd: String = "#9FD8FF",
+    val desktopLyricGradientVertical: Boolean = false,
+    val desktopLyricTranslationMode: String = "bilingual",
+    val desktopLyricContextBefore: Int = 0,
+    val desktopLyricContextAfter: Int = 1,
+    val desktopLyricAutoHideMenu: Boolean = true,
+    /** 锁定时点击穿透（与长按解锁互斥，开启后从通知栏/设置页解锁）。 */
+    val desktopLyricClickThrough: Boolean = false,
     val titleCentered: Boolean = true,
     val showLyricsTranslation: Boolean = true,
     // 日语歌词罗马音三态（椒盐式设置项「日语歌词罗马音」）："off" / "auto" / "on"。
@@ -204,6 +228,8 @@ data class MusicSettings(
     val equalizerGains: List<Float> = List(EQUALIZER_BAND_COUNT) { 0f },
 
     val equalizerPreset: Int = 0,
+    /** 当前应用的 AutoEQ 耳机补偿曲线名（空表示未应用）。 */
+    val autoEqProfileName: String = "",
 
     val karaokeEnabled: Boolean = false,
     val karaokeStrength: Float = KARAOKE_STRENGTH_DEFAULT,
@@ -300,6 +326,7 @@ data class MusicSettings(
             "网络",
             "影视",
             "民谣",
+            "爵士",
             "电音",
             "摇滚",
             "说唱",
@@ -307,9 +334,34 @@ data class MusicSettings(
             "怀旧",
         )
 
-        const val EQUALIZER_BAND_COUNT = 10
-        const val EQUALIZER_GAIN_LIMIT = 6f
+        const val EQUALIZER_BAND_COUNT = 32
+        const val EQUALIZER_GAIN_LIMIT = 12f
         const val EQUALIZER_GAIN_STEP = 0.5f
+        /** 32 段对数频点：20Hz ~ 20kHz（1/31 十倍频程间隔）。 */
+        val EQUALIZER_FREQUENCIES: List<Int> = List(EQUALIZER_BAND_COUNT) { band ->
+            (20.0 * Math.pow(1000.0, band / (EQUALIZER_BAND_COUNT - 1).toDouble())).roundToInt()
+        }
+        private val LEGACY_EQ_FREQUENCIES = listOf(141.0, 234.0, 469.0, 844.0, 1300.0, 2200.0, 3700.0, 5800.0, 9000.0, 13800.0)
+        /** 旧版 10 段增益迁移到 32 段（在对数频率域线性插值）。 */
+        fun resampleLegacyEqualizerGains(values: List<Float>): List<Float> {
+            if (values.size == EQUALIZER_BAND_COUNT) return values
+            if (values.size != LEGACY_EQ_FREQUENCIES.size) return List(EQUALIZER_BAND_COUNT) { 0f }
+            return EQUALIZER_FREQUENCIES.map { freq ->
+                val f = freq.toDouble()
+                val index = when {
+                    f <= LEGACY_EQ_FREQUENCIES.first() -> 0
+                    f >= LEGACY_EQ_FREQUENCIES.last() -> LEGACY_EQ_FREQUENCIES.lastIndex - 1
+                    else -> (0 until LEGACY_EQ_FREQUENCIES.lastIndex).first {
+                        f <= LEGACY_EQ_FREQUENCIES[it + 1]
+                    }
+                }
+                val lo = LEGACY_EQ_FREQUENCIES[index]
+                val hi = LEGACY_EQ_FREQUENCIES[index + 1]
+                val ratio = ((Math.log(f) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)))
+                    .coerceIn(0.0, 1.0)
+                ((values[index] * (1 - ratio) + values[index + 1] * ratio) * 2).toInt() / 2f
+            }
+        }
         const val EQUALIZER_PRESET_CUSTOM = 0
         const val KARAOKE_STRENGTH_DEFAULT = 0.85f
         val ADVANCED_EFFECT_TITLES = listOf(
@@ -331,7 +383,7 @@ data class MusicSettings(
             "电子音乐",
             "金属",
         )
-        val EQUALIZER_PRESETS: Map<String, List<Float>> = mapOf(
+        private val LEGACY_EQUALIZER_PRESETS: Map<String, List<Float>> = mapOf(
             "摇滚" to listOf(4f, 1f, -2f, 0f, 0f, -2f, 0f, -2f, 1f, 4f),
             "爵士" to listOf(0f, 0f, 0f, -1f, -1f, -3f, 0f, 0f, 0f, 0f),
             "流行" to listOf(-2f, 0f, -5f, -1f, 0f, 0f, 0f, -3f, 0f, 0f),
@@ -341,6 +393,8 @@ data class MusicSettings(
             "电子音乐" to listOf(3f, 1f, -1f, 0f, 0f, -3f, 0f, 0f, 0f, 0f),
             "金属" to listOf(2f, 0f, 0f, -1f, -1f, -4f, 0f, 0f, 0f, 0f),
         )
+        val EQUALIZER_PRESETS: Map<String, List<Float>> =
+            LEGACY_EQUALIZER_PRESETS.mapValues { (_, gains) -> resampleLegacyEqualizerGains(gains) }
 
         val BUFFER_WAIT_OPTIONS = listOf(5, 10, 15, 20, 25, 30)
         val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.5f, 2f)

@@ -111,7 +111,7 @@ internal fun ImmersivePlayerLayout(
         val screenHeightPx = constraints.maxHeight.toFloat()
 
         val screenHeight = maxHeight
-        val coverSide = maxOf(maxWidth, screenHeight * 0.5f)
+        val coverSide = minOf(maxWidth, screenHeight)
         val coverSidePx = with(density) { coverSide.toPx() }
 
         val itemInset = PageSideInset + PlayerSpacing.ProgressSideInset

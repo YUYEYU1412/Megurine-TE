@@ -21,7 +21,7 @@ class IslandShareNotificationProvider(context: Context) : MediaNotification.Prov
     private val delegate = DefaultMediaNotificationProvider(context).apply {
         // 锁屏/通知媒体卡片封面右下角的应用角标改用 app 的圆形均衡器图标，
         // 而不是 media3 默认的白色音符。
-        setSmallIcon(moe.megurine.music.R.drawable.ic_notification_lyric)
+        setSmallIcon(moe.megurine.music.R.drawable.ic_notification)
     }
 
     override fun createNotification(

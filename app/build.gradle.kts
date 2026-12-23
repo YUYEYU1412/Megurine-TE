@@ -76,6 +76,11 @@ android {
         }
     }
     packaging {
+        //  dex 压缩：AGP 9 默认 STORE 不压缩；启用 legacy 后 deflate 压缩，
+        //  安装包更小（约省 2MB），适合 GitHub 直接分发。仅影响下载体积，不影响功能。
+        dex {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "META-INF/CONTRIBUTORS.md"

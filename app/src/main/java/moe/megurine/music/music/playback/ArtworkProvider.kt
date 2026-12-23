@@ -27,6 +27,7 @@ class ArtworkProvider : ContentProvider() {
 
         internal fun clearFailures() {
             failed.clear()
+            LocalArtwork.clearMissing()
         }
 
         fun artworkUri(url: String, size: Int = 1200): Uri? {
@@ -53,6 +54,24 @@ class ArtworkProvider : ContentProvider() {
         fun artworkUri(song: Song, size: Int = 1200): Uri? {
             val override = CoverOverrideStore.get(song)
             return artworkUri(override.ifBlank { song.cover.ifBlank { song.picId } }, size)
+        }
+
+        /** 无封面时给系统媒体卡片使用的内置占位封面，避免回退成 app 图标。 */
+        fun placeholderUri(): Uri = Uri.Builder()
+            .scheme("content")
+            .authority(AUTHORITY)
+            .appendPath("placeholder")
+            .build()
+
+        private fun placeholderFile(context: Context): File? {
+            val target = File(fileDir(context), "placeholder.png")
+            if (target.isFile && target.length() > 0L) return target
+            return runCatching {
+                context.assets.open("cover_placeholder.png").use { input ->
+                    target.outputStream().use { input.copyTo(it) }
+                }
+                target
+            }.getOrNull()
         }
 
         private fun fileDir(context: Context): File =
@@ -138,9 +157,19 @@ class ArtworkProvider : ContentProvider() {
     override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor? {
         if (mode != "r") return null
         val context = context ?: return null
+        if (uri.path == "/placeholder" || uri.lastPathSegment == "placeholder") {
+            val file = placeholderFile(context) ?: return null
+            return runCatching {
+                AssetFileDescriptor(
+                    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY),
+                    0, file.length(),
+                )
+            }.getOrNull()
+        }
         if (uri.path == "/local" || uri.lastPathSegment == "local") {
             val src = uri.getQueryParameter("src") ?: return null
-            val file = LocalArtwork.fileFor(context, src) ?: return null
+            // 无内嵌封面时回退到内置占位图，系统媒体卡片才不会退化成 app 图标。
+            val file = LocalArtwork.fileFor(context, src) ?: placeholderFile(context) ?: return null
             return runCatching {
                 AssetFileDescriptor(
                     ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY),

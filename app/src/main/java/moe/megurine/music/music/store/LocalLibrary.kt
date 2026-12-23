@@ -1,14 +1,20 @@
 package moe.megurine.music.music.store
 import android.content.ContentUris
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -154,10 +160,9 @@ object LocalLibrary {
     private fun restoreLocalFileMetadata(app: Context, song: Song): Song {
         val uri = runCatching { Uri.parse(song.localUri) }.getOrNull() ?: return song
         var result = song
-        // 旧缓存兼容：WAV 尾部 id3 标签在旧版本只读头部，歌名存成文件名、歌手存成「未知」。
-        // 以「歌手未知」为触发条件，用 jaudiotagger 重读并修正。
+        // 旧缓存兼容：标签缺失（歌手未知）时用真实容器格式重读并修正。
         if (result.artists.firstOrNull() == UNKNOWN) {
-            readTagsFromUriViaTemp(app, uri)?.let { tags ->
+            readTagsFromUri(app, uri, extOfUri(app, uri))?.let { tags ->
                 if (!tags.title.isNullOrBlank() || !tags.artist.isNullOrBlank()) {
                     result = result.copy(
                         name = clean(tags.title) ?: result.name,
@@ -301,10 +306,10 @@ object LocalLibrary {
                     ?: displayName.substringBeforeLast('.', displayName).ifBlank { "未知歌曲" }
                 var artist = clean(if (artistCol >= 0) c.getString(artistCol) else null)
                 var album = clean(if (albumCol >= 0) c.getString(albumCol) else null)
-                // MediaScanner 读不到 WAV 尾部 id3 chunk，MediaStore 里 title 退化成文件名、
-                // artist 是 <unknown>。标签明显缺失时用 jaudiotagger 从文件重读覆盖。
+                // MediaScanner 读不到部分标签（如 UTF-16 TPE1、WAV 尾部 id3 chunk），
+                // MediaStore 里 artist 是 <unknown>。标签明显缺失时直接从文件重读覆盖。
                 if (artist.isNullOrBlank()) {
-                    readTagsFromUriViaTemp(app, uri)?.let { real ->
+                    readTagsFromUri(app, uri, displayName.substringAfterLast('.', ""))?.let { real ->
                         if (!real.artist.isNullOrBlank()) {
                             artist = clean(real.artist)
                             title = clean(real.title) ?: title
@@ -412,17 +417,7 @@ object LocalLibrary {
         folderPath: String = "",
     ): Song? {
         val ext = displayName.substringAfterLast('.', "")
-        // WAV 标签在文件尾部，且 content:// 在 scoped storage 下拿不到真实路径：
-        // 复制到临时文件后交给 LocalTagReader.readFile（内部对 WAV 走 jaudiotagger）。
-        val tags = if (ext.equals("wav", ignoreCase = true)) {
-            readTagsFromUriViaTemp(app, uri)
-        } else {
-            runCatching {
-                app.contentResolver.openInputStream(uri)?.use { input ->
-                    LocalTagReader.read(input.readNBytes(512 * 1024), ext)
-                }
-            }.getOrNull()
-        }
+        val tags = readTagsFromUri(app, uri, ext)
 
         var duration = 0L
         var props = AudioProps(0, 0, 0)
@@ -531,8 +526,15 @@ object LocalLibrary {
         }.let {}
     }
 
-    /** 把 content:// 流复制到临时文件，再用 jaudiotagger 读尾部 id3 标签。 */
-    private fun readTagsFromUriViaTemp(app: Context, uri: Uri): BasicTags? {
+    /** 从 content:// 读取真实标签：WAV 标签在尾部需落地临时文件，其余容器只读头部即可。 */
+    private fun readTagsFromUri(app: Context, uri: Uri, ext: String): BasicTags? {
+        if (!ext.equals("wav", ignoreCase = true)) {
+            return runCatching {
+                app.contentResolver.openInputStream(uri)?.use { input ->
+                    LocalTagReader.read(input.readNBytes(LocalTagReader.HEAD_LIMIT), ext)
+                }
+            }.getOrNull()
+        }
         val temp = File(app.cacheDir, "megurine_scan_wav_${System.nanoTime()}.wav")
         return try {
             app.contentResolver.openInputStream(uri)?.use { input ->
@@ -544,6 +546,15 @@ object LocalLibrary {
         } finally {
             runCatching { temp.delete() }.let {}
         }
+    }
+
+    private fun extOfUri(app: Context, uri: Uri): String {
+        val name = runCatching {
+            app.contentResolver.query(
+                uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null,
+            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull() ?: uri.lastPathSegment
+        return name.orEmpty().substringAfterLast('.', "")
     }
 
     private fun persist(app: Context, list: List<Song>) {
@@ -570,6 +581,16 @@ internal object LocalArtwork {
     private const val DIR = "local_art"
     private const val MAX_FILES = 512
     private const val MAX_BYTES = 96L * 1024 * 1024
+    private const val ART_MAX_BYTES = 24 * 1024 * 1024
+    private const val ID3_HEAD_LIMIT = 24 * 1024 * 1024
+    private const val NORMALIZED_MAX_EDGE = 1024
+
+    /** 无封面歌曲的负缓存，避免切歌/刷新时反复解析整个文件。 */
+    private val missing = ConcurrentHashMap.newKeySet<String>()
+
+    fun clearMissing() {
+        missing.clear()
+    }
 
     fun uriFor(localUri: String): String =
         if (localUri.isBlank()) "" else PREFIX + Uri.encode(localUri)
@@ -583,14 +604,20 @@ internal object LocalArtwork {
     fun fileFor(context: Context, url: String): File? {
         val localUri = Uri.decode(url.removePrefix(PREFIX))
         if (localUri.isBlank()) return null
+        if (missing.contains(localUri)) return null
         val dir = File(context.cacheDir, DIR).apply { if (!exists()) mkdirs() }
         val target = File(dir, digest(localUri) + ".img")
         if (target.isFile && target.length() >= 1024L) {
             runCatching { target.setLastModified(System.currentTimeMillis()) }.let {}
             return target
         }
-        val bytes = extract(context, localUri) ?: return null
-        if (runCatching { target.writeBytes(bytes) }.isFailure) return null
+        val bytes = extract(context, localUri)
+        if (bytes == null) {
+            missing.add(localUri)
+            return null
+        }
+        val normalized = normalizeImage(bytes)
+        if (runCatching { target.writeBytes(normalized) }.isFailure) return null
         prune(dir)
         return target
     }
@@ -616,16 +643,178 @@ internal object LocalArtwork {
                 runCatching { retriever.release() }.let {}
             }
         }.getOrNull()
-        val primary = viaRetriever?.takeIf { it.size in 1024..(8 * 1024 * 1024) }
-        if (primary != null) return primary
+        if (isValidArtwork(viaRetriever)) return viaRetriever
 
-        // 兜底 1：WAV 尾部「ID3 」chunk 的 APIC。content:// uri 不含 .wav 扩展名，
+        // 兜底 1：直读 MP3 头部 ID3v2 APIC（Android 的 MediaMetadataRetriever 会漏读
+        // 大尺寸 PNG / ID3v2.4 封面，Lyrico 与椒盐的直接标签解析器则能正常读出）。
+        val mp3Art = extractMp3Id3Artwork(context, localUri)
+        if (isValidArtwork(mp3Art)) return mp3Art
+
+        // 兜底 2：FLAC METADATA_BLOCK_PICTURE。
+        val flacArt = extractFlacPicture(context, localUri)
+        if (isValidArtwork(flacArt)) return flacArt
+
+        // 兜底 3：WAV 尾部「ID3 」chunk 的 APIC。content:// uri 不含 .wav 扩展名，
         // 所以不能靠文件名判断，统一在 retriever 失败后尝试自研解析（非 WAV 会自然返回 null）。
         val id3Art = extractWavId3Artwork(context, localUri)
-        if (id3Art != null) return id3Art
+        if (isValidArtwork(id3Art)) return id3Art
 
-        // 兜底 2：jaudiotagger 解析其余容器/标签格式。
+        // 兜底 4：jaudiotagger 解析其余容器/标签格式。
         return extractViaJaudiotagger(context, localUri)
+            ?.takeIf { isValidArtwork(it) }
+    }
+
+    private fun isValidArtwork(bytes: ByteArray?): Boolean {
+        if (bytes == null || bytes.size !in 1024..ART_MAX_BYTES) return false
+        val jpeg = bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()
+        val png = bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte() &&
+            bytes[2] == 'N'.code.toByte() && bytes[3] == 'G'.code.toByte()
+        val gif = bytes[0] == 'G'.code.toByte() && bytes[1] == 'I'.code.toByte() && bytes[2] == 'F'.code.toByte()
+        val webp = bytes.size > 12 && bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() &&
+            bytes[2] == 'F'.code.toByte() && bytes[3] == 'F'.code.toByte() &&
+            bytes[8] == 'W'.code.toByte() && bytes[9] == 'E'.code.toByte() &&
+            bytes[10] == 'B'.code.toByte() && bytes[11] == 'P'.code.toByte()
+        if (!jpeg && !png && !gif && !webp) return false
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        return runCatching {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            bounds.outWidth > 0 && bounds.outHeight > 0
+        }.getOrDefault(false)
+    }
+
+    /** 统一压缩到 1024px 以内，避免系统媒体卡片解码 6MB+ 大图失败。 */
+    private fun normalizeImage(bytes: ByteArray): ByteArray {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val w = bounds.outWidth
+        val h = bounds.outHeight
+        if (w <= 0 || h <= 0) return bytes
+        val maxEdge = maxOf(w, h)
+        if (maxEdge <= NORMALIZED_MAX_EDGE && bytes.size <= 1_200_000) return bytes
+        val sample = maxOf(1, maxEdge / NORMALIZED_MAX_EDGE)
+        val decoded = BitmapFactory.decodeByteArray(
+            bytes, 0, bytes.size,
+            BitmapFactory.Options().apply { inSampleSize = sample },
+        ) ?: return bytes
+        val scale = minOf(1f, NORMALIZED_MAX_EDGE.toFloat() / maxOf(decoded.width, decoded.height))
+        val targetW = (decoded.width * scale).roundToInt().coerceAtLeast(1)
+        val targetH = (decoded.height * scale).roundToInt().coerceAtLeast(1)
+        val scaled = if (decoded.width != targetW || decoded.height != targetH) {
+            Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+        } else decoded
+        return try {
+            val out = ByteArrayOutputStream()
+            if (scaled.compress(Bitmap.CompressFormat.JPEG, 90, out) && out.size() > 1024) {
+                out.toByteArray()
+            } else bytes
+        } finally {
+            if (scaled != decoded) scaled.recycle()
+            decoded.recycle()
+        }
+    }
+
+    private fun openHead(context: Context, localUri: String, limit: Int): ByteArray? {
+        val parsed = runCatching { Uri.parse(localUri) }.getOrNull() ?: return null
+        val input: InputStream? = when (parsed.scheme?.lowercase()) {
+            "file" -> parsed.path?.takeIf { it.isNotBlank() }?.let(::File)?.inputStream()
+            "content" -> runCatching { context.contentResolver.openInputStream(parsed) }.getOrNull()
+            null, "" -> File(localUri).takeIf { it.isFile }?.inputStream()
+            else -> null
+        }
+        return input?.use { it.readNBytes(limit) }
+    }
+
+    /** 直接解析 MP3 头部 ID3v2 的 APIC 帧，兼容 ID3v2.2/2.3/2.4 与大尺寸 PNG 封面。 */
+    private fun extractMp3Id3Artwork(context: Context, localUri: String): ByteArray? {
+        val head = openHead(context, localUri, ID3_HEAD_LIMIT) ?: return null
+        if (head.size < 10 || head[0] != 'I'.code.toByte() ||
+            head[1] != 'D'.code.toByte() || head[2] != '3'.code.toByte()
+        ) return null
+        val major = head[3].toInt() and 0xFF
+        if (major !in 2..4) return null
+        val flags = head[5].toInt() and 0xFF
+        val tagSize = synchSafe(head, 6)
+        var pos = 10
+        if (major >= 3 && (flags and 0x40) != 0 && pos + 4 <= head.size) {
+            val extSize = if (major == 4) synchSafe(head, pos) else beInt(head, pos, 4)
+            pos += 4 + extSize
+        }
+        val limit = minOf(head.size, 10 + tagSize)
+        val idLen = if (major == 2) 3 else 4
+        val sizeLen = if (major == 2) 3 else 4
+        val headerLen = idLen + sizeLen + if (major == 2) 0 else 2
+        var best: ByteArray? = null
+        while (pos + headerLen <= limit) {
+            val id = String(head, pos, idLen, Charsets.ISO_8859_1)
+            if (id.all { it == '\u0000' }) break
+            if (id.any { it.code !in 33..126 }) break
+            val size = when (major) {
+                4 -> synchSafe(head, pos + idLen)
+                3 -> beInt(head, pos + idLen, 4)
+                else -> beInt(head, pos + idLen, 3)
+            }
+            val dataStart = pos + headerLen
+            val dataEnd = minOf(dataStart + size, limit)
+            if (size <= 0 || dataStart >= dataEnd) break
+            if (id == "APIC" || id == "PIC") {
+                val pic = head.copyOfRange(dataStart, dataEnd)
+                val image = if (id == "APIC") artworkFromApic(pic) else artworkFromPic(pic)
+                if (image != null && (best == null || image.size > best.size)) best = image
+            }
+            pos = dataStart + size
+        }
+        return best
+    }
+
+    /** ID3v2.2 的 PIC 帧：encoding(1) + imgFormat(3) + picType(1) + desc + image */
+    private fun artworkFromPic(pic: ByteArray): ByteArray? {
+        if (pic.size < 8) return null
+        var p = 5 // encoding + 3 bytes format + 1 byte picture type
+        val enc = pic[0].toInt()
+        if (enc == 1 || enc == 2) {
+            while (p + 1 < pic.size && !(pic[p] == 0.toByte() && pic[p + 1] == 0.toByte())) p += 2
+            p += 2
+        } else {
+            while (p < pic.size && pic[p] != 0.toByte()) p++
+            p++
+        }
+        return pic.copyOfRange(p, pic.size).takeIf { isValidArtwork(it) }
+    }
+
+    /** 解析 FLAC 头部 METADATA_BLOCK_PICTURE（type=6）。 */
+    private fun extractFlacPicture(context: Context, localUri: String): ByteArray? {
+        val head = openHead(context, localUri, ID3_HEAD_LIMIT) ?: return null
+        if (head.size < 8 || String(head, 0, 4, Charsets.ISO_8859_1) != "fLaC") return null
+        var pos = 4
+        while (pos + 4 <= head.size) {
+            val type = head[pos].toInt() and 0x7F
+            val len = beInt(head, pos + 1, 3)
+            val body = pos + 4
+            if (body + len > head.size) break
+            if (type == 6) {
+                var p = body + 4 // picture type
+                if (p + 4 > body + len) break
+                val mimeLen = beInt(head, p, 4); p += 4 + mimeLen
+                if (p + 4 > body + len) break
+                val descLen = beInt(head, p, 4); p += 4 + descLen
+                p += 16 // width, height, depth, colors
+                if (p + 4 > body + len) break
+                val dataLen = beInt(head, p, 4); p += 4
+                if (dataLen <= 0 || p + dataLen > body + len) break
+                return head.copyOfRange(p, p + dataLen)
+            }
+            pos = body + len
+        }
+        return null
+    }
+
+    private fun beInt(b: ByteArray, off: Int, len: Int): Int {
+        var v = 0
+        for (i in 0 until len) {
+            if (off + i >= b.size) return -1
+            v = (v shl 8) or (b[off + i].toInt() and 0xFF)
+        }
+        return v
     }
 
     /**
@@ -737,7 +926,16 @@ internal object LocalArtwork {
         }
         if (p >= pic.size) return null
         val image = pic.copyOfRange(p, pic.size)
-        return image.takeIf { it.size in 1024..(8 * 1024 * 1024) }
+        if (isValidArtwork(image)) return image
+        // 个别写入器的 description 为空且省略了终止符，或额外填了 0 字节。
+        var q = 1
+        while (q < pic.size && pic[q] != 0.toByte()) q++
+        q += 2 // mime null + picture type
+        if (q < pic.size && pic[q] == 0.toByte()) {
+            val alt = pic.copyOfRange(q + 1, pic.size)
+            if (isValidArtwork(alt)) return alt
+        }
+        return null
     }
 
     private fun synchSafe(data: ByteArray, at: Int): Int =
@@ -775,7 +973,8 @@ internal object LocalArtwork {
             } ?: return null
             input.use { it.copyTo(temp.outputStream()) }
             val audio = AudioFileIO.read(temp)
-            audio.tag?.firstArtwork?.binaryData?.takeIf { it.size in 1024..(8 * 1024 * 1024) }
+            audio.tag?.artworkList?.mapNotNull { it.binaryData }
+                ?.firstOrNull { isValidArtwork(it) }
         } catch (_: Throwable) {
             null
         } finally {
