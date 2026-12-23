@@ -23,6 +23,7 @@ object LocalLyrics {
     private const val TLYRIC_DELIMITER = "\n[TLYRIC]\n"
     private const val ROMA_DELIMITER = "\n[ROMA]\n"
     private const val HEAD_LIMIT = 512 * 1024
+    private const val MAX_ID3_TAG_BYTES = 8 * 1024 * 1024
     private const val WAV_TAIL_LIMIT = 4 * 1024 * 1024
     private const val MAX_SIDECAR_BYTES = 2L * 1024L * 1024L
     private val APE_MAGIC = "APETAGEX".toByteArray(Charsets.ISO_8859_1)
@@ -442,8 +443,20 @@ object LocalLyrics {
                 ?: throw IllegalStateException("无法打开 $uriText")
         }
         return input.use { stream ->
-            val buffer = ByteArray(HEAD_LIMIT)
-            var total = 0
+            // 先读 ID3 头，按标签声明大小动态扩展读取范围：
+            // 大封面 APIC 常把 USLT 内嵌歌词推到 512KB 之后，固定头部上限会截断歌词帧。
+            val prefix = ByteArray(10)
+            var prefixRead = 0
+            while (prefixRead < prefix.size) {
+                val n = stream.read(prefix, prefixRead, prefix.size - prefixRead)
+                if (n <= 0) break
+                prefixRead += n
+            }
+            val id3TagBytes = id3ReadSize(prefix.copyOf(prefixRead))
+            val target = maxOf(HEAD_LIMIT, id3TagBytes)
+            val buffer = ByteArray(target)
+            prefix.copyInto(buffer, 0, 0, prefixRead)
+            var total = prefixRead
             while (total < buffer.size) {
                 val n = stream.read(buffer, total, buffer.size - total)
                 if (n <= 0) break
@@ -451,6 +464,17 @@ object LocalLyrics {
             }
             if (total == buffer.size) buffer else buffer.copyOf(total)
         }
+    }
+
+    /** 按 ID3 头声明的标签大小决定读取长度，避免大封面后的 USLT 被固定 512KB 截断。 */
+    internal fun id3ReadSize(prefix: ByteArray): Int {
+        if (prefix.size < 10 ||
+            prefix[0] != 'I'.code.toByte() ||
+            prefix[1] != 'D'.code.toByte() ||
+            prefix[2] != '3'.code.toByte()
+        ) return HEAD_LIMIT
+        val declared = syncSafe(prefix[6], prefix[7], prefix[8], prefix[9])
+        return (10L + declared).coerceAtMost(MAX_ID3_TAG_BYTES.toLong()).toInt().coerceAtLeast(HEAD_LIMIT)
     }
 
     private fun parseId3(b: ByteArray): String? {

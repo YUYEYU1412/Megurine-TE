@@ -158,4 +158,15 @@ class LyricsTest {
         assertEquals("今更　寂しくなっても", lines[0].text)
         assertEquals("事到如今　即使寂寞", lines[0].translation)
     }
+
+    @Test
+    fun id3ReadSizeCoversUsltAfterLargeCover() {
+        // 真实样本：ID3v2.3 标签 525248 字节，521KB APIC 之后是 3160 字节 USLT 歌词。
+        val header = byteArrayOf(
+            'I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 3, 0, 0,
+            0x00, 0x20, 0x07, 0x40,
+        )
+        assertEquals(525258, LocalLyrics.id3ReadSize(header))
+        assertEquals(512 * 1024, LocalLyrics.id3ReadSize(ByteArray(10)))
+    }
 }
