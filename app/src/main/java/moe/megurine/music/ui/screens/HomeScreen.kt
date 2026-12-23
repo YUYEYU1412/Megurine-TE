@@ -145,32 +145,16 @@ fun HomeScreen(
         localSongs.filter { it.isLocal && !it.isCloud && !it.isRadio }
     }
 
-    // 猜你想听：在线/离线统一读 HomeRecommendStore 缓存快照，组合期间绝不重新随机。
-    // 离线首次生成由下方 LaunchedEffect 在数据就绪后完成一次并写回缓存；
-    // 之后冷启动直接复用缓存，只有主动下拉刷新才会换一批。
+    // 猜你想听：在线用推荐快照；离线首帧即有候选池时立刻按进程级种子随机生成一批并锁定，
+    // 无延迟、不写 Compose State、曲库分批加载或切页回首页都不二次换批；
+    // 只有主动下拉刷新才换一批，每次冷启动（新进程）都是新的一批。
     val effectiveRecommendSongs = MemoCache.get(
         tag = "home.recommendSongs",
-        refs = arrayOf(recommendSongs),
+        refs = arrayOf(recommendSongs, visibleLocalSongs),
+        equalsKeys = arrayOf<Any?>(onlinePlaybackEnabled),
     ) {
-        recommendSongs
-    }
-
-    LaunchedEffect(onlinePlaybackEnabled, recommendSongs.size) {
-        if (onlinePlaybackEnabled || recommendSongs.isNotEmpty()) return@LaunchedEffect
-        // 等本地曲库/历史/收藏分批加载稳定后再采样一次，避免冷启动阶段反复换批。
-        delay(600)
-        if (HomeRecommendStore.songs.value.isNotEmpty()) return@LaunchedEffect
-        val songs = visibleLocalSongs
-        if (songs.isEmpty()) return@LaunchedEffect
-        val seedArtists = localPool.flatMap { it.artists }.toSet()
-        val preferred = songs.filter { song -> song.artists.any { it in seedArtists } }
-        val others = songs.filterNot { it in preferred }
-        val pool = (preferred + others).distinctBy { it.id }
-        if (pool.isNotEmpty()) {
-            HomeRecommendStore.update(
-                pool.shuffled(Random(HomeRecommendStore.recommendSeed)).take(10),
-            )
-        }
+        if (onlinePlaybackEnabled) recommendSongs
+        else HomeRecommendStore.ensureProcessBatch(visibleLocalSongs)
     }
 
     // 艺人推荐：随机抽取，听歌次数只做轻微加权；每次回到首页换一批。
@@ -332,9 +316,12 @@ fun HomeScreen(
         if (!onlinePlaybackEnabled) {
             refreshing = true
             refreshScope.launch {
-                val pool = (localPool + visibleLocalSongs).distinctBy { it.id }
-                HomeRecommendStore.bumpRecommendSeed()
-                if (pool.isNotEmpty()) HomeRecommendStore.update(pool.shuffled().take(10))
+                val songs = visibleLocalSongs
+                val seedArtists = localPool.flatMap { it.artists }.toSet()
+                val preferred = songs.filter { song -> song.artists.any { it in seedArtists } }
+                val others = songs.filterNot { it in preferred }
+                val pool = (preferred + others).distinctBy { it.id }
+                if (pool.isNotEmpty()) HomeRecommendStore.refreshWith(pool)
                 delay(300)
                 refreshing = false
             }
