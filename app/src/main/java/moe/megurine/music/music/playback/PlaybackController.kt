@@ -167,6 +167,12 @@ object PlaybackController {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            Log.e(
+                TAG,
+                "onPlayerError code=${error.errorCode} song=${_state.value.song?.name} " +
+                    "source=${_state.value.song?.source} uri=${player?.currentMediaItem?.localConfiguration?.uri}",
+                error,
+            )
             _state.update { it.copy(error = error.message ?: "播放失败", isLoading = false) }
             if (radioActive) {
                 scope.launch {
@@ -788,6 +794,12 @@ object PlaybackController {
 
     fun play() {
         val p = player ?: return
+        // 覆盖安装 / 冷启动恢复会话时，若队列已恢复但播放器还没有媒体项，点播放会静默无反应。
+        if (p.mediaItemCount == 0 && queue.isNotEmpty()) {
+            val index = _state.value.index.coerceIn(0, queue.lastIndex)
+            p.setMediaItems(queue.map { it.toMediaItem(currentBr) }, index, _state.value.positionMs.coerceAtLeast(0L))
+            applyMode(p, _state.value.mode)
+        }
         if (p.playbackState == Player.STATE_IDLE) p.prepare()
         val target = MusicLibrary.settings.value.volume
         fadeJob?.cancel()

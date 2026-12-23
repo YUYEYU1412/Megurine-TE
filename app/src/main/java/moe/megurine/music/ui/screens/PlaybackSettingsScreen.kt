@@ -115,29 +115,24 @@ fun PlaybackSettingsScreen(
                 },
             )
             OverlayDropdownMenu(
+                title = "左侧图标",
+                enabled = !musicSettings.hideControllerIcons,
+                entry = remember(musicSettings.controllerLeftIcon) {
+                    controllerIconDropdownEntry(musicSettings.controllerLeftIcon) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        appActions.library.setControllerLeftIcon(it)
+                    }
+                },
+                backdrop = dropdownBackdrop,
+            )
+            OverlayDropdownMenu(
                 title = "右侧图标",
                 enabled = !musicSettings.hideControllerIcons,
                 entry = remember(musicSettings.controllerRightIcon) {
-                    DropdownEntry(
-                        items = listOf(
-                            DropdownItem(
-                                text = "收藏",
-                                selected = musicSettings.controllerRightIcon == MusicSettings.CONTROLLER_ICON_FAVORITE,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    appActions.library.setControllerRightIcon(MusicSettings.CONTROLLER_ICON_FAVORITE)
-                                },
-                            ),
-                            DropdownItem(
-                                text = "关闭应用",
-                                selected = musicSettings.controllerRightIcon == MusicSettings.CONTROLLER_ICON_CLOSE,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    appActions.library.setControllerRightIcon(MusicSettings.CONTROLLER_ICON_CLOSE)
-                                },
-                            ),
-                        ),
-                    )
+                    controllerIconDropdownEntry(musicSettings.controllerRightIcon) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        appActions.library.setControllerRightIcon(it)
+                    }
                 },
                 backdrop = dropdownBackdrop,
             )
@@ -208,3 +203,16 @@ fun PlaybackSettingsScreen(
         }
     }
 }
+
+private fun controllerIconDropdownEntry(
+    current: String,
+    onPick: (String) -> Unit,
+): DropdownEntry = DropdownEntry(
+    items = MusicSettings.CONTROLLER_ICON_OPTIONS.mapIndexed { index, icon ->
+        DropdownItem(
+            text = MusicSettings.CONTROLLER_ICON_LABELS[index],
+            selected = current == icon,
+            onClick = { onPick(icon) },
+        )
+    },
+)

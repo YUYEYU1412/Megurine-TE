@@ -382,11 +382,6 @@ private object Romanization {
     }
 }
 
-/** 公开预热入口：App 启动或歌词预加载阶段在后台调用，提前加载 Kuromoji 词典。 */
-fun prewarmRomanization() {
-    Romanization.prewarm()
-}
-
 /**
  * 是否像日语歌词：只要任意一行的原文出现平假名/片假名即判定为日语歌。
  * credits 行（作词/作曲/编曲等制作信息）不参与判定，避免误判。

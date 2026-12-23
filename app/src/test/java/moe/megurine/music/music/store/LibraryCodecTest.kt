@@ -54,7 +54,7 @@ class LibraryCodecTest {
             Playlist(id = "p1", name = "列表", songs = listOf(song("1")), createdAt = 123L, cover = "cover"),
             Playlist(id = "p2", name = "空列表", createdAt = 456L),
         )
-        val decoded = decodePlaylists(encodePlaylists(list))
+        val decoded = decodePlaylistsChecked(encodePlaylists(list)).items
         assertEquals(2, decoded.size)
         assertEquals("列表", decoded[0].name)
         assertEquals(1, decoded[0].songs.size)
@@ -69,10 +69,10 @@ class LibraryCodecTest {
         val albums = listOf(
             FavoriteAlbum(id = "al1", name = "专辑A", artist = "歌手", cover = "c", mid = "m", pluginId = "p", addedAt = 9L),
         )
-        val decodedAlbums = decodeFavoriteAlbums(encodeFavoriteAlbums(albums))
+        val decodedAlbums = decodeFavoriteAlbumsChecked(encodeFavoriteAlbums(albums)).items
         assertEquals(albums, decodedAlbums)
         val artists = listOf(FollowedArtist(name = "歌手", id = "art", pluginId = "p", avatar = "a"))
-        assertEquals(artists, decodeFollowedArtists(encodeFollowedArtists(artists)))
+        assertEquals(artists, decodeFollowedArtistsChecked(encodeFollowedArtists(artists)).items)
     }
 
     @Test

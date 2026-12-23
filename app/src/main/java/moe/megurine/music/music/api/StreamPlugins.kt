@@ -6,21 +6,17 @@ import moe.megurine.music.music.plugin.MusicFreeRuntime
 import moe.megurine.music.music.store.MusicLibrary
 
 internal object StreamPlugins {
-    @Volatile
-    private var activePluginId: String = ""
-
-    fun setActivePlugin(pluginId: String) {
-        if (pluginId.isNotBlank()) activePluginId = pluginId
-    }
-
-    fun primaryPlugin(): MusicFreePlugin? = MusicFreePluginStore.enabledPlugins().firstOrNull()
-
-    fun activePlugin(): MusicFreePlugin? {
+    /** 默认音源：艺人页、专辑页、榜单/歌单等在线页面的唯一数据源。 */
+    fun defaultPlugin(): MusicFreePlugin? {
         MusicFreePluginStore.load()
         val enabled = MusicFreePluginStore.enabledPlugins()
-        return enabled.firstOrNull { it.id == activePluginId } ?: enabled.firstOrNull()
+        return enabled.firstOrNull { it.id == MusicLibrary.settings.value.defaultPluginId }
+            ?: enabled.firstOrNull()
     }
 
+    fun defaultPluginId(): String = defaultPlugin()?.id.orEmpty()
+
+    /** 搜索音源：仅用于搜索页，与默认音源完全独立。 */
     fun selectedSearchPlugin(): MusicFreePlugin? {
         val enabled = MusicFreePluginStore.enabledPlugins()
         if (enabled.isEmpty()) return null
@@ -31,6 +27,6 @@ internal object StreamPlugins {
     suspend fun resolvePlugin(pluginId: String): MusicFreePlugin? {
         MusicFreePluginStore.load()
         MusicFreeRuntime.prepare()
-        return if (pluginId.isBlank()) activePlugin() else SourceApi.enabled(pluginId)
+        return if (pluginId.isBlank()) defaultPlugin() else SourceApi.enabled(pluginId)
     }
 }

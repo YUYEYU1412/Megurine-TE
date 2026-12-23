@@ -258,6 +258,32 @@ object LocalLibrary {
         persist(context.applicationContext, list)
     }
 
+    /**
+     * 标签编辑保存后更新内存曲目与缓存：同步标题/艺术家/专辑，并让本地封面缓存失效，
+     * 使底部播放条、播放页、通知卡片能重新提取新的内嵌封面。
+     */
+    fun patchSongTags(
+        context: Context,
+        songId: String,
+        name: String,
+        artists: List<String>,
+        album: String,
+        coverChanged: Boolean,
+    ): Song? {
+        val app = context.applicationContext
+        val current = _songs.value.firstOrNull { it.id == songId } ?: return null
+        val updated = current.copy(
+            name = name.ifBlank { current.name },
+            artists = artists.ifEmpty { current.artists },
+            album = album.ifBlank { current.album },
+        )
+        if (coverChanged) LocalArtwork.invalidate(app, current.localUri)
+        val list = _songs.value.map { if (it.id == songId) updated else it }
+        _songs.value = list
+        persist(app, list)
+        return updated
+    }
+
     private fun collectVolume(
         app: Context,
         volume: String,
@@ -620,6 +646,16 @@ internal object LocalArtwork {
 
     fun clearMissing() {
         missing.clear()
+    }
+
+    /** 标签编辑写入新封面后清掉对应封面缓存，下次读取时重新提取。 */
+    fun invalidate(context: Context, localUri: String) {
+        if (localUri.isBlank()) return
+        missing.remove(localUri)
+        runCatching {
+            val target = File(File(context.cacheDir, DIR), digest(localUri) + ".img")
+            if (target.isFile) target.delete()
+        }.let {}
     }
 
     fun uriFor(localUri: String): String =

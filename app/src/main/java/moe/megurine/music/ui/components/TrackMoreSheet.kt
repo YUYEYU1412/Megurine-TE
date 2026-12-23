@@ -64,7 +64,6 @@ import java.util.Locale
 import moe.megurine.music.music.Playlist
 import moe.megurine.music.music.Song
 import moe.megurine.music.music.tag.TagSettings
-import moe.megurine.music.music.api.MetadataEditBridge
 import moe.megurine.music.music.playback.MiPlayAudioManager
 import moe.megurine.music.music.plugin.MusicFreePlatforms
 import moe.megurine.music.music.store.CoverSize
@@ -103,17 +102,6 @@ import moe.megurine.music.ui.theme.AppColors
 
 private val TrackHeaderCardLift = 6.dp
 
-private fun launchLyricoEditor(context: Context, song: Song) {
-    when (MetadataEditBridge.edit(context, song)) {
-        MetadataEditBridge.Result.NotInstalled ->
-            Toast.makeText(context, "还没有安装Lyrico", Toast.LENGTH_SHORT).show()
-        MetadataEditBridge.Result.Failed ->
-            Toast.makeText(context, "无法在Lyrico中编辑该歌曲", Toast.LENGTH_SHORT).show()
-        MetadataEditBridge.Result.Launched -> Unit
-    }
-}
-
-
 @Composable
 fun TrackMoreSheet(
     song: Song?,
@@ -141,6 +129,7 @@ fun TrackMoreSheet(
     onOpenComments: (Song) -> Unit = {},
     onOpenSourceSwitch: (Song) -> Unit = {},
     onOpenWith: (Song) -> Unit = {},
+    onOpenTagEditor: (Song) -> Unit = {},
     backdrop: Backdrop? = null,
 ) {
     val appActions = LocalAppActions.current
@@ -338,9 +327,9 @@ fun TrackMoreSheet(
                             onUploadToCloud(target)
                         }
                     }
-                    MenuEntry(MiuixIcons.Symbol.Edit.toImageVector(), "在 Lyrico 中编辑元数据") {
+                    MenuEntry(MiuixIcons.Symbol.Edit.toImageVector(), "标签编辑") {
                         onDismiss()
-                        launchLyricoEditor(context, target)
+                        onOpenTagEditor(target)
                     }
                     MenuEntry(MiuixIcons.Symbol.Item.toImageVector(), "歌曲详细") {
                         onDismiss()
@@ -461,14 +450,14 @@ private fun TrackSummaryHeader(
                                 container = Color(MusicFreePlatforms.brandColorArgb(platformKey)),
                             )
                         }
-                    } else if (target.isCloud) {
+                    } else if (showSourceTags && target.isCloud) {
                         SourceBadge(text = "云端", container = SourceColorCloud)
-                    } else if (target.isLocal) {
+                    } else if (showSourceTags && target.isLocal) {
                         SourceBadge(text = "本地", container = SourceColorLocal)
                     } else if (showSourceTags && onlineEnabled) {
                         SourceBadge(text = "网易", container = SourceColorNetease)
                     }
-                    if (target.isLocal) QualityBadge(target.qualityLabel)
+                    if (showSourceTags && target.isLocal) QualityBadge(target.qualityLabel)
                     Text(
                         text = target.subtitle,
                         modifier = Modifier.weight(1f),

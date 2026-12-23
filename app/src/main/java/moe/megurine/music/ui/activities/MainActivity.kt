@@ -86,6 +86,7 @@ import moe.megurine.music.ui.screens.DownloadSettingsScreen
 import moe.megurine.music.ui.screens.EqualizerScreen
 import moe.megurine.music.ui.screens.FavoritesScreen
 import moe.megurine.music.ui.screens.FolderSongsScreen
+import moe.megurine.music.ui.screens.TagEditorScreen
 import moe.megurine.music.ui.screens.FollowedArtistsScreen
 import moe.megurine.music.ui.screens.HiddenFoldersScreen
 import moe.megurine.music.ui.screens.HiddenSongsScreen
@@ -491,7 +492,6 @@ fun MegurineApp() {
     var playlistSearchSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var favoritesSearchSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var searchArtistName by remember { mutableStateOf("") }
-    var searchArtistPluginId by remember { mutableStateOf("") }
 
     val searchScrollStrength = remember { mutableStateOf(0f) }
 
@@ -872,16 +872,15 @@ fun MegurineApp() {
         searchExpanded = false
     }
 
-    fun openMatchedArtist(name: String, fallbackId: String = "", pluginId: String = "") =
-        appState.openMatchedArtist(name, fallbackId, pluginId, ::clearOverlays)
+    fun openMatchedArtist(name: String, fallbackId: String = "") =
+        appState.openMatchedArtist(name, fallbackId, ::clearOverlays)
 
     fun openMatchedAlbum(
         name: String,
         artist: String,
         fallbackId: String = "",
-        pluginId: String = "",
         albumMid: String = "",
-    ) = appState.openMatchedAlbum(name, artist, fallbackId, pluginId, albumMid, ::clearOverlays)
+    ) = appState.openMatchedAlbum(name, artist, fallbackId, albumMid, ::clearOverlays)
 
     /** 播放页标题/歌手点击与更多菜单共用同一套跳转逻辑。 */
     fun openAlbumForSong(song: Song) {
@@ -890,24 +889,18 @@ fun MegurineApp() {
             name = entry.albumText,
             artist = entry.artists.firstOrNull().orEmpty(),
             fallbackId = entry.albumId,
-            pluginId = appActions.stream.entryPluginId(song),
             albumMid = entry.albumMid,
         )
     }
 
     fun openArtistForSong(song: Song) {
         val entry = appActions.stream.entrySong(song)
-        val plugin = appActions.stream.entryPluginId(song)
         when {
             entry.artists.size > 1 -> artistPickerSong = entry
-            entry.artists.isEmpty() -> openMatchedArtist(
-                name = entry.artistText,
-                pluginId = plugin,
-            )
+            entry.artists.isEmpty() -> openMatchedArtist(name = entry.artistText)
             else -> openMatchedArtist(
                 name = entry.artists.first(),
                 fallbackId = entry.artistIds.firstOrNull().orEmpty(),
-                pluginId = plugin,
             )
         }
     }
@@ -1594,7 +1587,6 @@ fun MegurineApp() {
                                             name = album.name,
                                             artist = album.artist,
                                             albumId = album.id,
-                                            pluginId = album.pluginId,
                                             albumMid = album.mid,
                                             initialCover = album.cover,
                                         ),
@@ -1609,7 +1601,6 @@ fun MegurineApp() {
                                         MusicRoute.Artist(
                                             name = artist.name,
                                             id = artist.id,
-                                            pluginId = artist.pluginId,
                                             initialCover = artist.avatar,
                                         ),
                                     )
@@ -1745,7 +1736,6 @@ fun MegurineApp() {
                     ArtistScreen(
                         artistName = current.name,
                         artistId = current.id,
-                        pluginId = current.pluginId,
                         initialCover = current.initialCover,
                         onBack = { popRoute() },
                         backdrop = pageBackdrop,
@@ -1757,7 +1747,6 @@ fun MegurineApp() {
                                     name = album,
                                     artist = current.name,
                                     albumId = id,
-                                    pluginId = current.pluginId,
                                     albumMid = mid,
                                 ),
                             )
@@ -1765,7 +1754,6 @@ fun MegurineApp() {
                         onSearch = {
                             searchQuery = ""
                             searchArtistName = current.name
-                            searchArtistPluginId = current.pluginId
                             searchMode = SearchMode.Artist
                             searchExpanded = true
                         },
@@ -1778,7 +1766,6 @@ fun MegurineApp() {
                         albumName = current.name,
                         artistName = current.artist,
                         albumId = current.albumId,
-                        pluginId = current.pluginId,
                         albumMid = current.albumMid,
                         initialCover = current.initialCover,
                         onBack = { popRoute() },
@@ -1786,7 +1773,7 @@ fun MegurineApp() {
                         onPlay = { list, index -> playList(list, index, preferFirstSource = true) },
                         onShuffle = { list -> shuffleList(list, preferFirstSource = true) },
                         onMore = { song -> openMore(song, null, "删除歌曲") },
-                        onOpenArtist = { name -> openMatchedArtist(name, pluginId = current.pluginId) },
+                        onOpenArtist = { name -> openMatchedArtist(name) },
                     )
                 }
             }
@@ -1947,6 +1934,15 @@ fun MegurineApp() {
                     )
                 }
             }
+            entry<MusicRoute.TagEditor> { current ->
+                NavPage { pageBackdrop ->
+                    TagEditorScreen(
+                        song = current.song,
+                        onBack = { popRoute() },
+                        backdrop = pageBackdrop,
+                    )
+                }
+            }
             entry<MusicRoute.SourceSettings> {
                 NavPage { pageBackdrop ->
                     SourceSettingsScreen(
@@ -2033,7 +2029,6 @@ fun MegurineApp() {
                                 MusicRoute.Artist(
                                     name = artist.name,
                                     id = artist.id,
-                                    pluginId = artist.pluginId,
                                     initialCover = artist.avatar,
                                 ),
                             )
@@ -2144,7 +2139,6 @@ fun MegurineApp() {
             if (searchMode == SearchMode.Artist) {
                 ArtistSearchScreen(
                     artistName = searchArtistName,
-                    pluginId = searchArtistPluginId,
                     query = q,
                     active = searchExpanded,
                     onPlaySongs = { list, index ->
@@ -2159,7 +2153,6 @@ fun MegurineApp() {
                                 name = name,
                                 artist = artist,
                                 albumId = id,
-                                pluginId = searchArtistPluginId,
                                 albumMid = mid,
                             ),
                         )
@@ -2233,7 +2226,6 @@ fun MegurineApp() {
                         MusicRoute.Artist(
                             name,
                             id,
-                            appActions.stream.selectedSearchPlugin()?.id.orEmpty(),
                         ),
                     )
                 },
@@ -2244,7 +2236,6 @@ fun MegurineApp() {
                             name = name,
                             artist = artist,
                             albumId = id,
-                            pluginId = appActions.stream.selectedSearchPlugin()?.id.orEmpty(),
                             albumMid = mid,
                         ),
                     )
@@ -2555,8 +2546,20 @@ fun MegurineApp() {
                 onOpenWith = { song ->
                     openWithSong = song
                 },
+                onOpenTagEditor = { song ->
+                    clearOverlays()
+                    pushRoute(MusicRoute.TagEditor(song))
+                },
                 onDelete = moreDelete,
-                onHide = if (moreFromPlayer) null else { song -> hideSongsConfirm = listOf(song) },
+                onHide = { song ->
+                    if (moreFromPlayer) {
+                        // 播放页覆盖层在确认弹窗之上，这里直接隐藏并用 Toast 反馈，避免弹窗被遮挡。
+                        HiddenLibrary.hideSongs(listOf(song))
+                        Toast.makeText(context, "已隐藏歌曲", Toast.LENGTH_SHORT).show()
+                    } else {
+                        hideSongsConfirm = listOf(song)
+                    }
+                },
                 deleteLabel = moreDeleteLabel,
                 deleteIcon = moreDeleteIcon,
                 onUploadToCloud = { song ->
@@ -2787,7 +2790,6 @@ fun MegurineApp() {
                     openMatchedArtist(
                         name,
                         id,
-                        artistPickerSong?.let { appActions.stream.entryPluginId(it) }.orEmpty(),
                     )
                 },
             )

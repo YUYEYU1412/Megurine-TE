@@ -52,7 +52,6 @@ private enum class ArtistSearchStage { Idle, Loading, Results }
 @Composable
 fun ColumnScope.ArtistSearchScreen(
     artistName: String,
-    pluginId: String,
     query: String,
     active: Boolean,
     onPlaySongs: (List<Song>, Int) -> Unit,
@@ -61,6 +60,7 @@ fun ColumnScope.ArtistSearchScreen(
     onScrollStrengthChange: (Float) -> Unit = {},
 ) {
     val appActions = LocalAppActions.current
+    val pluginId = appActions.stream.defaultPluginId()
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val wallpaperState by WallpaperManager.state.collectAsStateWithLifecycle()
@@ -269,7 +269,6 @@ fun ColumnScope.ArtistSearchScreen(
                                             items(albums, key = { it.id }) { album ->
                                                 AlbumResultRow(
                                                     album = album,
-                                                    pluginId = pluginId,
                                                     onClick = {
                                                         onOpenAlbum(album.name, album.artist, album.id, album.mid)
                                                     },

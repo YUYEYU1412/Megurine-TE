@@ -55,7 +55,7 @@ internal class MainAppState(
         return when (a) {
             is MusicRoute.Artist -> {
                 b as MusicRoute.Artist
-                a.name == b.name && a.id == b.id && a.pluginId == b.pluginId
+                a.name == b.name && a.id == b.id
             }
             is MusicRoute.Album -> {
                 b as MusicRoute.Album
@@ -68,6 +68,7 @@ internal class MainAppState(
             }
             is MusicRoute.OnlinePlaylist -> a.playlistId == (b as MusicRoute.OnlinePlaylist).playlistId
             is MusicRoute.LocalAlbumDetail -> a.album == (b as MusicRoute.LocalAlbumDetail).album
+            is MusicRoute.TagEditor -> a.song.id == (b as MusicRoute.TagEditor).song.id
             else -> true
         }
     }
@@ -111,6 +112,7 @@ internal class MainAppState(
             is MusicRoute.CloudServerSettings -> target.copy(navId = ++routeSeq)
             is MusicRoute.AboutApp -> target.copy(navId = ++routeSeq)
             is MusicRoute.CheckUpdate -> target.copy(navId = ++routeSeq)
+            is MusicRoute.TagEditor -> target.copy(navId = ++routeSeq)
         }
         AnimationBooster.elevated()
         navBackStack.add(stamped)
@@ -129,13 +131,12 @@ internal class MainAppState(
     fun openMatchedArtist(
         name: String,
         fallbackId: String = "",
-        pluginId: String = "",
         clearOverlays: () -> Unit,
     ) {
         if (name.isBlank()) return
         clearOverlays()
         val before = navBackStack.lastOrNull()
-        pushRoute(MusicRoute.Artist(name, fallbackId, pluginId))
+        pushRoute(MusicRoute.Artist(name, fallbackId))
         val top = navBackStack.lastOrNull()
         if (top !== before) suppressDimNavId = (top as? MusicRoute)?.navId ?: -1L
     }
@@ -144,7 +145,6 @@ internal class MainAppState(
         name: String,
         artist: String,
         fallbackId: String = "",
-        pluginId: String = "",
         albumMid: String = "",
         clearOverlays: () -> Unit,
     ) {
@@ -156,7 +156,6 @@ internal class MainAppState(
                 name = name,
                 artist = artist,
                 albumId = fallbackId,
-                pluginId = pluginId,
                 albumMid = albumMid,
             ),
         )

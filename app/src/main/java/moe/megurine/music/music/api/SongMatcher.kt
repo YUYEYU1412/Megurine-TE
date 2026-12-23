@@ -89,7 +89,6 @@ internal object SongMatcher {
                 artists = song.artists,
                 durationMs = song.durationMs,
             ) ?: continue
-            StreamPlugins.setActivePlugin(plugin.id)
             return hit
         }
         return null
@@ -156,7 +155,6 @@ internal object SongMatcher {
                 artists = artists,
                 durationMs = durationMs,
             ) ?: continue
-            StreamPlugins.setActivePlugin(plugin.id)
             return hit
         }
         return null

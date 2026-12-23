@@ -130,8 +130,6 @@ fun TrackRow(
     showLocalBadge: Boolean = true,
     showCloudBadge: Boolean = true,
     showSourceTag: Boolean = true,
-
-    forceSourceTag: Boolean = false,
     showAlbum: Boolean = true,
     trackNumber: Int? = null,
 
@@ -148,7 +146,7 @@ fun TrackRow(
     // 「显示音源标签」总开关：关掉后平台/本地/云端/音质徽章全部隐藏。
     // 本地/云端/音质徽章不受在线模式开关限制（关在线模式但音源标签开关开着时仍显示），
     // 但必须尊重用户主动关掉的「显示音源标签」设置。
-    val badgesEnabled = sourceTagSetting || forceSourceTag
+    val badgesEnabled = sourceTagSetting
     val showSourceTags = badgesEnabled && onlineEnabled
 
     val playbackState = appActions.playback.state.collectAsStateWithLifecycle()

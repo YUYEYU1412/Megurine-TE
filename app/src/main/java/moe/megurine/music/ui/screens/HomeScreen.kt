@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,12 +59,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 import moe.megurine.music.music.LocalMediaMatch
 import moe.megurine.music.music.store.CoverLoader
 import moe.megurine.music.music.store.CoverSize
 import moe.megurine.music.music.store.DetailMetaCache
+import moe.megurine.music.music.store.HiddenLibrary
 import moe.megurine.music.music.store.HomeRecommendStore
 import moe.megurine.music.music.store.LocalLibrary
 import moe.megurine.music.music.Song
@@ -71,6 +75,7 @@ import moe.megurine.music.music.PlayStats
 import moe.megurine.music.music.api.SongRecommender
 import moe.megurine.music.music.api.MetadataApi
 import moe.megurine.music.music.api.StreamApi
+import moe.megurine.music.music.plugin.MusicFreePluginStore
 import moe.megurine.music.music.tag.TagSettings
 import moe.megurine.music.ui.components.CardInfoAction
 import moe.megurine.music.ui.components.CardInfoSection
@@ -125,11 +130,21 @@ fun HomeScreen(
     // 听歌次数只用于艺人推荐的轻微加权，不参与排序。
     val playStats by PlayStats.state.collectAsStateWithLifecycle()
 
-    val localPool = MemoCache.get("home.localPool", arrayOf(history, playlists, favorites)) {
-        (history + favorites + playlists.flatMap { it.songs })
-            .distinctBy { it.id }
+    val hiddenSongIds by HiddenLibrary.songIds.collectAsStateWithLifecycle()
+    val hiddenFolderPaths by HiddenLibrary.folders.collectAsStateWithLifecycle()
 
-            .filterNot { it.isRadio }
+    val localPool = MemoCache.get(
+        "home.localPool",
+        arrayOf(history, playlists, favorites, hiddenSongIds, hiddenFolderPaths),
+    ) {
+        HiddenLibrary.visibleSongs(
+            (history + favorites + playlists.flatMap { it.songs })
+                .distinctBy { it.id }
+
+                .filterNot { it.isRadio },
+            hiddenSongIds,
+            hiddenFolderPaths,
+        )
     }
     val preferenceEnabled = settings.playlistPreferenceEnabled
     val preferences = settings.playlistPreferences
@@ -142,20 +157,57 @@ fun HomeScreen(
 
     // 本地可见歌曲（排除云端/电台）
     val localSongs by LocalLibrary.songs.collectAsStateWithLifecycle()
-    val visibleLocalSongs = MemoCache.get("home.visibleLocalSongs", arrayOf(localSongs)) {
-        localSongs.filter { it.isLocal && !it.isCloud && !it.isRadio }
+    val visibleLocalSongs = MemoCache.get(
+        "home.visibleLocalSongs",
+        arrayOf(localSongs, hiddenSongIds, hiddenFolderPaths),
+    ) {
+        HiddenLibrary.visibleSongs(
+            localSongs.filter { it.isLocal && !it.isCloud && !it.isRadio },
+            hiddenSongIds,
+            hiddenFolderPaths,
+        )
     }
 
-    // 猜你想听：在线用推荐快照；离线首帧即有候选池时立刻按进程级种子随机生成一批并锁定，
-    // 无延迟、不写 Compose State、曲库分批加载或切页回首页都不二次换批；
+    // 猜你想听：在线模式只从纯在线歌曲池抽样（含磁盘缓存的在线候选池），
+    // 首帧即显示在线歌曲；在线池尚未就绪时才用本地可见歌曲兜底，避免空态。
+    // 同一次启动内切页/回首页/曲库分批加载都不二次换批，
     // 只有主动下拉刷新才换一批，每次冷启动（新进程）都是新的一批。
     val effectiveRecommendSongs = MemoCache.get(
         tag = "home.recommendSongs",
         refs = arrayOf(onlineRecommendSongs, offlineRecommendSongs, visibleLocalSongs),
         equalsKeys = arrayOf<Any?>(onlinePlaybackEnabled),
     ) {
-        if (onlinePlaybackEnabled) onlineRecommendSongs
-        else HomeRecommendStore.ensureProcessBatch(visibleLocalSongs)
+        if (onlinePlaybackEnabled) {
+            val onlineSnapshot = HiddenLibrary.visibleSongs(
+                onlineRecommendSongs,
+                hiddenSongIds,
+                hiddenFolderPaths,
+            )
+            if (onlineSnapshot.isNotEmpty()) {
+                onlineSnapshot
+            } else {
+                val onlineBatch = HiddenLibrary.visibleSongs(
+                    HomeRecommendStore.ensureOnlineBatch(),
+                    hiddenSongIds,
+                    hiddenFolderPaths,
+                )
+                if (onlineBatch.isNotEmpty()) {
+                    onlineBatch
+                } else {
+                    HiddenLibrary.visibleSongs(
+                        HomeRecommendStore.ensureProcessBatch(visibleLocalSongs),
+                        hiddenSongIds,
+                        hiddenFolderPaths,
+                    )
+                }
+            }
+        } else {
+            HiddenLibrary.visibleSongs(
+                HomeRecommendStore.ensureProcessBatch(visibleLocalSongs),
+                hiddenSongIds,
+                hiddenFolderPaths,
+            )
+        }
     }
 
     // 艺人推荐：随机抽取，听歌次数只做轻微加权；每次回到首页换一批。
@@ -264,10 +316,14 @@ fun HomeScreen(
     }
 
     // 听歌时长榜单：只统计本软件内播放过的单曲（次数 × 时长）。
-    val listenTimeEntries = MemoCache.get("home.listenTimeEntries", arrayOf(playStats, visibleLocalSongs, history)) {
-        val poolById = HashMap<String, Song>(visibleLocalSongs.size + history.size)
+    val listenTimeEntries = MemoCache.get(
+        "home.listenTimeEntries",
+        arrayOf(playStats, visibleLocalSongs, history, hiddenSongIds, hiddenFolderPaths),
+    ) {
+        val visibleHistory = HiddenLibrary.visibleSongs(history, hiddenSongIds, hiddenFolderPaths)
+        val poolById = HashMap<String, Song>(visibleLocalSongs.size + visibleHistory.size)
         for (song in visibleLocalSongs) poolById.putIfAbsent(song.id, song)
-        for (song in history) poolById.putIfAbsent(song.id, song)
+        for (song in visibleHistory) poolById.putIfAbsent(song.id, song)
         playStats.entries
             .mapNotNull { (id, stat) -> poolById[id]?.let { it to stat } }
             .sortedWith(
@@ -293,8 +349,15 @@ fun HomeScreen(
     }
 
     // 最近播放：两种模式都读本地历史（去电台、按时间倒序）。
-    val recentSongs = MemoCache.get("home.recentSongs", arrayOf(history)) {
-        history.asReversed().filterNot { it.isRadio }.distinctBy { it.id }.take(10)
+    val recentSongs = MemoCache.get(
+        "home.recentSongs",
+        arrayOf(history, hiddenSongIds, hiddenFolderPaths),
+    ) {
+        HiddenLibrary.visibleSongs(
+            history.asReversed().filterNot { it.isRadio },
+            hiddenSongIds,
+            hiddenFolderPaths,
+        ).distinctBy { it.id }.take(10)
     }
 
     val refreshScope = rememberCoroutineScope()
@@ -309,6 +372,61 @@ fun HomeScreen(
         if (!onlinePlaybackEnabled) return@LaunchedEffect
         val cached = runCatching { appActions.stream.cachedBoards() }.getOrDefault(emptyList())
         if (cached.isNotEmpty()) recommendBoards = cached.take(BoardCardCount)
+    }
+
+    // 在线模式自动预热在线推荐：结果写入纯在线候选池并持久化；
+    // 若当前仍显示本地兜底批次则立即替换为在线歌曲，若已锁定在线批次则不打断当前展示。
+    LaunchedEffect(onlinePlaybackEnabled) {
+        if (!onlinePlaybackEnabled) return@LaunchedEffect
+        // 冷启动时历史/收藏/曲库是异步加载的，等首批种子就绪再发起，避免空种子直接跳过。
+        snapshotFlow {
+            appActions.library.history.value.size +
+                appActions.library.favorites.value.size +
+                appActions.library.playlists.value.size +
+                appActions.library.followedArtists.value.size +
+                LocalLibrary.songs.value.size
+        }.first { it > 0 }
+        if (!HomeRecommendStore.tryBeginOnlinePreheat()) return@LaunchedEffect
+        // 插件是 Application 启动时异步加载的，必须等可用音源就绪后再联网推荐，
+        // 否则冷启动竞态会拿到空插件列表，导致在线推荐一直为空、首页退回本地歌曲。
+        val pluginsReady = withTimeoutOrNull(10_000) {
+            MusicFreePluginStore.plugins.first { list -> list.any { it.enabled } }
+        }
+        if (pluginsReady.isNullOrEmpty()) {
+            HomeRecommendStore.resetOnlinePreheat()
+            return@LaunchedEffect
+        }
+        val hiddenIds = hiddenSongIds
+        val hiddenFolders = hiddenFolderPaths
+        val seeds = HiddenLibrary.visibleSongs(
+            (
+                appActions.library.history.value +
+                    appActions.library.favorites.value +
+                    appActions.library.playlists.value.flatMap { it.songs }
+                ).distinctBy { it.id }.filterNot { it.isRadio },
+            hiddenIds,
+            hiddenFolders,
+        ).ifEmpty {
+            HiddenLibrary.visibleSongs(
+                LocalLibrary.songs.value.filter { it.isLocal && !it.isCloud && !it.isRadio },
+                hiddenIds,
+                hiddenFolders,
+            ).take(12)
+        }
+        val settingsNow = appActions.library.settings.value
+        val expanded = runCatching {
+            SongRecommender.recommend(
+                seeds = seeds,
+                followed = appActions.library.followedArtists.value,
+                preferences = settingsNow.playlistPreferences,
+                preferenceEnabled = settingsNow.playlistPreferenceEnabled,
+            )
+        }.getOrDefault(emptyList())
+        if (expanded.isEmpty()) {
+            HomeRecommendStore.resetOnlinePreheat()
+        } else {
+            HomeRecommendStore.warmOnlinePool(expanded)
+        }
     }
 
     fun refreshRecommend() {
@@ -344,9 +462,8 @@ fun HomeScreen(
             }.getOrDefault(emptyList())
             val freshBoards = runCatching { appActions.stream.refreshBoards() }.getOrDefault(emptyList())
             delay(420)
-            val pool = (seeds + expanded).distinctBy { it.id }
-            if (pool.isNotEmpty()) {
-                HomeRecommendStore.update(pool.shuffled().take(10))
+            if (expanded.isNotEmpty()) {
+                HomeRecommendStore.update(expanded.shuffled())
             }
             if (freshBoards.isNotEmpty()) {
                 recommendBoards = freshBoards.take(BoardCardCount)

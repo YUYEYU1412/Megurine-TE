@@ -98,9 +98,6 @@ internal fun decodeFavoriteAlbumsChecked(raw: String?): DecodedList<FavoriteAlbu
     }
 }
 
-internal fun decodeFavoriteAlbums(raw: String?): List<FavoriteAlbum> =
-    decodeFavoriteAlbumsChecked(raw).items
-
 internal fun decodeFollowedArtistsChecked(raw: String?): DecodedList<FollowedArtist> = decodeArray(raw) { arr ->
     (0 until arr.length()).mapNotNull { i ->
         val o = arr.optJSONObject(i) ?: return@mapNotNull null
@@ -114,9 +111,6 @@ internal fun decodeFollowedArtistsChecked(raw: String?): DecodedList<FollowedArt
         )
     }
 }
-
-internal fun decodeFollowedArtists(raw: String?): List<FollowedArtist> =
-    decodeFollowedArtistsChecked(raw).items
 
 internal fun decodePlaylistsChecked(raw: String?): DecodedList<Playlist> = decodeArray(raw) { arr ->
     (0 until arr.length()).mapNotNull { i ->
@@ -135,8 +129,6 @@ internal fun decodePlaylistsChecked(raw: String?): DecodedList<Playlist> = decod
         )
     }
 }
-
-internal fun decodePlaylists(raw: String?): List<Playlist> = decodePlaylistsChecked(raw).items
 
 internal fun Song.toJson(): JSONObject = JSONObject().apply {
     put("id", id)

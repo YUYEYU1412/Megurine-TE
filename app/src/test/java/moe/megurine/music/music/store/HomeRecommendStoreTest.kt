@@ -44,4 +44,17 @@ class HomeRecommendStoreTest {
         assertEquals(refreshed, HomeRecommendStore.offlineSongs.value)
         assertEquals(refreshed, HomeRecommendStore.ensureProcessBatch(pool))
     }
+
+    @Test
+    fun onlineBatchContainsOnlyOnlineSongs() {
+        val local = song("local-1").copy(localUri = "content://audio/1")
+        val online = (1..12).map { song("online-$it") }
+        HomeRecommendStore.warmOnlinePool(listOf(local) + online)
+
+        val batch = HomeRecommendStore.ensureOnlineBatch()
+        assertEquals(10, batch.size)
+        assertEquals(true, batch.all { !it.isLocal })
+        assertEquals(batch, HomeRecommendStore.onlineSongs.value)
+        assertEquals(emptyList<Song>(), HomeRecommendStore.offlineSongs.value)
+    }
 }

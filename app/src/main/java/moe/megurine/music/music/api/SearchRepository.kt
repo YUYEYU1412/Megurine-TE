@@ -12,7 +12,6 @@ internal object SearchRepository {
     ): List<Song> {
         if (keyword.isBlank()) return emptyList()
         val target = StreamPlugins.selectedSearchPlugin() ?: return emptyList()
-        StreamPlugins.setActivePlugin(target.id)
         val result = SourceApi.songs(target, keyword, page).take(count)
         if (result.isNotEmpty()) onPartial?.invoke(result)
         return result

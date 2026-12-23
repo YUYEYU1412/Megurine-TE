@@ -167,7 +167,6 @@ internal object StreamResolver {
             streamItemIds[id] = song.id
             actualPlatforms[id] = song.platformKey.ifBlank { pluginId }
             rememberResolved(id, br, StreamApi.AUTO_SOURCE, media)
-            StreamPlugins.setActivePlugin(pluginId)
             return@withContext media.url
         }
         null
@@ -201,7 +200,6 @@ internal object StreamResolver {
                 streamItemIds[id] = matched.id
                 actualPlatforms[id] = matched.platformKey.ifBlank { preferred }
                 rememberResolved(id, br, source, media)
-                StreamPlugins.setActivePlugin(preferred)
                 return@withContext media.url
             }
         }
@@ -263,7 +261,6 @@ internal object StreamResolver {
             streamItemIds[song.id] = matched.id
             actualPlatforms[song.id] = matched.platformKey.ifBlank { pluginId }
             rememberResolved(song.id, br, song.source, media)
-            StreamPlugins.setActivePlugin(pluginId)
             return@withContext matched
         }
         null

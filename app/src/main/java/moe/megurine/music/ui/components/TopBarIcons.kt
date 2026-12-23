@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import moe.megurine.music.ui.player.easeOutCubic
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -239,11 +240,6 @@ private const val SlotInDelay = 0.30f
 private const val SlotEnterScale = 0.72f
 
 private const val SlotExitShrink = 0.10f
-
-private fun easeOutCubic(t: Float): Float {
-    val u = 1f - t
-    return 1f - u * u * u
-}
 
 private fun lerpInt(start: Int, stop: Int, fraction: Float): Int =
     (start + (stop - start) * fraction).roundToInt()

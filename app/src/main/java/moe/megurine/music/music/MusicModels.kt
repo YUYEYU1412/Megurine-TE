@@ -186,29 +186,10 @@ data class MusicSettings(
     val lyricFontWeight: Int = LYRIC_FONT_WEIGHT_DEFAULT,
 
     val dropEmptyLyricLines: Boolean = true,
-    /** 桌面歌词开关。 */
+    /** 悬浮歌词开关（只读镜像，权威源为 FloatingLyricsSettings）。 */
     val desktopLyricEnabled: Boolean = false,
-    /** 桌面歌词锁定（锁定后仅保留歌词，长按歌词解锁）。 */
+    /** 悬浮歌词锁定（只读镜像，权威源为 FloatingLyricsSettings）。 */
     val desktopLyricLocked: Boolean = false,
-    val desktopLyricFontSize: Float = 12f,
-    val desktopLyricOpacity: Float = 1f,
-    /** 桌面歌词外观（移植自 lyrics-android）——背景模式 transparent / low / medium / high。 */
-    val desktopLyricBackground: String = "transparent",
-    val desktopLyricBackgroundOpacity: Int = 60,
-    val desktopLyricCornerRadius: Int = 18,
-    val desktopLyricWidthPercent: Int = 100,
-    val desktopLyricTextColor: String = "#F4F6FA",
-    val desktopLyricFontWeight: Int = 400,
-    val desktopLyricAlign: String = "center",
-    val desktopLyricGradient: Boolean = false,
-    val desktopLyricGradientEnd: String = "#9FD8FF",
-    val desktopLyricGradientVertical: Boolean = false,
-    val desktopLyricTranslationMode: String = "bilingual",
-    val desktopLyricContextBefore: Int = 0,
-    val desktopLyricContextAfter: Int = 1,
-    val desktopLyricAutoHideMenu: Boolean = true,
-    /** 锁定时点击穿透（与长按解锁互斥，开启后从通知栏/设置页解锁）。 */
-    val desktopLyricClickThrough: Boolean = false,
     val titleCentered: Boolean = true,
     val showLyricsTranslation: Boolean = true,
     // 日语歌词罗马音三态（椒盐式设置项「日语歌词罗马音」）："off" / "auto" / "on"。
@@ -248,6 +229,8 @@ data class MusicSettings(
     val xiaomiSuperIslandCover: Boolean = false,
     val xiaomiSuperIslandThemeColor: Boolean = false,
     val searchPluginId: String = "",
+    /** 默认音源：艺人页、专辑页、榜单/歌单等在线页面的统一数据源；空值回落到启用列表首个音源。 */
+    val defaultPluginId: String = "",
     val showSourceTags: Boolean = true,
 
     val fallbackSourceOnFailure: Boolean = true,
@@ -261,6 +244,7 @@ data class MusicSettings(
     val downloadTreeUri: String = "",
     val hideSongDuration: Boolean = false,
     val hideControllerIcons: Boolean = false,
+    val controllerLeftIcon: String = CONTROLLER_ICON_MODE,
     val controllerRightIcon: String = CONTROLLER_ICON_FAVORITE,
     val webdavUrl: String = "",
     val webdavUsername: String = "",
@@ -284,7 +268,18 @@ data class MusicSettings(
         const val DOWNLOAD_NAME_ARTIST_SONG = "artist_song"
         const val DOWNLOAD_NAME_SONG = "song"
         const val CONTROLLER_ICON_FAVORITE = "favorite"
+        const val CONTROLLER_ICON_LYRIC = "desktop_lyric"
+        const val CONTROLLER_ICON_MODE = "cycle_mode"
         const val CONTROLLER_ICON_CLOSE = "close"
+        val CONTROLLER_ICON_OPTIONS = listOf(
+            CONTROLLER_ICON_FAVORITE,
+            CONTROLLER_ICON_LYRIC,
+            CONTROLLER_ICON_MODE,
+            CONTROLLER_ICON_CLOSE,
+        )
+        val CONTROLLER_ICON_LABELS = listOf("收藏", "桌面歌词", "歌曲循环", "关闭应用")
+        fun normalizeControllerIcon(value: String?, fallback: String): String =
+            value?.takeIf { it in CONTROLLER_ICON_OPTIONS } ?: fallback
         const val DYNAMIC_COLOR_SOURCE_ARTWORK = "artwork"
         const val DYNAMIC_COLOR_SOURCE_DESKTOP = "desktop"
 
@@ -331,7 +326,6 @@ data class MusicSettings(
             "摇滚",
             "说唱",
             "校园",
-            "怀旧",
         )
 
         const val EQUALIZER_BAND_COUNT = 32

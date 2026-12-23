@@ -102,11 +102,9 @@ object StreamApi {
 
     internal val streamItemIds get() = StreamResolver.streamItemIds
 
-    fun setActivePlugin(pluginId: String) = StreamPlugins.setActivePlugin(pluginId)
+    fun defaultPlugin(): MusicFreePlugin? = StreamPlugins.defaultPlugin()
 
-    fun primaryPlugin(): MusicFreePlugin? = StreamPlugins.primaryPlugin()
-
-    fun activePlugin(): MusicFreePlugin? = StreamPlugins.activePlugin()
+    fun defaultPluginId(): String = StreamPlugins.defaultPluginId()
 
     fun selectedSearchPlugin(): MusicFreePlugin? = StreamPlugins.selectedSearchPlugin()
 

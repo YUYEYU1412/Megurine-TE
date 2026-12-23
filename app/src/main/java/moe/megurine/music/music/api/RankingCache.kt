@@ -152,7 +152,7 @@ internal object RankingCache {
     )
 
     suspend fun discoverTabs(): List<StreamApi.DiscoverTab> = withContext(Dispatchers.IO) {
-        val target = StreamPlugins.primaryPlugin() ?: return@withContext emptyList()
+        val target = StreamPlugins.defaultPlugin() ?: return@withContext emptyList()
         tabCache[target.id]?.let { return@withContext it }
         val tabs = ArrayList<StreamApi.DiscoverTab>()
         tabs += StreamApi.DiscoverTab(RANKING_ID, "排行榜")
@@ -182,7 +182,7 @@ internal object RankingCache {
     }
 
     suspend fun cachedBoards(): List<StreamApi.RankingItem> = withContext(Dispatchers.IO) {
-        StreamPlugins.primaryPlugin()?.let { target ->
+        StreamPlugins.defaultPlugin()?.let { target ->
             boardPoolCache[target.id]?.let { return@withContext it }
         }
         boardPoolCache.snapshot().values.firstOrNull()?.let { return@withContext it }
@@ -190,14 +190,14 @@ internal object RankingCache {
     }
 
     suspend fun refreshBoards(): List<StreamApi.RankingItem> = withContext(Dispatchers.IO) {
-        val target = StreamPlugins.primaryPlugin() ?: return@withContext emptyList()
+        val target = StreamPlugins.defaultPlugin() ?: return@withContext emptyList()
         fetchBoardPool(target)
     }
 
     private val rankingLock = Mutex()
 
     suspend fun rankingBoards(): List<StreamApi.RankingItem> = withContext(Dispatchers.IO) {
-        val target = StreamPlugins.primaryPlugin() ?: return@withContext emptyList()
+        val target = StreamPlugins.defaultPlugin() ?: return@withContext emptyList()
         rankingCache[target.id]?.let { return@withContext it.take(RANKING_LIMIT) }
         rankingLock.withLock {
             rankingCache[target.id]?.let { return@withLock it.take(RANKING_LIMIT) }
@@ -372,7 +372,7 @@ internal object RankingCache {
     }
 
     suspend fun playlistTracks(id: String): StreamApi.OnlinePlaylistInfo = withContext(Dispatchers.IO) {
-        val target = StreamPlugins.primaryPlugin()
+        val target = StreamPlugins.defaultPlugin()
             ?: return@withContext StreamApi.OnlinePlaylistInfo("", "", emptyList())
         if (id.startsWith(TOP_PREFIX)) {
             return@withContext topListInfo(target, id.removePrefix(TOP_PREFIX), 6)

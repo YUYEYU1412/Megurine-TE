@@ -502,7 +502,6 @@ fun ColumnScope.OnlineSearchScreen(
                             onLoadMorePlaylists = { loadMorePlaylists() },
                             loadingMorePlaylists = loadingMorePlaylists,
                             sourceMissing = sourceMissing,
-                            searchPluginId = activeSearchPluginId,
                         )
                     }
                 }

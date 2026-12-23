@@ -31,7 +31,6 @@ internal object SongRecommender {
         "摇滚",
         "说唱",
         "校园",
-        "怀旧",
         "金属",
         "后摇",
         "R&B",
@@ -114,13 +113,27 @@ internal object SongRecommender {
             }
         }
 
-        val localIds = seeds.map { it.id }.toHashSet()
+        // 只排除在线种子的 id；本地 MediaStore 数字 id 可能与在线平台 id 撞号，不能据此过滤在线歌曲。
+        val seedOnlineIds = seeds.filterNot { it.isLocal }.map { it.id }.toHashSet()
         val result = LinkedHashMap<String, Song>()
-        keywords.values.forEach { keyword ->
+        suspend fun collect(keyword: Keyword) {
             searchFor(plugins, keyword).take(keyword.limit).forEach { song ->
-                if (song.id.isNotBlank() && song.id !in localIds && !song.isRadio) {
+                if (song.id.isNotBlank() && song.id !in seedOnlineIds && !song.isRadio) {
                     result.putIfAbsent(song.id, song)
                 }
+            }
+        }
+        for (keyword in keywords.values) collect(keyword)
+        // 种子关键词全都搜不到时，用偏好或常见曲风兜底，确保在线模式能拿到在线歌曲。
+        if (result.isEmpty()) {
+            val fallbackWords = if (preferenceEnabled && preferences.isNotEmpty()) {
+                preferences.take(3)
+            } else {
+                listOf("流行", "华语", "日语")
+            }
+            fallbackWords.forEach { word ->
+                if (result.size >= 12) return@forEach
+                collect(Keyword(query = "$word 歌曲", raw = word, limit = GENRE_RESULT_LIMIT))
             }
         }
         result.values.shuffled().take(RESULT_LIMIT)

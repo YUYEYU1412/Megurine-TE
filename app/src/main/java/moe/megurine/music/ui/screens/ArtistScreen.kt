@@ -78,6 +78,7 @@ import moe.megurine.music.music.LocalMediaMatch
 import moe.megurine.music.music.Song
 import moe.megurine.music.music.store.CoverSize
 import moe.megurine.music.music.store.DetailMetaCache
+import moe.megurine.music.music.store.HiddenLibrary
 import moe.megurine.music.music.tag.TagSettings
 import moe.megurine.music.music.store.LocalRailContentInset
 import moe.megurine.music.music.store.NetCover
@@ -143,7 +144,6 @@ private val ArtistBottomReserve = 76.dp
 fun ArtistScreen(
     artistName: String,
     artistId: String = "",
-    pluginId: String = "",
     initialCover: String = "",
     onBack: () -> Unit,
     backdrop: LayerBackdrop,
@@ -153,6 +153,8 @@ fun ArtistScreen(
     onSearch: () -> Unit,
 ) {
     val appActions = LocalAppActions.current
+    // 艺人页及其名下专辑/搜索统一使用默认音源，与搜索页音源完全独立。
+    val pluginId = appActions.stream.defaultPluginId()
     val columns = songColumns()
     val albumColumns = artistAlbumColumns()
     val scheme = MiuixTheme.colorScheme
@@ -161,11 +163,14 @@ fun ArtistScreen(
     val followedArtists by appActions.library.followedArtists.collectAsStateWithLifecycle()
     val onlineEnabled = TagSettings.state.collectAsStateWithLifecycle().value.onlinePlaybackEnabled
     val allLocalSongs by appActions.local.songs.collectAsStateWithLifecycle()
+    val hiddenSongIds by HiddenLibrary.songIds.collectAsStateWithLifecycle()
+    val hiddenFolderPaths by HiddenLibrary.folders.collectAsStateWithLifecycle()
 
     // 本地兜底头像：该歌手自己的歌曲封面。联网头像/TopBar 头像加载失败时回退到它，
     // 绝不用默认剪影占位图。
-    val localFallbackCover = remember(artistName, initialCover, allLocalSongs) {
-        val artistSongs = LocalMediaMatch.songsForArtist(allLocalSongs, artistName)
+    val localFallbackCover = remember(artistName, initialCover, allLocalSongs, hiddenSongIds, hiddenFolderPaths) {
+        val visibleSongs = HiddenLibrary.visibleSongs(allLocalSongs, hiddenSongIds, hiddenFolderPaths)
+        val artistSongs = LocalMediaMatch.songsForArtist(visibleSongs, artistName)
         initialCover.ifBlank { LocalMediaMatch.albumCover(artistSongs) }.ifBlank { null }
     }
 
@@ -227,7 +232,7 @@ fun ArtistScreen(
     fun itemAlpha(index: Int): Float =
         ((reveal.value - (index * 0.015f).coerceAtMost(0.12f)) / 0.7f).coerceIn(0f, 1f)
 
-    LaunchedEffect(artistName, artistId, pluginId, onlineEnabled) {
+    LaunchedEffect(artistName, artistId, pluginId, onlineEnabled, hiddenSongIds, hiddenFolderPaths) {
         loading = true
         albumLoading = true
         songs = emptyList()
@@ -244,7 +249,14 @@ fun ArtistScreen(
             // 在线模式关闭时，艺人页只展示本地曲库，绝不发起在线检索。
             // 歌曲筛选 / 分组 / 封面选取是同步重活，切后台避免阻塞主线程。
             val (localSongs, localAlbums) = withContext(Dispatchers.Default) {
-                val ls = LocalMediaMatch.songsForArtist(appActions.local.songs.value, artistName)
+                val ls = LocalMediaMatch.songsForArtist(
+                    HiddenLibrary.visibleSongs(
+                        appActions.local.songs.value,
+                        hiddenSongIds,
+                        hiddenFolderPaths,
+                    ),
+                    artistName,
+                )
                 val la = ls.groupBy { it.album.trim() }
                     .filter { (name, _) -> name.isNotBlank() }
                     .map { (name, group) ->
@@ -493,14 +505,13 @@ fun ArtistScreen(
                 cover = cover,
                 fallbackCover = localFallbackCover,
                 hasWiki = hasWiki,
-                isFollowed = followedArtists.any { it.name == artistName && it.pluginId == pluginId },
+                isFollowed = followedArtists.any { it.name == artistName },
                 onToggleFollow = {
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     appActions.library.toggleFollowedArtist(
                         FollowedArtist(
                             name = artistName,
                             id = resolvedId,
-                            pluginId = pluginId,
                             avatar = artistPic,
                         ),
                     )

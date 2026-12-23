@@ -104,6 +104,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -209,6 +210,35 @@ internal fun DetailPage(
     val density = LocalDensity.current
 
     val isWideScreen = LocalIsWideScreen.current
+
+    // GlassTopAppBar 不会自行写入 heightOffsetLimit（默认 -Float.MAX_VALUE），
+    // 导致拖动时 collapsedFraction 几乎为 0：顶栏与模糊带要等惯性回弹才“偶尔”出现。
+    // 这里按展开高度与收起基线显式设置 limit，保证拖动过程连续收起。
+    var topBarExpandedHeightPx by remember(scrollBehavior, isWideScreen) { mutableIntStateOf(0) }
+    val topBarOnSizeChanged = Modifier.onSizeChanged { size ->
+        if (size.height > topBarExpandedHeightPx) topBarExpandedHeightPx = size.height
+    }
+    LaunchedEffect(topBarExpandedHeightPx, isWideScreen, glassTabBar, compactTitle) {
+        val expanded = topBarExpandedHeightPx
+        if (isWideScreen || compactTitle || expanded <= 0) return@LaunchedEffect
+        val collapsedContentPx = with(density) {
+            TopAppBarDefaults.CollapsedHeight.toPx() + if (glassTabBar) {
+                (GlassTabRowDefaults.Height + 6.dp + 12.dp).toPx()
+            } else {
+                0f
+            }
+        }
+        val limit = -(expanded - collapsedContentPx).coerceAtLeast(0f)
+        val state = scrollBehavior.state
+        if (state.heightOffsetLimit != limit) {
+            val oldLimit = state.heightOffsetLimit
+            val fraction = if (oldLimit != 0f) {
+                (state.heightOffset / oldLimit).coerceIn(0f, 1f)
+            } else 0f
+            state.heightOffsetLimit = limit
+            state.heightOffset = limit * fraction
+        }
+    }
     val railObstructionStart = LocalRailObstructionStart.current()
     val fixedWallpaperBackdrop = LocalFixedWallpaperBackdrop.current
     val wallpaperState by WallpaperManager.state.collectAsStateWithLifecycle()
@@ -430,6 +460,7 @@ internal fun DetailPage(
                 CompositionLocalProvider(LocalTabRowCollapse provides tabCollapsed) {
             if (glassTabBar) {
                 StableTopAppBarInset {
+                Box(modifier = topBarOnSizeChanged) {
                 GlassTopAppBar(
                     title = shownTitle,
                     largeTitle = shownTitle,
@@ -455,8 +486,10 @@ internal fun DetailPage(
                     bottomContent = topBarBottomContent,
                 )
                 }
+                }
             } else {
                 StableTopAppBarInset {
+                Box(modifier = topBarOnSizeChanged) {
                 GlassTopAppBar(
                     title = shownTitle,
                     largeTitle = shownTitle,
@@ -469,6 +502,7 @@ internal fun DetailPage(
 
                     expandable = !compactTitle && !isWideScreen,
                     defaultWindowInsetsPadding = false,
+                    isContentScrolled = pageScrolled,
                     backdrop = backdrop,
                     progressiveBlur = false,
                     bandBrush = GlassTopBarBandDefaults.TransparentBrush,
@@ -488,6 +522,7 @@ internal fun DetailPage(
                     actions = barActions,
                     bottomContent = topBarBottomContent,
                 )
+                }
                 }
             }
             }
@@ -896,7 +931,6 @@ fun OnlinePlaylistScreen(
                         onClick = { onPlay(songs, index) },
                         onMore = { onMore(song) },
                         highlightCurrentSong = true,
-                        forceSourceTag = true,
                         contentPadding = if (columns == 2) {
                             PaddingValues(vertical = 8.dp)
                         } else {

@@ -1,6 +1,7 @@
 package moe.megurine.music.ui.activities
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import moe.megurine.music.music.Song
 import top.yukonga.miuix.kmp.nav.core.NavKey
 
 internal val TAB_TITLES = listOf("首页", "榜单", "曲库", "我的")
@@ -14,7 +15,6 @@ internal sealed interface MusicRoute : NavKey {
     data class Artist(
         val name: String,
         val id: String = "",
-        val pluginId: String = "",
         val initialCover: String = "",
         override val navId: Long = 0L,
     ) : MusicRoute
@@ -22,7 +22,6 @@ internal sealed interface MusicRoute : NavKey {
         val name: String,
         val artist: String,
         val albumId: String = "",
-        val pluginId: String = "",
         val albumMid: String = "",
         val initialCover: String = "",
         override val navId: Long = 0L,
@@ -63,6 +62,7 @@ internal sealed interface MusicRoute : NavKey {
     data class CloudServerSettings(override val navId: Long = 0L) : MusicRoute
     data class AboutApp(override val navId: Long = 0L) : MusicRoute
     data class CheckUpdate(override val navId: Long = 0L) : MusicRoute
+    data class TagEditor(val song: Song, override val navId: Long = 0L) : MusicRoute
 }
 
 internal data object RootRoute : NavKey

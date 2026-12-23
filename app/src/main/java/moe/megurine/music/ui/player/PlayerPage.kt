@@ -34,10 +34,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.megurine.music.music.api.ListenMoeController
+import moe.megurine.music.music.lyrics.desktop.DesktopLyricService
 import moe.megurine.music.ui.components.CoverPickerSheet
 import moe.megurine.music.ui.components.AppSheet
 import moe.megurine.music.ui.components.LyricPickerSheet
@@ -54,6 +58,7 @@ import moe.megurine.music.ui.utils.isCompactWindow
 import moe.megurine.music.ui.utils.rememberImmersiveCoverAllowed
 import moe.megurine.music.ui.utils.rememberWindowSizeDp
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -96,6 +101,24 @@ fun PlayerPageContent(
     var showLyricPicker by remember { mutableStateOf(false) }
     var showPlaybackSheet by remember { mutableStateOf(false) }
     var showCoverPicker by remember { mutableStateOf(false) }
+
+    var overlayPermissionGranted by remember { mutableStateOf(DesktopLyricService.canDrawOverlays(context)) }
+    var pendingDesktopLyricEnable by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(context) {
+        val lifecycleOwner = context as? LifecycleOwner
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                overlayPermissionGranted = DesktopLyricService.canDrawOverlays(context)
+                DesktopLyricService.onOverlayPermissionMayHaveChanged()
+                if (pendingDesktopLyricEnable) {
+                    pendingDesktopLyricEnable = false
+                    if (overlayPermissionGranted) appActions.library.setDesktopLyricEnabled(true)
+                }
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
 
     state.onPickCover = { if (state.canPickCover) showCoverPicker = true }
 
@@ -293,8 +316,25 @@ fun PlayerPageContent(
                     }
                     Spacer(Modifier.height(8.dp))
                     LyricsSheetCard {
+                        SwitchPreference(
+                            title = "桌面歌词",
+                            checked = settings.desktopLyricEnabled && overlayPermissionGranted,
+                            onCheckedChange = { enabled ->
+                                systemHaptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                if (enabled && !overlayPermissionGranted) {
+                                    pendingDesktopLyricEnable = true
+                                    DesktopLyricService.requestPermission(context)
+                                } else {
+                                    appActions.library.setDesktopLyricEnabled(enabled)
+                                }
+                            },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LyricsSheetCard {
                         ArrowPreference(
                             title = "自定义歌词",
+                            summary = "为当前歌曲单独指定歌词",
                             onClick = {
                                 showLyricsSheet = false
                                 scope.launch {

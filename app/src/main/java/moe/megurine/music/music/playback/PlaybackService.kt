@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 import moe.megurine.music.R
 import moe.megurine.music.music.MusicSettings
 import moe.megurine.music.music.api.ListenMoeController
+import moe.megurine.music.music.lyrics.desktop.DesktopLyricService
 import moe.megurine.music.music.store.MusicLibrary
 import moe.megurine.music.music.superisland.IslandShareNotificationProvider
 import moe.megurine.music.ui.activities.MainActivity
@@ -123,7 +124,9 @@ class PlaybackService : MediaSessionService() {
                     liked = id != null && fav.any { it.id == id },
                     radio = radio.active,
                     hideIcons = settings.hideControllerIcons,
+                    leftIcon = settings.controllerLeftIcon,
                     rightIcon = settings.controllerRightIcon,
+                    desktopLyricEnabled = settings.desktopLyricEnabled,
                 )
             }.distinctUntilChanged().collect { updateCustomLayout() }
         }
@@ -218,45 +221,64 @@ class PlaybackService : MediaSessionService() {
         val state = PlaybackController.state.value
         val songId = state.song?.id
         val liked = songId != null && MusicLibrary.isFavorite(songId)
-        val closeApp = settings.controllerRightIcon == MusicSettings.CONTROLLER_ICON_CLOSE
         val (modeIcon, modeLabel) = when (state.mode) {
             PlayMode.ORDER -> R.drawable.ic_island_mode_order to "列表循环"
             PlayMode.SHUFFLE -> R.drawable.ic_island_mode_shuffle to "随机播放"
             PlayMode.REPEAT_ONE -> R.drawable.ic_island_mode_repeat_one to "单曲循环"
         }
         return listOf(
-            CommandButton.Builder()
-                .setDisplayName(modeLabel)
-                .setIconResId(modeIcon)
-                .setSessionCommand(SessionCommand(ACTION_CYCLE_MODE, Bundle.EMPTY))
-                .setExtras(
-                    Bundle().apply {
-                        putInt(DefaultMediaNotificationProvider.COMMAND_KEY_COMPACT_VIEW_INDEX, 0)
-                    }
-                )
-                .build(),
-            CommandButton.Builder()
-                .setDisplayName(if (closeApp) "关闭应用" else if (liked) "取消收藏" else "收藏")
-                .setIconResId(
-                    when {
-                        closeApp -> R.drawable.ic_island_close
-                        liked -> R.drawable.ic_island_favorite_fill
-                        else -> R.drawable.ic_island_favorite
-                    }
-                )
-                .setSessionCommand(
-                    SessionCommand(
-                        if (closeApp) ACTION_CLOSE_APP else ACTION_TOGGLE_FAVORITE,
-                        Bundle.EMPTY,
-                    )
-                )
-                .setExtras(
-                    Bundle().apply {
-                        putInt(DefaultMediaNotificationProvider.COMMAND_KEY_COMPACT_VIEW_INDEX, 2)
-                    }
-                )
-                .build(),
+            controllerButton(
+                settings.controllerLeftIcon,
+                0,
+                liked,
+                settings.desktopLyricEnabled,
+                modeIcon,
+                modeLabel,
+            ),
+            controllerButton(
+                settings.controllerRightIcon,
+                2,
+                liked,
+                settings.desktopLyricEnabled,
+                modeIcon,
+                modeLabel,
+            ),
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun controllerButton(
+        icon: String,
+        compactIndex: Int,
+        liked: Boolean,
+        desktopLyricEnabled: Boolean,
+        modeIcon: Int,
+        modeLabel: String,
+    ): CommandButton {
+        val (displayName, iconResId, action) = when (icon) {
+            MusicSettings.CONTROLLER_ICON_LYRIC -> Triple(
+                if (desktopLyricEnabled) "关闭桌面歌词" else "桌面歌词",
+                R.drawable.ic_island_desktop_lyric,
+                ACTION_TOGGLE_DESKTOP_LYRIC,
+            )
+            MusicSettings.CONTROLLER_ICON_MODE -> Triple(modeLabel, modeIcon, ACTION_CYCLE_MODE)
+            MusicSettings.CONTROLLER_ICON_CLOSE -> Triple("关闭应用", R.drawable.ic_island_close, ACTION_CLOSE_APP)
+            else -> Triple(
+                if (liked) "取消收藏" else "收藏",
+                if (liked) R.drawable.ic_island_favorite_fill else R.drawable.ic_island_favorite,
+                ACTION_TOGGLE_FAVORITE,
+            )
+        }
+        return CommandButton.Builder()
+            .setDisplayName(displayName)
+            .setIconResId(iconResId)
+            .setSessionCommand(SessionCommand(action, Bundle.EMPTY))
+            .setExtras(
+                Bundle().apply {
+                    putInt(DefaultMediaNotificationProvider.COMMAND_KEY_COMPACT_VIEW_INDEX, compactIndex)
+                }
+            )
+            .build()
     }
 
     @Suppress("DEPRECATION")
@@ -274,6 +296,7 @@ class PlaybackService : MediaSessionService() {
                 .buildUpon()
                 .add(SessionCommand(ACTION_CYCLE_MODE, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY))
+                .add(SessionCommand(ACTION_TOGGLE_DESKTOP_LYRIC, Bundle.EMPTY))
                 .add(SessionCommand(ACTION_CLOSE_APP, Bundle.EMPTY))
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -332,6 +355,14 @@ class PlaybackService : MediaSessionService() {
                 ACTION_TOGGLE_FAVORITE -> PlaybackController.currentSong()?.let {
                     MusicLibrary.toggleFavorite(it)
                 }
+                ACTION_TOGGLE_DESKTOP_LYRIC -> {
+                    val enable = !MusicLibrary.settings.value.desktopLyricEnabled
+                    if (enable && !DesktopLyricService.canDrawOverlays(this@PlaybackService)) {
+                        DesktopLyricService.requestPermission(this@PlaybackService)
+                    } else {
+                        MusicLibrary.setDesktopLyricEnabled(enable)
+                    }
+                }
                 ACTION_CLOSE_APP -> {
                     PlaybackController.saveSession()
                     stopSelf()
@@ -381,6 +412,7 @@ class PlaybackService : MediaSessionService() {
 
         private const val ACTION_CYCLE_MODE = "moe.megurine.music.CYCLE_MODE"
         private const val ACTION_TOGGLE_FAVORITE = "moe.megurine.music.TOGGLE_FAVORITE"
+        private const val ACTION_TOGGLE_DESKTOP_LYRIC = "moe.megurine.music.TOGGLE_DESKTOP_LYRIC"
         private const val ACTION_CLOSE_APP = "moe.megurine.music.CLOSE_APP"
 
         private val RADIO_BLOCKED_COMMANDS = setOf(
@@ -403,7 +435,9 @@ class PlaybackService : MediaSessionService() {
         val liked: Boolean,
         val radio: Boolean,
         val hideIcons: Boolean,
+        val leftIcon: String,
         val rightIcon: String,
+        val desktopLyricEnabled: Boolean,
     )
 }
 

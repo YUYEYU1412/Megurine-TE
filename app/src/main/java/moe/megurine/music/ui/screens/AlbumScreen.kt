@@ -59,6 +59,7 @@ import moe.megurine.music.music.api.MetadataApi
 import moe.megurine.music.music.api.CoverResolver
 import moe.megurine.music.music.store.CoverSize
 import moe.megurine.music.music.store.DetailMetaCache
+import moe.megurine.music.music.store.HiddenLibrary
 import moe.megurine.music.music.FavoriteAlbum
 import moe.megurine.music.music.store.NetCover
 import moe.megurine.music.music.Song
@@ -107,7 +108,6 @@ fun AlbumScreen(
     albumName: String,
     artistName: String,
     albumId: String = "",
-    pluginId: String = "",
     albumMid: String = "",
     initialCover: String = "",
     onBack: () -> Unit,
@@ -118,6 +118,8 @@ fun AlbumScreen(
     onOpenArtist: (String) -> Unit = {},
 ) {
     val appActions = LocalAppActions.current
+    // 专辑页统一使用默认音源，与搜索页音源完全独立。
+    val pluginId = appActions.stream.defaultPluginId()
     val columns = songColumns()
     val onlineEnabled = TagSettings.state.collectAsStateWithLifecycle().value.onlinePlaybackEnabled
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
@@ -137,13 +139,19 @@ fun AlbumScreen(
     var rawCover by remember(albumId, albumMid) { mutableStateOf("") }
     val favoriteAlbums by appActions.library.favoriteAlbums.collectAsStateWithLifecycle()
     val localSongs by LocalLibrary.songs.collectAsStateWithLifecycle()
+    val hiddenSongIds by HiddenLibrary.songIds.collectAsStateWithLifecycle()
+    val hiddenFolderPaths by HiddenLibrary.folders.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
 
     val contentFade = remember { ContentFadeState(emptyList<Unit>(), initialAlpha = 0f) }
     LaunchedEffect(loading) { if (!loading) contentFade.blink() }
 
-    val localAlbumSongs = remember(localSongs, albumName, artistName) {
-        LocalMediaMatch.songsForAlbum(localSongs, albumName, artistName)
+    val localAlbumSongs = remember(localSongs, hiddenSongIds, hiddenFolderPaths, albumName, artistName) {
+        HiddenLibrary.visibleSongs(
+            LocalMediaMatch.songsForAlbum(localSongs, albumName, artistName),
+            hiddenSongIds,
+            hiddenFolderPaths,
+        )
     }
     val displaySongs = remember(songs, localAlbumSongs, onlineEnabled) {
         // 关闭在线模式时只认本地歌曲，绝不让后台联网拿到的在线歌曲混进列表。
@@ -399,7 +407,6 @@ fun AlbumScreen(
         albumMid,
         albumTitle,
         albumArtist,
-        pluginId,
     ) {
         favoriteAlbums.any {
             it.matchesAlbum(
@@ -407,7 +414,6 @@ fun AlbumScreen(
                 albumMid = albumMid,
                 albumName = albumTitle,
                 albumArtist = albumArtist,
-                albumPluginId = pluginId,
             )
         }
     }
@@ -421,7 +427,6 @@ fun AlbumScreen(
                     artist = albumArtist,
                     cover = rawCover.ifBlank { cover.orEmpty() },
                     mid = albumMid,
-                    pluginId = pluginId,
                 ),
             )
         }

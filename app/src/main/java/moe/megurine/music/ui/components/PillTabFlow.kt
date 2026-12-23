@@ -5,11 +5,11 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,14 +23,14 @@ import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private const val PillColumns = 3
 private val PillHeight = 36.dp
-private val PillMinWidth = 74.dp
-private val PillPaddingHorizontal = 14.dp
+private val PillPaddingHorizontal = 10.dp
 private val PillGap = 10.dp
 private val PillShape = RoundedCornerShape(percent = 50)
 private val PillColorSpec = tween<Color>(durationMillis = 300, easing = FastOutSlowInEasing)
 
-@OptIn(ExperimentalLayoutApi::class)
+/** 固定 3 列等宽胶囊网格：每行铺满可用宽度，右侧不留空白。 */
 @Composable
 fun PillTabFlow(
     titles: List<String>,
@@ -39,48 +39,69 @@ fun PillTabFlow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MiuixTheme.colorScheme
-    FlowRow(
+    Column(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(PillGap),
         verticalArrangement = Arrangement.spacedBy(PillGap),
     ) {
-        titles.forEachIndexed { index, title ->
-            val selected = isSelected(index)
-            val background by animateColorAsState(
-                targetValue = if (selected) colors.primary else colors.secondaryContainer,
-                animationSpec = PillColorSpec,
-                label = "pillTabBackground",
-            )
-            val content by animateColorAsState(
-                targetValue = if (selected) colors.onPrimary else colors.onSecondaryContainer,
-                animationSpec = PillColorSpec,
-                label = "pillTabContent",
-            )
-            Surface(
-                onClick = { onSelect(index) },
-                modifier = Modifier
-                    .height(PillHeight)
-                    .widthIn(min = PillMinWidth),
-                enabled = enabled,
-                shape = PillShape,
-                color = background,
-                contentColor = content,
-                shadowElevation = 0.dp,
+        for (start in titles.indices step PillColumns) {
+            val end = (start + PillColumns).coerceAtMost(titles.size)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(PillGap),
             ) {
-                Box(
-                    modifier = Modifier.padding(horizontal = PillPaddingHorizontal),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = title,
-                        style = MiuixTheme.textStyles.body2,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                for (index in start until end) {
+                    PillChip(
+                        title = titles[index],
+                        selected = isSelected(index),
+                        enabled = enabled,
+                        onClick = { onSelect(index) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PillChip(
+    title: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    val background by animateColorAsState(
+        targetValue = if (selected) colors.primary else colors.secondaryContainer,
+        animationSpec = PillColorSpec,
+        label = "pillTabBackground",
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) colors.onPrimary else colors.onSecondaryContainer,
+        animationSpec = PillColorSpec,
+        label = "pillTabContent",
+    )
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(PillHeight),
+        enabled = enabled,
+        shape = PillShape,
+        color = background,
+        contentColor = content,
+        shadowElevation = 0.dp,
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = PillPaddingHorizontal),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.body2,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

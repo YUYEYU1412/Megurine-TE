@@ -37,11 +37,13 @@ import moe.megurine.music.ui.theme.AppColors
 object GlassTopBarBandDefaults {
     const val BlurRadius: Float = 32f
 
-    const val Curve: Float = 0.5f
+    // 线性渐变让模糊在顶栏下方逐渐衰减，避免底边出现生硬截断。
+    const val Curve: Float = 1f
 
     val RampDistance = 48.dp
 
-    val Overhang = 16.dp
+    // 模糊带向顶栏下方多延伸 40dp，留出充足的柔和过渡区。
+    val Overhang = 40.dp
 
     const val Headroom: Float = 1f
 
@@ -94,20 +96,7 @@ fun GlassTopBarBand(
     modifier: Modifier = Modifier,
 ) {
     val surface = MiuixTheme.colorScheme.surface
-    // 顶栏收起后模糊带覆盖在歌曲列表上方，必须消费未被顶栏按钮用掉的触摸，
-    // 否则点击模糊区域会穿透到后面的歌曲（曲库页的 GlassTopAppBar 自带拦截）。
     val active by remember(strength) { derivedStateOf { strength() > 0.01f } }
-    val blockThroughClicks = Modifier.pointerInput(active) {
-        if (!active) return@pointerInput
-        awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = true)
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Main)
-                event.changes.forEach { it.consume() }
-                if (event.changes.none { it.pressed }) break
-            }
-        }
-    }
     if (advanced) {
         val blendColors = remember(surface) {
             listOf(BlendColorEntry(surface.copy(alpha = 0.3f)))
@@ -118,7 +107,6 @@ fun GlassTopBarBand(
         }
         Box(
             modifier = modifier
-                .then(blockThroughClicks)
                 .graphicsLayer { alpha = strength().coerceIn(0f, 1f) }
                 .progressiveTextureBlur(
                     backdrop = backdrop,
@@ -133,11 +121,34 @@ fun GlassTopBarBand(
         val brush = GlassTopBarBandDefaults.fallbackBrush(surface)
         Box(
             modifier = modifier
-                .then(blockThroughClicks)
                 .graphicsLayer { alpha = strength().coerceIn(0f, 1f) }
                 .drawWithContent { drawRect(brush = brush) },
         )
     }
+}
+
+/**
+ * 仅拦截顶栏本体范围内的触摸，避免顶栏收起后点击穿透到列表；
+ * 模糊带向下延伸的过渡区域不拦截，保证列表可以正常滑动与点击。
+ */
+@Composable
+private fun TopBarTouchBlocker(strength: () -> Float) {
+    val active by remember(strength) { derivedStateOf { strength() > 0.01f } }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(active) {
+                if (!active) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = true)
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        event.changes.forEach { it.consume() }
+                        if (event.changes.none { it.pressed }) break
+                    }
+                }
+            },
+    )
 }
 
 @Composable
@@ -153,6 +164,7 @@ fun GlassTopBarBandHost(
     val overhangPx = with(density) { GlassTopBarBandDefaults.Overhang.roundToPx() }
     Layout(
         content = {
+            TopBarTouchBlocker(strength = strength)
             GlassTopBarBand(
                 backdrop = backdrop,
                 advanced = advanced,
@@ -162,7 +174,7 @@ fun GlassTopBarBandHost(
             bar()
         },
     ) { measurables, constraints ->
-        val barPlaceable = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val barPlaceable = measurables[2].measure(constraints.copy(minWidth = 0, minHeight = 0))
         val collapsedBasePx = topInsets.getTop(this) +
             with(this) { TopAppBarDefaults.CollapsedHeight.roundToPx() } +
             with(this) { (bottomContentHeight ?: 0.dp).roundToPx() }
@@ -170,8 +182,13 @@ fun GlassTopBarBandHost(
         val bandHeight = ((barBasePx.toFloat() + overhangPx) * GlassTopBarBandDefaults.Headroom)
             .toInt()
             .coerceAtLeast(1)
-        val bandPlaceable = measurables[0].measure(Constraints.fixed(barPlaceable.width, bandHeight))
+        val bandPlaceable = measurables[1].measure(Constraints.fixed(barPlaceable.width, bandHeight))
+        // 触摸拦截区域只覆盖顶栏本体，不含向下延伸的模糊过渡带。
+        val blockerPlaceable = measurables[0].measure(
+            Constraints.fixed(barPlaceable.width, barPlaceable.height),
+        )
         layout(barPlaceable.width, barPlaceable.height) {
+            blockerPlaceable.placeRelative(0, 0)
             bandPlaceable.placeRelative(0, 0)
             barPlaceable.placeRelative(0, 0)
         }

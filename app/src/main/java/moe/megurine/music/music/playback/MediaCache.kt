@@ -1,6 +1,7 @@
 package moe.megurine.music.music.playback
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
@@ -29,6 +30,7 @@ import moe.megurine.music.music.store.MusicLibrary
 import moe.megurine.music.music.store.MutableLruCacheEvictor
 
 object MediaCache {
+    private const val TAG = "MegurineStream"
     private const val DIR_NAME = AppCache.MEDIA_DIR
 
     private const val UA =
@@ -353,11 +355,13 @@ object MediaCache {
             val preferredPlugin = uri.getQueryParameter("sp").orEmpty()
             val real = resolveBlocking(id, br, source, title, artist, album, preferredPlugin)
             if (real.isNullOrBlank()) {
-                return attach(upstreamFactory.createDataSource()).open(dataSpec)
+                // 虚拟地址 musicfree.local 不能直接交给 ExoPlayer 联网，否则只会报误导性的 UnknownHostException。
+                throw IOException("无法解析在线播放地址: id=$id source=$source br=$br title=$title artist=$artist")
             }
             return try {
                 openResolved(real)
             } catch (e: Exception) {
+                Log.e(TAG, "open resolved stream failed: $real", e)
                 StreamApi.invalidateStreamUrl(id, br, source)
                 val fresh = resolveBlocking(id, br, source, title, artist, album, preferredPlugin)
                 if (fresh.isNullOrBlank()) throw e
@@ -477,7 +481,20 @@ object MediaCache {
                 } else {
                     StreamApi.resolveStreamUrl(id, br, source, force = true, title, artist, preferredPlugin)
                 }
-            }.getOrNull()
+            }.onFailure { e ->
+                Log.e(
+                    TAG,
+                    "resolve url failed: id=$id br=$br source=$source title=$title artist=$artist sp=$preferredPlugin",
+                    e,
+                )
+            }.getOrNull().also { url ->
+                if (url.isNullOrBlank()) {
+                    Log.e(
+                        TAG,
+                        "resolve url empty: id=$id br=$br source=$source title=$title artist=$artist sp=$preferredPlugin",
+                    )
+                }
+            }
         }
     }
 }

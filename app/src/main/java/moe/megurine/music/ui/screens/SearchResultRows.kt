@@ -89,7 +89,6 @@ internal fun SearchResults(
     onLoadMorePlaylists: () -> Unit,
     loadingMorePlaylists: Boolean,
     sourceMissing: Boolean = false,
-    searchPluginId: String = "",
 ) {
     val contentPadding = PaddingValues(
         top = topPadding,
@@ -148,7 +147,6 @@ internal fun SearchResults(
                     items(artists, key = { it.id }) { a ->
                         ArtistResultRow(
                             artist = a,
-                            pluginId = searchPluginId,
                             onClick = { onOpenArtist(a.name, a.id) },
                         )
                     }
@@ -171,7 +169,6 @@ internal fun SearchResults(
                     items(albums, key = { it.id }) { al ->
                         AlbumResultRow(
                             album = al,
-                            pluginId = searchPluginId,
                             onClick = { onOpenAlbum(al.name, al.artist, al.id, al.mid) },
                         )
                     }
@@ -255,7 +252,6 @@ internal fun SongResultList(
                         song = song,
                         onClick = { onPlaySongs(songs, index) },
                         onMore = { onMore(song) },
-                        forceSourceTag = true,
                         contentPadding = if (columns == 2) {
                             PaddingValues(vertical = 8.dp)
                         } else {
@@ -281,14 +277,13 @@ internal fun SongResultList(
 @Composable
 internal fun ArtistResultRow(
     artist: SearchArtist,
-    pluginId: String,
     onClick: () -> Unit,
 ) {
     val appActions = LocalAppActions.current
     val scheme = MiuixTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     val followedArtists by appActions.library.followedArtists.collectAsStateWithLifecycle()
-    val isFollowed = followedArtists.any { it.name == artist.name && it.pluginId == pluginId }
+    val isFollowed = followedArtists.any { it.name == artist.name }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -334,7 +329,6 @@ internal fun ArtistResultRow(
                     FollowedArtist(
                         name = artist.name,
                         id = artist.id,
-                        pluginId = pluginId,
                         avatar = artist.avatar,
                     ),
                 )
@@ -346,7 +340,6 @@ internal fun ArtistResultRow(
 @Composable
 internal fun AlbumResultRow(
     album: SearchAlbum,
-    pluginId: String,
     onClick: () -> Unit,
 ) {
     val appActions2 = LocalAppActions.current
@@ -359,7 +352,6 @@ internal fun AlbumResultRow(
             albumMid = album.mid,
             albumName = album.name,
             albumArtist = album.artist,
-            albumPluginId = pluginId,
         )
     }
     Row(
@@ -410,7 +402,6 @@ internal fun AlbumResultRow(
                         artist = album.artist,
                         cover = album.cover,
                         mid = album.mid,
-                        pluginId = pluginId,
                     ),
                 )
             },

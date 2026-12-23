@@ -20,11 +20,13 @@ import moe.megurine.music.music.ProfileSectionItem
 import moe.megurine.music.music.DEFAULT_PROFILE_LAYOUT
 import moe.megurine.music.music.Song
 import moe.megurine.music.music.api.SearchHistoryStore
+import moe.megurine.music.music.api.StreamPlugins
 import moe.megurine.music.music.api.WebDavApi
 import moe.megurine.music.music.matchesAlbum
 import moe.megurine.music.music.playback.PlayMode
 import moe.megurine.music.music.playback.PlaybackController
 import moe.megurine.music.music.lyrics.desktop.DesktopLyricService
+import moe.megurine.music.music.lyrics.desktop.FloatingLyricsSettings
 import moe.megurine.music.MegurineApp
 import moe.megurine.music.ui.utils.LibrarySortKey
 import moe.megurine.music.ui.utils.LibrarySortSelection
@@ -54,25 +56,6 @@ object MusicLibrary {
     private const val KEY_LYRIC_FONT_SIZE = "lyric_font_size"
     private const val KEY_LYRIC_FONT_WEIGHT = "lyric_font_weight"
     private const val KEY_DROP_EMPTY_LYRIC_LINES = "drop_empty_lyric_lines"
-    private const val KEY_DESKTOP_LYRIC_ENABLED = "desktop_lyric_enabled"
-    private const val KEY_DESKTOP_LYRIC_LOCKED = "desktop_lyric_locked"
-    private const val KEY_DESKTOP_LYRIC_FONT_SIZE = "desktop_lyric_font_size"
-    private const val KEY_DESKTOP_LYRIC_OPACITY = "desktop_lyric_opacity"
-    private const val KEY_DESKTOP_LYRIC_BG = "desktop_lyric_background"
-    private const val KEY_DESKTOP_LYRIC_BG_OPACITY = "desktop_lyric_bg_opacity"
-    private const val KEY_DESKTOP_LYRIC_CORNER = "desktop_lyric_corner_radius"
-    private const val KEY_DESKTOP_LYRIC_WIDTH = "desktop_lyric_width_percent"
-    private const val KEY_DESKTOP_LYRIC_TEXT_COLOR = "desktop_lyric_text_color"
-    private const val KEY_DESKTOP_LYRIC_WEIGHT = "desktop_lyric_font_weight"
-    private const val KEY_DESKTOP_LYRIC_ALIGN = "desktop_lyric_align"
-    private const val KEY_DESKTOP_LYRIC_GRADIENT = "desktop_lyric_gradient"
-    private const val KEY_DESKTOP_LYRIC_GRADIENT_END = "desktop_lyric_gradient_end"
-    private const val KEY_DESKTOP_LYRIC_GRADIENT_VERTICAL = "desktop_lyric_gradient_vertical"
-    private const val KEY_DESKTOP_LYRIC_TRANSLATION = "desktop_lyric_translation_mode"
-    private const val KEY_DESKTOP_LYRIC_CONTEXT_BEFORE = "desktop_lyric_context_before"
-    private const val KEY_DESKTOP_LYRIC_CONTEXT_AFTER = "desktop_lyric_context_after"
-    private const val KEY_DESKTOP_LYRIC_AUTO_HIDE = "desktop_lyric_auto_hide_menu"
-    private const val KEY_DESKTOP_LYRIC_CLICK_THROUGH = "desktop_lyric_click_through"
     private const val KEY_TITLE_CENTERED = "title_centered"
     private const val KEY_LYRIC_TRANSLATION = "lyric_translation"
     private const val KEY_PLAY_BAR_LYRICS = "play_bar_lyrics"
@@ -115,6 +98,7 @@ object MusicLibrary {
     // 旧版「显示音译」开关（已废弃），仅用于一次性迁移到 lyricRomanMode。
     private const val KEY_SHOW_LYRIC_ROMAN_LEGACY = "show_lyric_roman"
     private const val KEY_SEARCH_PLUGIN_ID = "search_plugin_id"
+    private const val KEY_DEFAULT_PLUGIN_ID = "default_plugin_id"
     private const val KEY_SHOW_SOURCE_TAGS = "show_source_tags"
     private const val KEY_FALLBACK_SOURCE = "fallback_source_on_failure"
     private const val KEY_SKIP_SHORT_PREVIEW = "skip_short_preview"
@@ -127,6 +111,7 @@ object MusicLibrary {
     private const val KEY_DOWNLOAD_TREE_URI = "download_tree_uri"
     private const val KEY_HIDE_SONG_DURATION = "hide_song_duration"
     private const val KEY_HIDE_CONTROLLER_ICONS = "hide_controller_icons"
+    private const val KEY_CONTROLLER_LEFT_ICON = "controller_left_icon"
     private const val KEY_CONTROLLER_RIGHT_ICON = "controller_right_icon"
     private const val KEY_WEBDAV_URL = "webdav_url"
     private const val KEY_WEBDAV_USERNAME = "webdav_username"
@@ -213,6 +198,21 @@ object MusicLibrary {
         HomeRecommendStore.load()
 
         _settings.value = loadSettings()
+        // 悬浮歌词 enabled/locked 单一权威源为 FloatingLyricsSettings；此处仅同步只读镜像，
+        // 避免设置页/播放服务/歌词控制器之间出现双状态源分歧。
+        initScope.launch {
+            FloatingLyricsSettings.init(appContext).state.collect { config ->
+                val current = _settings.value
+                if (current.desktopLyricEnabled != config.enabled ||
+                    current.desktopLyricLocked != config.locked
+                ) {
+                    _settings.value = current.copy(
+                        desktopLyricEnabled = config.enabled,
+                        desktopLyricLocked = config.locked,
+                    )
+                }
+            }
+        }
         WebDavApi.init(context)
         _defaultHomeTab.value = prefs.getInt(KEY_DEFAULT_HOME_TAB, 0).coerceIn(0, 3)
         _librarySort.value = loadLibrarySort()
@@ -395,31 +395,8 @@ object MusicLibrary {
             prefs.getInt(KEY_LYRIC_FONT_WEIGHT, MusicSettings.LYRIC_FONT_WEIGHT_DEFAULT),
         ),
         dropEmptyLyricLines = prefs.getBoolean(KEY_DROP_EMPTY_LYRIC_LINES, true),
-        desktopLyricEnabled = prefs.getBoolean(KEY_DESKTOP_LYRIC_ENABLED, false),
-        desktopLyricLocked = prefs.getBoolean(KEY_DESKTOP_LYRIC_LOCKED, false),
-        desktopLyricFontSize = prefs.getFloat(KEY_DESKTOP_LYRIC_FONT_SIZE, 12f).coerceIn(10f, 34f),
-        desktopLyricOpacity = prefs.getFloat(KEY_DESKTOP_LYRIC_OPACITY, 1f).coerceIn(0.35f, 1f),
-        desktopLyricBackground = prefs.getString(KEY_DESKTOP_LYRIC_BG, "transparent")
-            ?.takeIf { it in setOf("transparent", "low", "medium", "high") } ?: "transparent",
-        desktopLyricBackgroundOpacity = prefs.getInt(KEY_DESKTOP_LYRIC_BG_OPACITY, 60).coerceIn(10, 90),
-        desktopLyricCornerRadius = prefs.getInt(KEY_DESKTOP_LYRIC_CORNER, 18).coerceIn(0, 32),
-        desktopLyricWidthPercent = prefs.getInt(KEY_DESKTOP_LYRIC_WIDTH, 100).coerceIn(40, 100),
-        desktopLyricTextColor = prefs.getString(KEY_DESKTOP_LYRIC_TEXT_COLOR, "#F4F6FA")
-            ?.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#F4F6FA",
-        desktopLyricFontWeight = prefs.getInt(KEY_DESKTOP_LYRIC_WEIGHT, 400)
-            .takeIf { it in setOf(300, 400, 500, 600, 700, 800) } ?: 400,
-        desktopLyricAlign = prefs.getString(KEY_DESKTOP_LYRIC_ALIGN, "center")
-            ?.takeIf { it in setOf("center", "left", "right") } ?: "center",
-        desktopLyricGradient = prefs.getBoolean(KEY_DESKTOP_LYRIC_GRADIENT, false),
-        desktopLyricGradientEnd = prefs.getString(KEY_DESKTOP_LYRIC_GRADIENT_END, "#9FD8FF")
-            ?.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#9FD8FF",
-        desktopLyricGradientVertical = prefs.getBoolean(KEY_DESKTOP_LYRIC_GRADIENT_VERTICAL, false),
-        desktopLyricTranslationMode = prefs.getString(KEY_DESKTOP_LYRIC_TRANSLATION, "bilingual")
-            ?.takeIf { it in setOf("original", "bilingual", "translated") } ?: "bilingual",
-        desktopLyricContextBefore = prefs.getInt(KEY_DESKTOP_LYRIC_CONTEXT_BEFORE, 0).coerceIn(0, 2),
-        desktopLyricContextAfter = prefs.getInt(KEY_DESKTOP_LYRIC_CONTEXT_AFTER, 1).coerceIn(0, 2),
-        desktopLyricAutoHideMenu = prefs.getBoolean(KEY_DESKTOP_LYRIC_AUTO_HIDE, true),
-        desktopLyricClickThrough = prefs.getBoolean(KEY_DESKTOP_LYRIC_CLICK_THROUGH, false),
+        desktopLyricEnabled = FloatingLyricsSettings.init(appContext).state.value.enabled,
+        desktopLyricLocked = FloatingLyricsSettings.init(appContext).state.value.locked,
         titleCentered = prefs.getBoolean(KEY_TITLE_CENTERED, true),
         showLyricsTranslation = prefs.getBoolean(KEY_LYRIC_TRANSLATION, true),
         playBarLyrics = prefs.getBoolean(KEY_PLAY_BAR_LYRICS, false),
@@ -455,6 +432,7 @@ object MusicLibrary {
         nativePreviousSwitch = prefs.getBoolean(KEY_NATIVE_PREVIOUS, false),
         lyricRomanMode = readLyricRomanModeWithMigration(),
         searchPluginId = prefs.getString(KEY_SEARCH_PLUGIN_ID, null).orEmpty(),
+        defaultPluginId = prefs.getString(KEY_DEFAULT_PLUGIN_ID, null).orEmpty(),
         showSourceTags = prefs.getBoolean(KEY_SHOW_SOURCE_TAGS, true),
         fallbackSourceOnFailure = prefs.getBoolean(KEY_FALLBACK_SOURCE, true),
         skipShortPreview = prefs.getBoolean(KEY_SKIP_SHORT_PREVIEW, false),
@@ -477,9 +455,14 @@ object MusicLibrary {
         downloadTreeUri = prefs.getString(KEY_DOWNLOAD_TREE_URI, null) ?: "",
         hideSongDuration = prefs.getBoolean(KEY_HIDE_SONG_DURATION, false),
         hideControllerIcons = prefs.getBoolean(KEY_HIDE_CONTROLLER_ICONS, false),
-        controllerRightIcon = prefs.getString(KEY_CONTROLLER_RIGHT_ICON, null)
-            ?.takeIf { it in listOf(MusicSettings.CONTROLLER_ICON_FAVORITE, MusicSettings.CONTROLLER_ICON_CLOSE) }
-            ?: MusicSettings.CONTROLLER_ICON_FAVORITE,
+        controllerLeftIcon = MusicSettings.normalizeControllerIcon(
+            prefs.getString(KEY_CONTROLLER_LEFT_ICON, null),
+            MusicSettings.CONTROLLER_ICON_MODE,
+        ),
+        controllerRightIcon = MusicSettings.normalizeControllerIcon(
+            prefs.getString(KEY_CONTROLLER_RIGHT_ICON, null),
+            MusicSettings.CONTROLLER_ICON_FAVORITE,
+        ),
         webdavUrl = prefs.getString(KEY_WEBDAV_URL, null).orEmpty(),
         webdavUsername = prefs.getString(KEY_WEBDAV_USERNAME, null).orEmpty(),
         webdavPassword = prefs.getString(KEY_WEBDAV_PASSWORD, null).orEmpty(),
@@ -816,119 +799,26 @@ object MusicLibrary {
     }
 
     fun setDesktopLyricEnabled(enabled: Boolean) {
-        _settings.value = _settings.value.copy(desktopLyricEnabled = enabled)
-        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_ENABLED, enabled).apply()
+        val store = FloatingLyricsSettings.init(appContext)
+        store.update {
+            it.copy(enabled = enabled, locked = if (enabled) it.locked else false)
+        }
+        val config = store.state.value
+        _settings.value = _settings.value.copy(
+            desktopLyricEnabled = config.enabled,
+            desktopLyricLocked = config.locked,
+        )
         if (enabled) PlaybackController.refreshLiveLyric()
         DesktopLyricService.sync(MegurineApp.instance, enabled)
     }
 
     fun setDesktopLyricLocked(locked: Boolean) {
+        FloatingLyricsSettings.init(appContext).update { it.copy(locked = locked) }
         _settings.value = _settings.value.copy(desktopLyricLocked = locked)
-        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_LOCKED, locked).apply()
-    }
-
-    fun setDesktopLyricFontSize(size: Float) {
-        val v = size.coerceIn(10f, 34f)
-        _settings.value = _settings.value.copy(desktopLyricFontSize = v)
-        prefs.edit().putFloat(KEY_DESKTOP_LYRIC_FONT_SIZE, v).apply()
-    }
-
-    fun setDesktopLyricOpacity(opacity: Float) {
-        val v = opacity.coerceIn(0.35f, 1f)
-        _settings.value = _settings.value.copy(desktopLyricOpacity = v)
-        prefs.edit().putFloat(KEY_DESKTOP_LYRIC_OPACITY, v).apply()
     }
 
     fun resetDesktopLyricPosition() {
-        MegurineApp.instance.getSharedPreferences("megurine_desktop_lyric_overlay", Context.MODE_PRIVATE)
-            .edit().remove("compact_x_v1").remove("compact_y_v1").apply()
         DesktopLyricService.resetPosition()
-    }
-
-    fun setDesktopLyricBackground(mode: String) {
-        val v = mode.takeIf { it in setOf("transparent", "low", "medium", "high") } ?: "transparent"
-        _settings.value = _settings.value.copy(desktopLyricBackground = v)
-        prefs.edit().putString(KEY_DESKTOP_LYRIC_BG, v).apply()
-    }
-
-    fun setDesktopLyricBackgroundOpacity(value: Int) {
-        val v = value.coerceIn(10, 90)
-        _settings.value = _settings.value.copy(desktopLyricBackgroundOpacity = v)
-        prefs.edit().putInt(KEY_DESKTOP_LYRIC_BG_OPACITY, v).apply()
-    }
-
-    fun setDesktopLyricCornerRadius(value: Int) {
-        val v = value.coerceIn(0, 32)
-        _settings.value = _settings.value.copy(desktopLyricCornerRadius = v)
-        prefs.edit().putInt(KEY_DESKTOP_LYRIC_CORNER, v).apply()
-    }
-
-    fun setDesktopLyricWidthPercent(value: Int) {
-        val v = value.coerceIn(40, 100)
-        _settings.value = _settings.value.copy(desktopLyricWidthPercent = v)
-        prefs.edit().putInt(KEY_DESKTOP_LYRIC_WIDTH, v).apply()
-    }
-
-    fun setDesktopLyricTextColor(color: String) {
-        val v = color.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#F4F6FA"
-        _settings.value = _settings.value.copy(desktopLyricTextColor = v)
-        prefs.edit().putString(KEY_DESKTOP_LYRIC_TEXT_COLOR, v).apply()
-    }
-
-    fun setDesktopLyricFontWeight(weight: Int) {
-        val v = weight.takeIf { it in setOf(300, 400, 500, 600, 700, 800) } ?: 400
-        _settings.value = _settings.value.copy(desktopLyricFontWeight = v)
-        prefs.edit().putInt(KEY_DESKTOP_LYRIC_WEIGHT, v).apply()
-    }
-
-    fun setDesktopLyricAlign(align: String) {
-        val v = align.takeIf { it in setOf("center", "left", "right") } ?: "center"
-        _settings.value = _settings.value.copy(desktopLyricAlign = v)
-        prefs.edit().putString(KEY_DESKTOP_LYRIC_ALIGN, v).apply()
-    }
-
-    fun setDesktopLyricGradient(enabled: Boolean) {
-        _settings.value = _settings.value.copy(desktopLyricGradient = enabled)
-        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_GRADIENT, enabled).apply()
-    }
-
-    fun setDesktopLyricGradientEnd(color: String) {
-        val v = color.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#9FD8FF"
-        _settings.value = _settings.value.copy(desktopLyricGradientEnd = v)
-        prefs.edit().putString(KEY_DESKTOP_LYRIC_GRADIENT_END, v).apply()
-    }
-
-    fun setDesktopLyricGradientVertical(enabled: Boolean) {
-        _settings.value = _settings.value.copy(desktopLyricGradientVertical = enabled)
-        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_GRADIENT_VERTICAL, enabled).apply()
-    }
-
-    fun setDesktopLyricTranslationMode(mode: String) {
-        val v = mode.takeIf { it in setOf("original", "bilingual", "translated") } ?: "bilingual"
-        _settings.value = _settings.value.copy(desktopLyricTranslationMode = v)
-        prefs.edit().putString(KEY_DESKTOP_LYRIC_TRANSLATION, v).apply()
-    }
-
-    fun setDesktopLyricContextBefore(count: Int) {
-        val v = count.coerceIn(0, 2)
-        _settings.value = _settings.value.copy(desktopLyricContextBefore = v)
-        prefs.edit().putInt(KEY_DESKTOP_LYRIC_CONTEXT_BEFORE, v).apply()
-    }
-
-    fun setDesktopLyricContextAfter(count: Int) {
-        val v = count.coerceIn(0, 2)
-        _settings.value = _settings.value.copy(desktopLyricContextAfter = v)
-        prefs.edit().putInt(KEY_DESKTOP_LYRIC_CONTEXT_AFTER, v).apply()
-    }
-
-    fun setDesktopLyricAutoHideMenu(enabled: Boolean) {
-        _settings.value = _settings.value.copy(desktopLyricAutoHideMenu = enabled)
-        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_AUTO_HIDE, enabled).apply()
-    }
-
-    fun setDesktopLyricClickThrough(enabled: Boolean) {
-        _settings.value = _settings.value.copy(desktopLyricClickThrough = enabled)
-        prefs.edit().putBoolean(KEY_DESKTOP_LYRIC_CLICK_THROUGH, enabled).apply()
     }
 
     fun setTitleCentered(centered: Boolean) {
@@ -985,6 +875,13 @@ object MusicLibrary {
         prefs.edit().putString(KEY_SEARCH_PLUGIN_ID, normalized).apply()
     }
 
+    fun setDefaultPluginId(id: String) {
+        val normalized = id.trim()
+        if (_settings.value.defaultPluginId == normalized) return
+        _settings.value = _settings.value.copy(defaultPluginId = normalized)
+        prefs.edit().putString(KEY_DEFAULT_PLUGIN_ID, normalized).apply()
+    }
+
     fun setShowSourceTags(show: Boolean) {
         _settings.value = _settings.value.copy(showSourceTags = show)
         prefs.edit().putBoolean(KEY_SHOW_SOURCE_TAGS, show).apply()
@@ -1028,10 +925,14 @@ object MusicLibrary {
         prefs.edit().putBoolean(KEY_HIDE_CONTROLLER_ICONS, hide).apply()
     }
 
+    fun setControllerLeftIcon(icon: String) {
+        val normalized = MusicSettings.normalizeControllerIcon(icon, MusicSettings.CONTROLLER_ICON_MODE)
+        _settings.value = _settings.value.copy(controllerLeftIcon = normalized)
+        prefs.edit().putString(KEY_CONTROLLER_LEFT_ICON, normalized).apply()
+    }
+
     fun setControllerRightIcon(icon: String) {
-        val normalized = icon.takeIf {
-            it in listOf(MusicSettings.CONTROLLER_ICON_FAVORITE, MusicSettings.CONTROLLER_ICON_CLOSE)
-        } ?: MusicSettings.CONTROLLER_ICON_FAVORITE
+        val normalized = MusicSettings.normalizeControllerIcon(icon, MusicSettings.CONTROLLER_ICON_FAVORITE)
         _settings.value = _settings.value.copy(controllerRightIcon = normalized)
         prefs.edit().putString(KEY_CONTROLLER_RIGHT_ICON, normalized).apply()
     }
@@ -1306,12 +1207,14 @@ object MusicLibrary {
     fun isFavorite(songId: String): Boolean = _favorites.value.any { it.id == songId }
 
     fun toggleFollowedArtist(artist: FollowedArtist): Boolean {
+        // 关注归属统一记到默认音源；判定只按歌手名，避免切换默认音源或历史数据导致重复关注。
+        val normalized = artist.copy(pluginId = StreamPlugins.defaultPluginId())
         val current = _followedArtists.value
-        val exists = current.any { it.name == artist.name && it.pluginId == artist.pluginId }
+        val exists = current.any { it.name == normalized.name }
         val list = if (exists) {
-            current.filterNot { it.name == artist.name && it.pluginId == artist.pluginId }
+            current.filterNot { it.name == normalized.name }
         } else {
-            current + artist
+            current + normalized
         }
         setFollowedArtists(list)
         prefs.edit().putString(KEY_FOLLOWED_ARTISTS, encodeFollowedArtists(list)).apply()
@@ -1319,11 +1222,13 @@ object MusicLibrary {
     }
 
     fun toggleFavoriteAlbum(album: FavoriteAlbum): Boolean {
+        // 收藏归属统一记到默认音源；判定不传 albumPluginId，让 matchesAlbum 忽略历史音源差异。
+        val normalized = album.copy(pluginId = StreamPlugins.defaultPluginId())
         val current = _favoriteAlbums.value
         val existing = current.firstOrNull {
-            it.matchesAlbum(album.id, album.mid, album.name, album.artist, album.pluginId)
+            it.matchesAlbum(normalized.id, normalized.mid, normalized.name, normalized.artist)
         }
-        val list = if (existing != null) current - existing else current + album
+        val list = if (existing != null) current - existing else current + normalized
         setFavoriteAlbums(list)
         prefs.edit().putString(KEY_FAVORITE_ALBUMS, encodeFavoriteAlbums(list)).apply()
         return existing == null
