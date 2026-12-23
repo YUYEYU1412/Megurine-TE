@@ -397,13 +397,13 @@ object MusicLibrary {
         dropEmptyLyricLines = prefs.getBoolean(KEY_DROP_EMPTY_LYRIC_LINES, true),
         desktopLyricEnabled = prefs.getBoolean(KEY_DESKTOP_LYRIC_ENABLED, false),
         desktopLyricLocked = prefs.getBoolean(KEY_DESKTOP_LYRIC_LOCKED, false),
-        desktopLyricFontSize = prefs.getFloat(KEY_DESKTOP_LYRIC_FONT_SIZE, 20f).coerceIn(10f, 34f),
+        desktopLyricFontSize = prefs.getFloat(KEY_DESKTOP_LYRIC_FONT_SIZE, 12f).coerceIn(10f, 34f),
         desktopLyricOpacity = prefs.getFloat(KEY_DESKTOP_LYRIC_OPACITY, 1f).coerceIn(0.35f, 1f),
         desktopLyricBackground = prefs.getString(KEY_DESKTOP_LYRIC_BG, "transparent")
             ?.takeIf { it in setOf("transparent", "low", "medium", "high") } ?: "transparent",
         desktopLyricBackgroundOpacity = prefs.getInt(KEY_DESKTOP_LYRIC_BG_OPACITY, 60).coerceIn(10, 90),
         desktopLyricCornerRadius = prefs.getInt(KEY_DESKTOP_LYRIC_CORNER, 18).coerceIn(0, 32),
-        desktopLyricWidthPercent = prefs.getInt(KEY_DESKTOP_LYRIC_WIDTH, 90).coerceIn(40, 100),
+        desktopLyricWidthPercent = prefs.getInt(KEY_DESKTOP_LYRIC_WIDTH, 100).coerceIn(40, 100),
         desktopLyricTextColor = prefs.getString(KEY_DESKTOP_LYRIC_TEXT_COLOR, "#F4F6FA")
             ?.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#F4F6FA",
         desktopLyricFontWeight = prefs.getInt(KEY_DESKTOP_LYRIC_WEIGHT, 400)
@@ -1304,9 +1304,6 @@ object MusicLibrary {
     }
 
     fun isFavorite(songId: String): Boolean = _favorites.value.any { it.id == songId }
-
-    fun isFollowedArtist(name: String, pluginId: String): Boolean =
-        _followedArtists.value.any { it.name == name && it.pluginId == pluginId }
 
     fun toggleFollowedArtist(artist: FollowedArtist): Boolean {
         val current = _followedArtists.value

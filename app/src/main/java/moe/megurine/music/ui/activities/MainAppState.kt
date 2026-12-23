@@ -3,7 +3,6 @@ package moe.megurine.music.ui.activities
 import android.content.IntentSender
 import android.net.Uri
 import android.os.SystemClock
-import android.util.Log
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.runtime.Stable
@@ -74,23 +73,17 @@ internal class MainAppState(
     }
 
     fun pushRoute(target: MusicRoute) {
-        val t0 = System.nanoTime()
         val top = navBackStack.lastOrNull() as? MusicRoute
         // 仅对「同一目标页」去重：连点同一个选项不会叠出两层同页，
         // 不同目标照常立即跳转（不做时间防抖，避免点了没反应）。
-        if (top != null && isSamePage(top, target)) {
-            Log.d("PERF_PROBE", "NAV push ignored dup ${target::class.simpleName}")
-            return
-        }
+        if (top != null && isSamePage(top, target)) return
         val now = SystemClock.uptimeMillis()
         // 上一次 push 的转场还没走完又点了别的入口：直接替换栈顶，避免叠出两层。
         if (top != null && top.navId == lastPushedNavId && lastPushAt != 0L &&
             now - lastPushAt < PUSH_COLLAPSE_MS
         ) {
             navBackStack.removeLastOrNull()
-            Log.d("PERF_PROBE", "NAV push replace -> ${target::class.simpleName}")
         }
-        Log.d("PERF_PROBE", "NAV push -> ${target::class.simpleName}")
         val stamped = when (target) {
             is MusicRoute.Artist -> target.copy(navId = ++routeSeq)
             is MusicRoute.Album -> target.copy(navId = ++routeSeq)
@@ -123,18 +116,13 @@ internal class MainAppState(
         navBackStack.add(stamped)
         lastPushedNavId = stamped.navId
         lastPushAt = now
-        Log.d("PERF_PROBE", "NAV push done ${target::class.simpleName} cost=${(System.nanoTime() - t0) / 1_000_000L}ms")
     }
 
     fun popRoute() {
         if (navBackStack.size > 1) {
             lastPushedNavId = -1L
-            val leaving = navBackStack.lastOrNull()
-            Log.d("PERF_PROBE", "NAV pop <- ${leaving?.let { it::class.simpleName }}")
-            val t0 = System.nanoTime()
             AnimationBooster.elevated()
             navBackStack.removeLastOrNull()
-            Log.d("PERF_PROBE", "NAV pop done cost=${(System.nanoTime() - t0) / 1_000_000L}ms")
         }
     }
 

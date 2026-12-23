@@ -6,7 +6,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.util.Locale
@@ -29,6 +28,7 @@ object LocalLyrics {
     private val APE_MAGIC = "APETAGEX".toByteArray(Charsets.ISO_8859_1)
     private val ID3_CHUNK_UPPER = "ID3 ".toByteArray(Charsets.ISO_8859_1)
     private val ID3_CHUNK_LOWER = "id3 ".toByteArray(Charsets.ISO_8859_1)
+    private val ID3_FRAME_ID = Regex("^[A-Z0-9]{4}$")
     private val SHARED_STORAGE_ROOTS = listOf(
         "/storage/emulated/0",
         "/storage/self/primary",
@@ -76,16 +76,58 @@ object LocalLyrics {
 
     private fun readRaw(app: Context, uriText: String): String? {
         // WAV 歌词常写在尾部 APE tag 的 UNSYNCEDLYRICS 或 id3 chunk 的 USLT，
-        // 头部 512KB 读不到。不能靠 uri 里的 ".wav" 判断（content:// 没有扩展名）。
-        val viaTail = readWavTailLyrics(app, uriText)
-        if (!viaTail.isNullOrBlank()) return viaTail
+        // 头部 512KB 读不到；但只有 WAV 才需要全文件复制去读尾部，
+        // 直接对每首 MP3/FLAC 都复制一次是明显的 IO 浪费。
+        val isWav = isWavSourceByHeader(app, uriText)
+        if (isWav) {
+            val viaTail = readWavTailLyrics(app, uriText)
+            if (!viaTail.isNullOrBlank()) return viaTail
+        }
         val bytes = runCatching { openHead(app, uriText) }.getOrNull() ?: return null
         if (bytes.size < 10) return null
         val fromHead = parseId3(bytes) ?: parseFlac(bytes)
         if (!fromHead.isNullOrBlank()) return fromHead
-        // 兜底：部分标准 id3 chunk 由 jaudiotagger 读取更稳。
-        return readViaJaudiotagger(app, uriText)
+        // jaudiotagger 兜底只针对 WAV 尾部 id3 chunk；非 WAV 已由头部解析覆盖，
+        // 避免再整首复制一次。
+        return if (isWav) readViaJaudiotagger(app, uriText) else null
     }
+
+    /**
+     * 只读前 12 字节判断 RIFF/WAVE，避免为判定 WAV 而复制整首歌。
+     * 头部读不满时保守按来源名/MIME 判断，防止漏掉 WAV 尾部歌词。
+     */
+    internal fun isWavSourceByHeader(app: Context, uriText: String): Boolean {
+        val parsed = runCatching { Uri.parse(uriText) }.getOrNull() ?: return false
+        val input = when (parsed.scheme?.lowercase()) {
+            "file" -> parsed.path?.takeIf { it.isNotBlank() }?.let(::File)?.inputStream()
+            "content" -> runCatching { app.contentResolver.openInputStream(parsed) }.getOrNull()
+            null, "" -> File(uriText).takeIf { it.isFile }?.inputStream()
+            else -> null
+        } ?: return false
+        val head = ByteArray(12)
+        var read = 0
+        val complete = try {
+            input.use { stream ->
+                while (read < head.size) {
+                    val n = stream.read(head, read, head.size - read)
+                    if (n <= 0) break
+                    read += n
+                }
+                read == head.size
+            }
+        } catch (_: Throwable) {
+            false
+        }
+        if (complete) return isWavHeader(head)
+        return isWavSource(parsed, uriText)
+    }
+
+    /** 纯字节判定 RIFF/WAVE 头，供头部读取与单元测试共用。 */
+    internal fun isWavHeader(head: ByteArray): Boolean =
+        head.size >= 12 &&
+            String(head, 0, 4, Charsets.ISO_8859_1) == "RIFF" &&
+            String(head, 8, 4, Charsets.ISO_8859_1) == "WAVE"
+
 
     /**
      * 直接解析 WAV 尾部标签里的歌词。content:// uri 拿不到真实路径，
@@ -484,16 +526,27 @@ object LocalLyrics {
         val version = b[3].toInt() and 0xFF
         val tagSize = syncSafe(b[6], b[7], b[8], b[9])
         if (tagSize <= 0) return null
-        val end = minOf(10 + tagSize, b.size)
+        val end = minOf(10L + tagSize, b.size.toLong()).toInt()
         var pos = 10
         while (pos + 10 <= end) {
             val id = String(b, pos, 4, Charsets.US_ASCII)
+            // 全零表示 padding 起点，后面不会再有有效帧。
+            if (id == "\u0000\u0000\u0000\u0000") break
+            // 单个损坏帧不能终止整次扫描：逐字节重新同步到下一个合法 ID3 帧头，
+            // 避免 big APIC 之后的 USLT 被前面的坏帧吞掉。
+            if (!ID3_FRAME_ID.matches(id)) {
+                pos++
+                continue
+            }
             val frameSize = if (version >= 4) {
                 syncSafe(b[pos + 4], b[pos + 5], b[pos + 6], b[pos + 7])
             } else {
                 be32(b, pos + 4)
             }
-            if (frameSize <= 0 || pos + 10 + frameSize > end) break
+            if (frameSize <= 0 || pos + 10L + frameSize > end) {
+                pos++
+                continue
+            }
             val dataOff = pos + 10
             if (id == "USLT") {
                 decodeUslt(b, dataOff, frameSize)?.let { return it }

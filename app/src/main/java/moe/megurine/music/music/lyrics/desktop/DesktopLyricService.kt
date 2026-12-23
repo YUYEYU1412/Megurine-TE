@@ -28,8 +28,8 @@ import moe.megurine.music.music.playback.PlaybackController
 import moe.megurine.music.music.store.MusicLibrary
 
 /**
- * Ported desktop lyrics service, bound directly to Megurine TE's playback state and lyrics.
- * Replaces the old in-process DesktopLyricOverlay with the lyrics-android overlay engine.
+ * 桌面歌词服务：直接对接 Megurine TE 的播放状态与歌词数据，
+ * 使用从 lyrics-android 移植的悬浮窗渲染引擎。
  */
 class DesktopLyricService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

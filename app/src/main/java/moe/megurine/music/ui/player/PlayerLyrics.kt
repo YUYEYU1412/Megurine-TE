@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import moe.megurine.music.music.MusicSettings
 import moe.megurine.music.music.api.CloudTags
 import moe.megurine.music.music.lyrics.LyricLine
 import moe.megurine.music.music.lyrics.LocalLyrics

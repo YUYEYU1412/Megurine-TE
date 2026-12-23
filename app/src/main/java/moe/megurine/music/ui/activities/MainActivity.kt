@@ -23,7 +23,6 @@ import moe.megurine.music.music.store.HiddenLibrary
 import moe.megurine.music.music.store.LocalIsWideScreen
 import moe.megurine.music.music.store.LocalRailContentInset
 import moe.megurine.music.music.store.LocalRailObstructionStart
-import moe.megurine.music.music.store.LocalSongs
 import moe.megurine.music.music.store.PlaylistCoverStore
 import moe.megurine.music.music.tag.BottomSecondTab
 import moe.megurine.music.music.tag.TagSettings
@@ -127,7 +126,6 @@ import moe.megurine.music.ui.utils.rememberWindowSizeDp
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassMotion
@@ -152,7 +150,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
-import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavMotion
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
@@ -169,7 +166,6 @@ import moe.megurine.music.ui.theme.AppColors
 import android.graphics.Color as AndroidColor
 import android.app.Activity
 import android.content.ComponentName
-import android.provider.MediaStore
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -192,10 +188,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -228,10 +222,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -253,7 +245,6 @@ import androidx.media3.session.SessionToken
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import java.io.File
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -269,8 +260,6 @@ import moe.megurine.music.music.api.Downloader
 import moe.megurine.music.music.api.ListenMoeController
 import moe.megurine.music.music.api.PlaylistImporter
 import moe.megurine.music.music.api.WebDavApi
-import moe.megurine.music.music.playback.MediaCache
-import moe.megurine.music.music.playback.PlayMode
 import moe.megurine.music.music.playback.PlaybackService
 import moe.megurine.music.ui.utils.AnimationBooster
 import moe.megurine.music.ui.utils.BottomFloatingHeight
@@ -381,8 +370,6 @@ class MainActivity : ComponentActivity() {
 fun MegurineApp() {
     val appActions = LocalAppActions.current
     val context = LocalContext.current
-    PerfProbe.enabled = context.packageName.endsWith(".diag")
-    PerfProbe.mark("MegurineApp")
     val screenView = LocalView.current
     LaunchedEffect(Unit) {
         val window = (screenView.context as? Activity)?.window
@@ -1725,7 +1712,6 @@ fun MegurineApp() {
                 }
             }
             entry<MusicRoute.SettingsHome> {
-                PerfProbe.mark("SettingsHome.compose")
                 NavPage { pageBackdrop ->
                     DetailPage(
                         title = "设置",

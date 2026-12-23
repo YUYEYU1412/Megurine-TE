@@ -2,7 +2,6 @@ package moe.megurine.music.music
 
 import moe.megurine.music.music.api.CoverResolver
 import moe.megurine.music.music.api.SongText
-import moe.megurine.music.music.store.CoverSize
 
 /**
  * 本地媒体库与详情页之间的文本匹配与兜底汇总。

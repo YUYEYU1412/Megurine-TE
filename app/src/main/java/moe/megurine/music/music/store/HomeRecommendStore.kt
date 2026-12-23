@@ -16,8 +16,12 @@ object HomeRecommendStore {
         recommendSeedValue = Random.nextLong()
     }
 
-    private val _songs = MutableStateFlow<List<Song>>(emptyList())
-    val songs: StateFlow<List<Song>> = _songs
+    /** 在线推荐与离线推荐分开存放，避免切换在线开关时短暂混用另一模式的批次。 */
+    private val _onlineSongs = MutableStateFlow<List<Song>>(emptyList())
+    val onlineSongs: StateFlow<List<Song>> = _onlineSongs
+
+    private val _offlineSongs = MutableStateFlow<List<Song>>(emptyList())
+    val offlineSongs: StateFlow<List<Song>> = _offlineSongs
 
     /**
      * 进程内已锁定的猜你想听批次（普通变量，不在组合期写 Compose State）：
@@ -38,23 +42,23 @@ object HomeRecommendStore {
         batch
     }
 
-    /** 手动下拉刷新：换种子并更新批次，同时通过 StateFlow 通知 UI。 */
+    /** 手动下拉刷新离线推荐：换种子并更新离线批次，同时通过 StateFlow 通知 UI。 */
     fun refreshWith(pool: List<Song>): List<Song> = synchronized(this) {
         bumpRecommendSeed()
         val batch = pool.shuffled(Random(recommendSeed)).take(10)
         processBatch = batch
-        _songs.value = batch
+        _offlineSongs.value = batch
         batch
     }
 
-    /** 在线模式直接写入快照。 */
+    /** 在线模式推荐写入独立快照，不影响离线已锁定的批次。 */
     fun update(songs: List<Song>) = synchronized(this) {
-        processBatch = songs
-        _songs.value = songs
+        _onlineSongs.value = songs
     }
 
     fun clear() = synchronized(this) {
         processBatch = emptyList()
-        _songs.value = emptyList()
+        _onlineSongs.value = emptyList()
+        _offlineSongs.value = emptyList()
     }
 }

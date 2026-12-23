@@ -1,5 +1,6 @@
 package moe.megurine.music.music.lyrics
 
+import moe.megurine.music.music.store.LocalLibrary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -168,5 +169,47 @@ class LyricsTest {
         )
         assertEquals(525258, LocalLyrics.id3ReadSize(header))
         assertEquals(512 * 1024, LocalLyrics.id3ReadSize(ByteArray(10)))
+    }
+
+    @Test
+    fun wavHeaderDetectsRiffWaveOnly() {
+        val wav = "RIFF".toByteArray(Charsets.US_ASCII) + byteArrayOf(0, 0, 0, 0) +
+            "WAVE".toByteArray(Charsets.US_ASCII)
+        assertTrue(LocalLyrics.isWavHeader(wav))
+        val mp3 = ByteArray(12) { 0 }
+        "ID3".toByteArray(Charsets.US_ASCII).copyInto(mp3)
+        assertFalse(LocalLyrics.isWavHeader(mp3))
+        assertFalse(LocalLyrics.isWavHeader(wav.copyOf(10)))
+    }
+
+    @Test
+    fun id3ParseRecoversUsltAfterCorruptFrame() {
+        val lyric = "[00:01.00]hello"
+        val usltBody = byteArrayOf(3, 'e'.code.toByte(), 'n'.code.toByte(), 'g'.code.toByte(), 0) +
+            lyric.toByteArray(Charsets.UTF_8)
+        val badFrame = "BADF".toByteArray(Charsets.US_ASCII) +
+            byteArrayOf(0, 0, 0, 3, 0, 0, 1, 2, 3)
+        val usltFrame = "USLT".toByteArray(Charsets.US_ASCII) +
+            byteArrayOf(0, 0, 0, usltBody.size.toByte()) + byteArrayOf(0, 0) + usltBody
+        val payload = badFrame + usltFrame
+        val tag = "ID3".toByteArray(Charsets.US_ASCII) +
+            byteArrayOf(3, 0, 0) +
+            byteArrayOf(
+                ((payload.size ushr 21) and 0x7f).toByte(),
+                ((payload.size ushr 14) and 0x7f).toByte(),
+                ((payload.size ushr 7) and 0x7f).toByte(),
+                (payload.size and 0x7f).toByte(),
+            ) + payload
+        assertEquals(lyric, LocalLyrics.parse(tag)?.lyric)
+    }
+
+    @Test
+    fun extensionFromMimeFallsBackForAudioTypes() {
+        assertEquals("mp3", LocalLibrary.extensionFromMime("audio/mpeg"))
+        assertEquals("flac", LocalLibrary.extensionFromMime("audio/flac"))
+        assertEquals("wav", LocalLibrary.extensionFromMime("audio/x-wav"))
+        assertEquals("m4a", LocalLibrary.extensionFromMime("audio/mp4"))
+        assertEquals("", LocalLibrary.extensionFromMime(null))
+        assertEquals("", LocalLibrary.extensionFromMime("application/octet-stream"))
     }
 }

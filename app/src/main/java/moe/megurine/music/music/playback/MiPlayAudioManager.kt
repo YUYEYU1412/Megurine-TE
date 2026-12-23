@@ -10,8 +10,6 @@ class MiPlayAudioManager private constructor(private val context: Context) {
 
         const val RESULT_UNSUPPORTED = -1
 
-        const val RESULT_NO_PERMISSION = -2
-
         private const val MiPlayHostPackage = "miui.systemui.plugin"
 
         private const val MiPlayDetailActivity = "miui.systemui.miplay.MiPlayDetailActivity"

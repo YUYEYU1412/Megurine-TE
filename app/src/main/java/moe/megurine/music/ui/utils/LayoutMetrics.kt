@@ -195,8 +195,6 @@ fun playlistColumns(): Int {
     )
 }
 
-fun contentFraction(columns: Int): Float = if (columns >= 2) 0.9f else 1f
-
 @Composable
 @ReadOnlyComposable
 fun horizontalContentPadding(): Dp =

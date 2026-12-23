@@ -54,7 +54,6 @@ object AppColors {
     val FlowFallbackBlue = Color(0xFF4D72B8)
 
     val PlayerNeutralFallback = Color(0xFF6E6E73)
-    val PlayerBackgroundBottom = Color(0xFF1C1C1E)
     val UpdateHeaderBaseline = Color(0xFF352549)
     val RadioCardBase = Color(0xFF1F222B)
     val RadioCardText = Color(0xFFF6EADA)

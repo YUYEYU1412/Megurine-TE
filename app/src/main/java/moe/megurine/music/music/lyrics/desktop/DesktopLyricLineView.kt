@@ -89,12 +89,6 @@ class DesktopLyricLineView @JvmOverloads constructor(context: Context, attrs: At
         invalidate()
     }
 
-    /** A line that cedes focus rests fully sung, even when the next line starts before its words end. */
-    fun markFullySung() {
-        if (!wordTiming || sungCharacters >= primaryLength) return
-        sungCharacters = primaryLength.toFloat()
-        invalidate()
-    }
 
     override fun onDraw(canvas: Canvas) {
         val textLayout = layout

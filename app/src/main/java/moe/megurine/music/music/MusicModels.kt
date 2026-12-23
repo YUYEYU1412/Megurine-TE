@@ -190,13 +190,13 @@ data class MusicSettings(
     val desktopLyricEnabled: Boolean = false,
     /** 桌面歌词锁定（锁定后仅保留歌词，长按歌词解锁）。 */
     val desktopLyricLocked: Boolean = false,
-    val desktopLyricFontSize: Float = 20f,
+    val desktopLyricFontSize: Float = 12f,
     val desktopLyricOpacity: Float = 1f,
     /** 桌面歌词外观（移植自 lyrics-android）——背景模式 transparent / low / medium / high。 */
     val desktopLyricBackground: String = "transparent",
     val desktopLyricBackgroundOpacity: Int = 60,
     val desktopLyricCornerRadius: Int = 18,
-    val desktopLyricWidthPercent: Int = 90,
+    val desktopLyricWidthPercent: Int = 100,
     val desktopLyricTextColor: String = "#F4F6FA",
     val desktopLyricFontWeight: Int = 400,
     val desktopLyricAlign: String = "center",

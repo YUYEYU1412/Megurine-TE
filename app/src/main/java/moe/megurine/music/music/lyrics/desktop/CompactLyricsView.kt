@@ -85,11 +85,6 @@ class CompactLyricsView @JvmOverloads constructor(context: Context, attrs: Attri
         scheduleFrame()
     }
 
-    fun setOffset(value: Int) {
-        offsetMs = value
-        render(true)
-    }
-
     fun setAppearance(percent: Int, color: Int, mode: String, contextBefore: Int, contextAfter: Int,
                       weight: Int = DesktopLyricAppearance.DEFAULT_FONT_WEIGHT, style: DesktopOverlayTextStyle = DesktopOverlayTextStyle()) {
         val scale = percent.coerceIn(35, 150) / 100f

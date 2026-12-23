@@ -20,7 +20,6 @@ object DesktopLyricAppearance {
     const val CENTER = "center"
     const val RIGHT = "right"
 
-    const val BACKGROUND_TRANSPARENT = "transparent"
     const val BACKGROUND_LOW = "low"
     const val BACKGROUND_MEDIUM = "medium"
     const val BACKGROUND_HIGH = "high"
@@ -31,12 +30,9 @@ object DesktopLyricAppearance {
 
     const val DEFAULT_BACKGROUND_OPACITY = 60
     const val DEFAULT_CORNER_RADIUS = 18
-    const val DEFAULT_WIDTH_PERCENT = 90
     const val MIN_FONT_WEIGHT = 300
     const val MAX_FONT_WEIGHT = 900
     const val DEFAULT_FONT_WEIGHT = 400
-    const val DEFAULT_LYRIC_COLOR = "#F4F6FA"
-    const val DEFAULT_GRADIENT_END = "#9FD8FF"
 
     private val typefaces = mutableMapOf<Int, Typeface>()
 
@@ -69,11 +65,6 @@ object DesktopLyricAppearance {
 
     fun parseColor(value: String?, fallback: Int = Color.WHITE): Int =
         runCatching { Color.parseColor(value.orEmpty()) }.getOrDefault(fallback) or (0xFF shl 24)
-
-    fun normalizeBackground(value: String?): String = when (value) {
-        BACKGROUND_LOW, BACKGROUND_MEDIUM, BACKGROUND_HIGH -> value
-        else -> BACKGROUND_TRANSPARENT
-    }
 
     fun backgroundColor(
         mode: String?,

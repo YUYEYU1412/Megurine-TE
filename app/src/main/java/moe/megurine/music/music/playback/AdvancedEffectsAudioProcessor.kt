@@ -384,7 +384,6 @@ private class StereoWidth(rate: Double, private val factor: Double) {
     }
 }
 
-internal const val PROFILE_SUPER_BASS = 0
 internal const val PROFILE_ELASTIC_BASS = 1
 internal const val PROFILE_VOCAL = 2
 internal const val PROFILE_NIGHT = 3

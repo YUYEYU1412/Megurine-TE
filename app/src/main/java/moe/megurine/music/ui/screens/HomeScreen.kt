@@ -133,7 +133,8 @@ fun HomeScreen(
     }
     val preferenceEnabled = settings.playlistPreferenceEnabled
     val preferences = settings.playlistPreferences
-    val recommendSongs by HomeRecommendStore.songs.collectAsStateWithLifecycle()
+    val onlineRecommendSongs by HomeRecommendStore.onlineSongs.collectAsStateWithLifecycle()
+    val offlineRecommendSongs by HomeRecommendStore.offlineSongs.collectAsStateWithLifecycle()
 
     // ===== 在线模式总开关（关闭时隐藏纯网络入口，首页模块只从本地取数）=====
     val onlineEnabled by TagSettings.state.collectAsStateWithLifecycle()
@@ -150,10 +151,10 @@ fun HomeScreen(
     // 只有主动下拉刷新才换一批，每次冷启动（新进程）都是新的一批。
     val effectiveRecommendSongs = MemoCache.get(
         tag = "home.recommendSongs",
-        refs = arrayOf(recommendSongs, visibleLocalSongs),
+        refs = arrayOf(onlineRecommendSongs, offlineRecommendSongs, visibleLocalSongs),
         equalsKeys = arrayOf<Any?>(onlinePlaybackEnabled),
     ) {
-        if (onlinePlaybackEnabled) recommendSongs
+        if (onlinePlaybackEnabled) onlineRecommendSongs
         else HomeRecommendStore.ensureProcessBatch(visibleLocalSongs)
     }
 

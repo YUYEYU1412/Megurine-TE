@@ -28,9 +28,7 @@ internal data class PlayerScreenMode(
     val compact: Boolean,
 ) {
     val immersive: Boolean get() = coverMode == PlayerCoverMode.Immersive
-    val isWindow: Boolean get() = kind == PlayerScreenKind.Window
     val landscape: Boolean get() = kind == PlayerScreenKind.Landscape
-    val tablet: Boolean get() = kind == PlayerScreenKind.Tablet
     val immersiveModeAllowed: Boolean get() = kind == PlayerScreenKind.Normal || kind == PlayerScreenKind.Window
 }
 

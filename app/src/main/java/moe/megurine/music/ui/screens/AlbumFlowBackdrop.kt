@@ -232,7 +232,6 @@ private const val HeroPlayAccentMinSaturation = 0.34f
 private const val HeroPlayAccentMaxSaturation = 0.70f
 private const val HeroPlayFallbackMinSaturation = 0.60f
 private const val HeroPlayFallbackMaxSaturation = 0.82f
-private const val HeroPlayFallbackWhiteContrast = 4.65f
 private const val HeroPlayFallbackHue = 217f
 
 private data class Hsl(val h: Float, val s: Float, val l: Float)

@@ -1,6 +1,5 @@
 package moe.megurine.music
 import android.app.Application
-import android.util.Log
 import moe.megurine.music.music.playback.AudioFocusMonitor
 import moe.megurine.music.music.PlayStats
 import moe.megurine.music.music.store.CoverOverrideStore
@@ -21,7 +20,6 @@ class MegurineApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        Log.d("PERF_PROBE", "APP onCreate pkg=${packageName}")
         MusicLibrary.init(this)
         TagSettings.init(this)
 

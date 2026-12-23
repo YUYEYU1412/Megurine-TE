@@ -91,7 +91,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import moe.megurine.music.ui.theme.AppColors
 
-private const val CoverFadeSpecMs = 320
 private const val LyricContentDurationMs = 400
 private const val LyricContentOverlapMs = 100
 private const val LyricContentPhaseMs = (LyricContentDurationMs + LyricContentOverlapMs) / 2

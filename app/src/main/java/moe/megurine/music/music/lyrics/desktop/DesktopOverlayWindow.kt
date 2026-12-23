@@ -274,32 +274,6 @@ internal class DesktopOverlayWindow(
         saveGeometry(p)
     }
 
-    fun adaptToDisplay() {
-        val outer = root ?: return
-        val p = lp ?: return
-        val (screenWidth, screenHeight) = geometry.currentDisplaySize()
-        val safe = geometry.currentSafeDisplayBounds(outer)
-        val prevW = max(1, lastDisplayWidth)
-        val prevH = max(1, lastDisplayHeight)
-        val centerX = (p.x + p.width / 2f) / prevW
-        val centerY = (p.y + p.height / 2f) / prevH
-        val settings = currentSettings ?: return
-        val desiredWidth = (safe.width() * settings.desktopLyricWidthPercent / 100f).roundToInt()
-        val size = geometry.fittedOverlaySize(desiredWidth, desiredCompactHeight(), safe)
-        p.width = size.first
-        p.height = size.second
-        p.preferredRefreshRate = geometry.highestOverlayRefreshRate()
-        p.x = (centerX * screenWidth - p.width / 2f).roundToInt()
-            .coerceIn(safe.left, max(safe.left, safe.right - p.width))
-        p.y = (centerY * screenHeight - p.height / 2f).roundToInt()
-            .coerceIn(safe.top, max(safe.top, safe.bottom - p.height))
-        lastDisplayWidth = screenWidth
-        lastDisplayHeight = screenHeight
-        saveGeometry(p)
-        content?.layoutParams = geometry.contentLayoutParams(p.width, p.height)
-        try { windowManager.updateViewLayout(outer, p) } catch (_: Exception) {}
-    }
-
     fun close() {
         val outer = root ?: return
         chromeHideTask?.let(mainHandler::removeCallbacks)

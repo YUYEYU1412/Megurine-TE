@@ -1,7 +1,6 @@
 package moe.megurine.music.music.playback
 import android.net.Uri
 import android.util.Log
-import moe.megurine.music.music.MusicSettings
 import moe.megurine.music.music.PlayStats
 import android.os.SystemClock
 import android.widget.Toast
@@ -116,10 +115,6 @@ object PlaybackController {
     val playBarLyricTranslation: StateFlow<String> = _playBarLyricTranslation
     private val _playBarLyricLine = MutableStateFlow<BarLyricLine?>(null)
     val playBarLyricLine: StateFlow<BarLyricLine?> = _playBarLyricLine
-    private val _desktopLyricPrev = MutableStateFlow("")
-    val desktopLyricPrev: StateFlow<String> = _desktopLyricPrev
-    private val _desktopLyricNext = MutableStateFlow("")
-    val desktopLyricNext: StateFlow<String> = _desktopLyricNext
     private val _liveLyricLinesState = MutableStateFlow<List<moe.megurine.music.music.lyrics.LyricLine>>(emptyList())
     val liveLyricLinesState: StateFlow<List<moe.megurine.music.music.lyrics.LyricLine>> = _liveLyricLinesState
     private var liveLyricSongId: String = ""
@@ -1111,8 +1106,6 @@ object PlaybackController {
         _playBarLyric.value = ""
         _playBarLyricTranslation.value = ""
         _playBarLyricLine.value = null
-        _desktopLyricPrev.value = ""
-        _desktopLyricNext.value = ""
         lastPublishedTitle = null
         liveLyricSongId = song?.id.orEmpty()
         if (song == null) return
@@ -1201,8 +1194,6 @@ object PlaybackController {
             _playBarLyricTranslation.value = projection.translation
         }
         if (_playBarLyricLine.value != projection.barLine) _playBarLyricLine.value = projection.barLine
-        if (_desktopLyricPrev.value != projection.prev) _desktopLyricPrev.value = projection.prev
-        if (_desktopLyricNext.value != projection.next) _desktopLyricNext.value = projection.next
         if (_liveLyricLinesState.value != liveLyricLines) _liveLyricLinesState.value = liveLyricLines
         if (!MusicLibrary.settings.value.liveLyric) return
         publishTitle(projection.text.takeIf { it.isNotBlank() } ?: song.name)

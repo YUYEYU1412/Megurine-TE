@@ -549,12 +549,42 @@ object LocalLibrary {
     }
 
     private fun extOfUri(app: Context, uri: Uri): String {
-        val name = runCatching {
+        val displayName = runCatching {
             app.contentResolver.query(
                 uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null,
             )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        }.getOrNull() ?: uri.lastPathSegment
-        return name.orEmpty().substringAfterLast('.', "")
+        }.getOrNull()
+        cleanExtension(displayName)?.let { return it }
+        // SAF / 第三方文件选择器下 lastPathSegment 可能是 document/primary:... 或数字 ID，
+        // 只在它确实是「文件名.扩展名」形式时才采用。
+        cleanExtension(uri.lastPathSegment)?.let { return it }
+        val mime = runCatching { app.contentResolver.getType(uri) }.getOrNull()
+        return extensionFromMime(mime)
+    }
+
+    private fun cleanExtension(name: String?): String? {
+        if (name.isNullOrBlank()) return null
+        val stem = name.substringAfterLast('/')
+        val ext = stem.substringAfterLast('.', "")
+        // 排除路径段、纯数字 ID 与异常长串，只接受常规音频扩展名。
+        return ext.takeIf { it.length in 2..5 && it.all { c -> c.isAsciiLetterOrDigit() } }
+            ?.lowercase()
+    }
+
+    private fun Char.isAsciiLetterOrDigit(): Boolean =
+        this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9'
+
+    /** MIME 兜底：部分 content:// Uri 既无 DISPLAY_NAME 也无可读路径段。 */
+    internal fun extensionFromMime(mime: String?): String = when {
+        mime == null -> ""
+        mime.contains("mpeg", ignoreCase = true) || mime.contains("mp3", ignoreCase = true) -> "mp3"
+        mime.contains("flac", ignoreCase = true) -> "flac"
+        mime.contains("wav", ignoreCase = true) || mime.contains("wave", ignoreCase = true) -> "wav"
+        mime.contains("mp4", ignoreCase = true) || mime.contains("m4a", ignoreCase = true) -> "m4a"
+        mime.contains("ogg", ignoreCase = true) || mime.contains("opus", ignoreCase = true) -> "ogg"
+        mime.contains("aac", ignoreCase = true) -> "aac"
+        mime.contains("wma", ignoreCase = true) -> "wma"
+        else -> ""
     }
 
     private fun persist(app: Context, list: List<Song>) {

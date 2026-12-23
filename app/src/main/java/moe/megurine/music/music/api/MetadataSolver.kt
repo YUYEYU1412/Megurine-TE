@@ -143,7 +143,6 @@ internal object CoverUrls {
 internal object CoverResolver {
     const val THUMB = 150
     const val DETAIL = 1200
-    const val DOWNLOAD = 1200
 
     private val QQ_SIZES = intArrayOf(150, 300, 500, 800, 1200)
 
