@@ -251,9 +251,8 @@ fun SourceSettingsScreen(
         appActions.stream.invalidateAutoOrder()
     }
     fun pluginGeoms(): List<ReorderGeom> = listState.layoutInfo.visibleItemsInfo.mapNotNull { info ->
-
-        val dataIndex = info.index - 2
-        if (dataIndex !in plugins.indices) null else ReorderGeom(
+        val dataIndex = plugins.indexOfFirst { it.id == info.key }
+        if (dataIndex < 0) null else ReorderGeom(
             dataIndex,
             0f,
             info.offset.toFloat(),
@@ -483,8 +482,8 @@ fun SourceSettingsScreen(
                             enabled = selecting,
                             snapshot = { pluginGeoms() },
                         ),
-                                selectionMode = selecting,
-                                selected = plugin.id in selectedIds,
+                    selectionMode = selecting,
+                    selected = plugin.id in selectedIds,
                                 onLongPress = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     selecting = true
@@ -553,8 +552,8 @@ fun SourceSettingsScreen(
                         pendingDelete = plugin
                         showDeleteDialog = true
                     },
-                    )
-                }
+                )
+            }
         }
         item {
             Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
